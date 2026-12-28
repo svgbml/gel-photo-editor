@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CSP -->
+<title>Geldoka</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <h1 data-t="app"></h1>
+  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".tif,.tiff,.png,.jpg,.jpeg,.webp,.bmp,.gelproject"></label>
+  <div class="row" id="history" hidden>
+    <button type="button" id="undo" data-t="undo"></button><button type="button" id="redo" data-t="redo"></button>
+    <button type="button" id="saveProject" data-t="saveProject"></button>
+  </div>
+  <p id="status" role="status"></p>
+  <div class="row end">
+    <label class="inline"><span class="sr" data-t="theme"></span><select id="theme"></select></label>
+    <button type="button" id="clear" data-t="clear"></button>
+    <button type="button" id="help" data-t="help"></button>
+    <button type="button" id="lang"></button>
+  </div>
+</header>
+<div id="update" role="status" hidden>
+  <p id="updateText"></p>
+  <button type="button" id="updateInstall" class="act" data-t="updateInstall"></button>
+  <button type="button" id="updateLater" data-t="updateLater"></button>
+</div>
+<main>
+  <section id="start">
+    <div class="two" aria-hidden="true"><canvas id="startDna" width="420" height="300"></canvas><canvas id="startProtein" width="420" height="300"></canvas></div>
+    <h2 data-t="startTitle"></h2>
+    <p data-t="startText"></p>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+  </section>
+  <div id="work" hidden>
+    <nav id="rack"><h2 class="sr" data-t="rackTitle"></h2><div id="thumbs"></div></nav>
+    <section id="table">
+      <div id="steps" role="tablist"></div>
+      <div class="row tools">
+        <span id="tip"></span>
+        <button type="button" id="before" aria-pressed="false" data-t="before"></button>
+        <button type="button" id="zoomOut">−</button><button type="button" id="zoomFit" data-t="zoomFit"></button><button type="button" id="zoomIn">+</button>
+      </div>
+      <div id="stage"><div id="sheet"><canvas id="photo"></canvas><svg id="overlay" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="figure" hidden></div></div>
+    </section>
+    <aside id="panel">
+      <div data-step="crop">
+        <h2 data-t="crop"></h2>
+        <fieldset><legend data-t="kind"></legend><label class="check"><input type="radio" name="kind" id="kindDna"><span data-t="kindDna"></span></label><label class="check"><input type="radio" name="kind" id="kindProtein"><span data-t="kindProtein"></span></label></fieldset>
+        <div class="row"><button type="button" id="straighten" class="act" data-t="straighten"></button><button type="button" id="whole" data-t="whole"></button></div>
+        <label class="slide"><span data-t="angle"></span><output id="angleOut"></output><input type="range" id="angle" min="-15" max="15" step="0.1"></label>
+        <div class="row"><button type="button" id="turnLeft" data-t="turnLeft"></button><button type="button" id="turnRight" data-t="turnRight"></button><button type="button" id="mirror" data-t="mirror"></button></div>
+        <label class="check"><input type="checkbox" id="free"><span data-t="free"></span></label>
+        <p class="dim" data-t="freeHint"></p>
+      </div>
+      <div data-step="light" hidden>
+        <h2 data-t="light"></h2>
+        <canvas id="histogram" width="600" height="150" role="img"></canvas>
+        <label class="slide"><span data-t="black"></span><output id="blackOut"></output><input type="range" id="black" min="0" max="1000"></label>
+        <label class="slide"><span data-t="white"></span><output id="whiteOut"></output><input type="range" id="white" min="0" max="1000"></label>
+        <label class="slide"><span data-t="gamma"></span><output id="gammaOut"></output><input type="range" id="gamma" min="-100" max="100" step="5"></label>
+        <div class="row"><button type="button" id="auto" class="act" data-t="auto"></button><button type="button" id="plain" data-t="plain"></button></div>
+        <label class="check"><input type="checkbox" id="flat"><span data-t="flat"></span></label>
+        <label class="check"><input type="checkbox" id="invert"><span data-t="invert"></span></label>
+        <label class="field"><span data-t="channel"></span><select id="channel"></select></label>
+        <label class="field"><span data-t="polarity"></span><select id="polarity"></select></label>
+        <label class="check"><input type="checkbox" id="showOver"><span data-t="showOver"></span></label>
+        <ul id="warnings"></ul>
+      </div>
+      <div data-step="lanes" hidden>
+        <h2 data-t="lanes"></h2>
+        <div class="row"><button type="button" id="findLanes" class="act" data-t="findLanes"></button><label class="inline"><span data-t="laneCount"></span><input type="number" id="laneCount" min="1" max="60"></label></div>
+        <p class="dim" data-t="lanesHint"></p>
+        <ol id="laneList"></ol>
+        <div class="row"><button type="button" id="allLanes" data-t="allLanes"></button></div>
+      </div>
+      <div data-step="bands" hidden>
+        <h2 data-t="bands"></h2>
+        <label class="field"><span data-t="ladder"></span><select id="ladder"></select></label>
+        <label class="field" id="customRow"><span data-t="custom"></span><input type="text" id="custom" inputmode="decimal"></label>
+        <label class="field"><span data-t="unit"></span><select id="unit"></select></label>
+        <div class="row"><button type="button" id="findLadder" class="act" data-t="findLadder"></button><button type="button" id="shiftUp" data-t="shiftUp"></button><button type="button" id="shiftDown" data-t="shiftDown"></button></div>
+        <p id="ladderNote" class="warn"></p>
+        <div class="scroll"><table id="marks"></table></div>
+        <button type="button" id="saveSizes" data-t="saveSizes"></button>
+      </div>
+      <div data-step="notes" hidden>
+        <h2 data-t="notes"></h2>
+        <div class="row" id="pens"></div>
+        <label class="field"><span data-t="noteText"></span><input type="text" id="noteText"></label>
+        <label class="field"><span data-t="noteColour"></span><select id="noteColour"></select></label>
+        <ul id="noteList"></ul>
+      </div>
+      <div data-step="figure" hidden>
+        <h2 data-t="figure"></h2>
+        <label class="field"><span data-t="gelTitle"></span><input type="text" id="gelTitle"></label>
+        <label class="field"><span data-t="detail"></span><input type="text" id="detail"></label>
+        <div class="pair"><label class="field"><span data-t="width"></span><select id="width"></select></label><label class="field"><span data-t="cols"></span><select id="cols"></select></label>
+        <label class="field"><span data-t="font"></span><select id="font"></select></label><label class="field"><span data-t="labelAngle"></span><select id="labelAngle"></select></label></div>
+        <label class="check"><input type="checkbox" id="letters"><span data-t="letters"></span></label>
+        <label class="check"><input type="checkbox" id="frame"><span data-t="frame"></span></label>
+        <label class="check"><input type="checkbox" id="sizes"><span data-t="sizes"></span></label>
+        <h3 data-t="save"></h3>
+        <label class="field"><span data-t="dpi"></span><select id="dpi"></select></label>
+        <div class="row"><button type="button" id="savePng" class="act">PNG</button><button type="button" id="saveTiff">TIFF</button><button type="button" id="saveSvg">SVG</button><button type="button" id="copy" data-t="copy"></button></div>
+        <p id="saveNote" class="dim"></p>
+        <h3 data-t="caption"></h3><textarea id="caption" rows="6"></textarea>
+        <h3 data-t="report"></h3><p class="dim" data-t="reportHint"></p><textarea id="report" rows="9" readonly></textarea>
+        <button type="button" id="saveReport" data-t="saveReport"></button>
+      </div>
+      <div class="row nextRow"><button type="button" id="next" class="act"></button></div>
+    </aside>
+  </div>
+</main>
+<div id="hint" hidden data-t="release"></div>
+<dialog id="about" aria-labelledby="aboutTitle">
+  <h2 id="aboutTitle" data-t="help"></h2>
+  <h3 data-t="limitsTitle"></h3><ul id="limits"></ul>
+  <h3 data-t="sourcesTitle"></h3><ul id="sources"></ul>
+  <h3 data-t="networkTitle"></h3><p id="network"></p>
+  <div id="updates">
+    <h3 data-t="updateTitle"></h3>
+    <label class="check"><input type="checkbox" id="updateAuto"><span data-t="updateAuto"></span></label>
+    <div class="row"><button type="button" id="updateCheck" data-t="updateCheck"></button><a id="updatePage" target="_blank" rel="noreferrer" data-t="updatePage"></a></div>
+    <p id="updateState" role="status"></p>
+  </div>
+  <form method="dialog"><button class="act" data-t="close"></button></form>
+</dialog>
+<script src="tool.js"></script>
+<script src="kit-text.js"></script>
+<script src="kit.js"></script>
+<script src="tiff.js"></script>
+<script src="ladders.js"></script>
+<script src="calc.js"></script>
+<script src="figure.js"></script>
+<script src="example.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

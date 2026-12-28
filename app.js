@@ -1,0 +1,697 @@
+'use strict';
+// The screen. kit.js supplies $, el, t, num, download, readText, onFiles, seal, recall and remember.
+// S is everything that can be undone. The photos themselves are in photos, and never change.
+const STEPS = ['crop', 'light', 'lanes', 'bands', 'notes', 'figure'], PREVIEW = 1400;
+const photos = new Map(); // id: { name, bytes, pic, hash, w, h, note }
+let S = { gels: [], fig: recall('fig', { width: 120, cols: 1, font: 8, labelAngle: 'auto', letters: true, frame: true, sizes: true, dpi: 300 }) };
+let now = null, step = 'crop', zoom = 1, pen = 'arrow', message = null, before = false, past = [], future = [], held = null, nextId = 1, captionEdited = false;
+const gel = () => S.gels.find((g) => g.id === now);
+const say = (...m) => { message = m; $('status').textContent = m[0] ? t(...m) : ''; };
+
+// ---------- undo ----------
+const snapshot = () => JSON.stringify(S);
+function remembered(old) { if (old !== snapshot()) { past.push(old); if (past.length > 100) past.shift(); future = []; } }
+function change(fn) { const old = snapshot(); fn(); remembered(old); captionEdited = false; render(); }
+function travel(from, to) { if (!from.length) return; to.push(snapshot()); S = JSON.parse(from.pop()); if (!gel()) now = S.gels[0]?.id ?? null; render(); }
+// A slider or a drag is one step back, however many places it passes.
+const hold = () => { held ??= snapshot(); };
+const letGo = () => { if (held) { remembered(held); held = null; captionEdited = false; render(); } };
+
+// ---------- pictures, calculated once per setting ----------
+const cache = new Map();
+function kept(key, make) {
+  if (cache.has(key)) { const v = cache.get(key); cache.delete(key); cache.set(key, v); return v; }
+  const v = make();
+  cache.set(key, v);
+  while (cache.size > 24) cache.delete(cache.keys().next().value);
+  return v;
+}
+const viewOf = (g) => kept(`view ${g.id} ${g.turn} ${g.flip}`, () => Calc.turn(photos.get(g.id).pic, g.turn, g.flip));
+const flatKey = (g, most) => `${g.id} ${g.turn} ${g.flip} ${g.quad.flat().map((x) => x.toFixed(2))} ${most}`;
+const flatOf = (g, most = PREVIEW) => kept('flat ' + flatKey(g, most), () => Calc.cut(viewOf(g), g.quad, most));
+const toneKey = ({ channel, flat, dark }) => `${channel} ${flat} ${dark}`;
+const baseOf = (g, most = PREVIEW) => kept(`base ${toneKey(g.tone)} ${flatKey(g, most)}`, () => Calc.base(flatOf(g, most), g.tone));
+const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone));
+const PLAIN = { black: 0, white: 1, gamma: 1, invert: false };
+const planesOf = (pic) => ({ w: pic.w, h: pic.h, planes: pic.ch === 3 ? ['r', 'g', 'b'].map((c) => Calc.plane(pic, c)) : [pic.data] });
+function toCanvas(canvas, rgba, w, h) { canvas.width = w; canvas.height = h; canvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0); return canvas; }
+
+// ---------- a new gel ----------
+function whole(g) { const v = viewOf(g); return [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]]; }
+function setTone(g, fresh) { // chooses the settings that suit the photo; the contrast follows as long as nobody has moved it
+  const flat = flatOf(g);
+  if (fresh) { g.tone.dark = Calc.isDark(Calc.plane(flat, 'grey')); g.tone.channel = Calc.bestChannel(flat, g.tone.dark); }
+  if (g.tone.auto) Object.assign(g.tone, Calc.autoLevels(baseOf(g), g.tone.dark));
+}
+async function addPhoto(name, raw, bytes, quad = null) {
+  const id = nextId++, pic = Calc.picture(raw), sha = crypto.subtle && bytes ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('') : '';
+  photos.set(id, { name, bytes, pic, sha });
+  const g = { id, name, kind: 'dna', turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], noteColour: 'auto', title: '', detail: '' };
+  g.quad = quad ?? whole(g);
+  setTone(g, true);
+  setKind(g, g.tone.dark ? 'protein' : 'dna');
+  return g;
+}
+function setKind(g, kind) {
+  g.kind = kind;
+  g.unit = kind === 'dna' ? 'bp' : 'kDa';
+  g.ladder = recall('ladder-' + kind, kind === 'dna' ? 'gr1k' : 'prplus');
+  g.custom = recall('custom-' + kind, '');
+  for (const l of g.lanes) if (l.ladder) l.marks = [];
+}
+async function decode(name, bytes) {
+  if (Tiff.isTiff(new Uint8Array(bytes)) || Tiff.isBigTiff(new Uint8Array(bytes))) return Tiff.read(Tiff.open(bytes), 0);
+  const image = await createImageBitmap(new Blob([bytes])), k = Math.min(1, Math.sqrt(4e7 / (image.width * image.height))), w = Math.round(image.width * k), h = Math.round(image.height * k);
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), p = c.getContext('2d', { willReadFrequently: true });
+  p.fillStyle = '#fff'; p.fillRect(0, 0, w, h);
+  p.drawImage(image, 0, 0, w, h);
+  const d = p.getImageData(0, 0, w, h).data, data = new Uint8Array(w * h * 3);
+  for (let i = 0, o = 0; i < d.length; i += 4) { data[o++] = d[i]; data[o++] = d[i + 1]; data[o++] = d[i + 2]; }
+  return { w, h, channels: 3, data, bits: 8, float: false, shrunk: k < 1 };
+}
+async function open(files) {
+  say('busy');
+  const old = snapshot(), problems = [], done = [];
+  for (const file of files) {
+    try {
+      if (/\.gelproject$/i.test(file.name)) { await openProject(await file.text(), file.name); return; }
+      const bytes = await file.arrayBuffer(), raw = await decode(file.name, bytes), g = await addPhoto(file.name, raw, bytes);
+      S.gels.push(g);
+      now = g.id;
+      done.push(raw.shrunk ? ['shrunk', { name: file.name }] : ['opened', { name: file.name }]);
+    } catch (e) { problems.push([e.code && e.code !== 'broken' ? 'badKind' : 'badFile', { name: file.name }]); }
+  }
+  if (done.length) { step = 'crop'; zoom = 1; remembered(old); }
+  render();
+  say(...(problems[0] ?? done.at(-1) ?? [null]));
+}
+
+// ---------- project ----------
+const base64 = (bytes) => { let s = ''; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
+const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+function saveProject() {
+  const used = S.gels.map((g) => { const p = photos.get(g.id); return { id: g.id, name: p.name, bytes: p.bytes ? base64(p.bytes) : null, example: p.example }; });
+  download(t('projectFile'), JSON.stringify({ kind: 'gel-photo-editor', version: 1, state: S, photos: used }), 'application/json');
+  say('saved', { name: t('projectFile') });
+}
+async function openProject(text, name) {
+  try {
+    const p = JSON.parse(text);
+    if (p.kind !== 'gel-photo-editor' || !Array.isArray(p.state?.gels) || !Array.isArray(p.photos)) throw new Error('kind');
+    const ids = new Map(), fresh = [];
+    for (const f of p.photos) {
+      const raw = f.example ? Example[f.example === 'agarose' ? 'agarose' : 'protein']() : await decode(f.name, fromBase64(f.bytes)), g = await addPhoto(String(f.name), raw, f.example ? null : fromBase64(f.bytes));
+      if (f.example) photos.get(g.id).example = f.example;
+      ids.set(f.id, g);
+    }
+    for (const g of p.state.gels) fresh.push(tidy(g, ids.get(g.id)));
+    S = { gels: fresh, fig: { ...S.fig, ...pick(p.state.fig, S.fig) } };
+    past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'figure' : 'crop';
+    render();
+    say('opened', { name });
+  } catch { render(); say('badProject', { name }); }
+}
+// A project file can come from someone else: only known fields of the right type are taken over.
+const pick = (from, like) => Object.fromEntries(Object.entries(like).filter(([k, v]) => from?.[k] !== undefined && typeof from[k] === typeof v && (typeof v !== 'number' || Number.isFinite(from[k]))).map(([k]) => [k, from[k]]));
+function tidy(g, own) {
+  const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined }), id: own.id };
+  out.kind = g.kind === 'protein' ? 'protein' : 'dna';
+  out.turn = ((Math.round(nr(g.turn)) % 4) + 4) % 4;
+  out.tone = { ...own.tone, ...pick(g.tone, own.tone) };
+  out.tone.gamma = Calc.clamp(out.tone.gamma, 0.2, 5);
+  if (!['colour', 'grey', 'r', 'g', 'b'].includes(out.tone.channel)) out.tone.channel = 'grey';
+  const q = Array.isArray(g.quad) && g.quad.length === 4 ? g.quad.map((p) => [nr(p?.[0]), nr(p?.[1])]) : null;
+  out.quad = q && Calc.convex(q) ? q : whole(out);
+  out.lanes = (Array.isArray(g.lanes) ? g.lanes : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), 0, 1), name: String(l.name ?? ''), show: l.show !== false, ladder: !!l.ladder, marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => ({ y: Calc.clamp(nr(m.y), 0, 1), ...(m.size > 0 ? { size: Number(m.size) } : {}) })) }));
+  out.notes = (Array.isArray(g.notes) ? g.notes : []).slice(0, 100).filter((n) => ['arrow', 'text', 'box'].includes(n.kind)).map((n) => ({ kind: n.kind, x: nr(n.x), y: nr(n.y), x2: nr(n.x2, n.x), y2: nr(n.y2, n.y), text: String(n.text ?? '') }));
+  if (!COLOURS[out.noteColour] && out.noteColour !== 'auto') out.noteColour = 'auto';
+  return out;
+}
+
+// ---------- frame ----------
+// Lanes, bands and marks stay at the same spot on the gel when the frame changes.
+function moveFrame(g, quad, was = g.quad) {
+  const from = Calc.project(was), to = Calc.project(quad), move = (x, y) => to.back(...from(x, y));
+  g.quad = quad;
+  g.lanes = g.lanes.map((l) => ({ ...l, x: move(l.x, 0.5)[0], marks: l.marks.map((m) => ({ ...m, y: move(l.x, m.y)[1] })).filter((m) => m.y >= 0 && m.y <= 1) })).filter((l) => l.x > 0 && l.x < 1);
+  g.notes = g.notes.map((n) => { const [x, y] = move(n.x, n.y), [x2, y2] = move(n.x2, n.y2); return { ...n, x, y, x2, y2 }; });
+}
+const slope = (q) => Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) * 180 / Math.PI;
+function rotateTo(g, deg) { const q = Calc.turnPoints(g.quad, deg - slope(g.quad), Calc.middle(g.quad)); moveFrame(g, q); }
+function quarter(g, n, flip = false) {
+  // Turning starts again with the whole photo if the frame was not changed, and else takes the frame along.
+  const v = viewOf(g), W = v.w, H = v.h, q = g.quad;
+  if (flip) { g.quad = [q[1], q[0], q[3], q[2]].map(([x, y]) => [W - x, y]); g.flip = !g.flip; for (const l of g.lanes) l.x = 1 - l.x; g.lanes.reverse(); for (const k of g.notes) { k.x = 1 - k.x; k.x2 = 1 - k.x2; } return; }
+  if (n === 1) { const p = q.map(([x, y]) => [H - y, x]); g.quad = [p[3], p[0], p[1], p[2]]; } else { const p = q.map(([x, y]) => [y, W - x]); g.quad = [p[1], p[2], p[3], p[0]]; }
+  g.turn = (g.turn + (n === 1 ? 1 : 3) + 4) % 4;
+  g.lanes = []; g.notes = [];
+}
+
+// ---------- lanes, ladder, bands ----------
+const natural = (g) => [...g.lanes].sort((a, b) => a.x - b.x);
+const numberOf = (g, l) => natural(g).indexOf(l) + 1;
+const sizesOf = (g) => (g.ladder === 'custom' ? [...new Set(g.custom.split(/[\s;/]+|,(?!\d)/).map(Kit.number).filter((x) => x > 0))].sort((a, b) => b - a) : Ladders[g.ladder]?.sizes ?? []);
+const ladderName = (g) => (g.ladder === 'custom' ? t('customLadder') : Ladders[g.ladder]?.name ?? '');
+const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
+function findLanes(g, count) {
+  const xs = Calc.lanes(baseOf(g), g.tone.dark, count), old = natural(g);
+  g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
+  if (old.length !== xs.length && xs.length > 1) { // a first guess of the ladder lanes
+    // A ladder has many bands that are about equally strong: count those of at least a third of the strongest one.
+    const n = g.lanes.map((l) => { const p = Calc.peaks(profileOf(g, l)), top = Math.max(0, ...p.map((q) => q.rise)); return p.filter((q) => q.rise >= top * 0.35).length; }), most = Math.max(...n), end = n.length - 1;
+    let found = n.flatMap((k, i) => (most >= 5 && k >= most * 0.8 ? [i] : []));
+    if (g.kind === 'protein' && found.length > 1) found = [found.find((i) => i === 0 || i === end) ?? n.indexOf(most)]; // a lysate has many bands too
+    for (const i of found) g.lanes[i].ladder = true;
+    for (const l of g.lanes) if (l.ladder) l.name = 'M';
+  }
+  findLadder(g);
+  return xs.length;
+}
+function findLadder(g, only = null) {
+  const sizes = sizesOf(g), bright = Ladders[g.ladder]?.bright ?? [];
+  for (const l of g.lanes) if (l.ladder && (!only || l === only)) l.marks = Calc.ladder(Calc.peaks(profileOf(g, l), 0.02), sizes, bright);
+}
+function shift(g, by) { // moves the values along the bands that were found
+  const sizes = sizesOf(g);
+  for (const l of g.lanes) if (l.ladder) { l.marks.sort((a, b) => a.y - b.y); l.marks = l.marks.map((m) => { const i = sizes.indexOf(m.size), s = i < 0 ? undefined : sizes[i + by]; return s ? { y: m.y, size: s } : { y: m.y }; }); }
+}
+const laddersOf = (g) => g.lanes.filter((l) => l.ladder && l.marks.filter((m) => m.size).length > 1);
+const show = (g, size) => (g.unit === 'kb' ? num(size / 1000, size < 10000 ? 2 : 1) : num(size, size < 10 ? 1 : 0));
+function sizeText(g, l, m, unit = false) {
+  const s = Calc.sizeIn(laddersOf(g), l.x, m.y);
+  return s ? (s.limit || '') + show(g, s.limit ? s.size : Calc.round(s.size)) + (unit ? ' ' + g.unit : '') : '?';
+}
+
+// ---------- figure ----------
+const COLOURS = { black: '#000', white: '#fff', red: '#e0202b', blue: '#1b5fd0' };
+const lightOnDark = (g) => { const { gamma, invert } = g.tone; return !g.tone.dark !== invert && gamma > 0; };
+const probe = document.createElement('canvas').getContext('2d');
+const measure = (s, size, bold) => { probe.font = `${bold ? 'bold ' : ''}100px Arial, Helvetica, "Liberation Sans", sans-serif`; return probe.measureText(s).width * size / 100; };
+function composed(g, most) { // the shown pieces next to each other in one image
+  const pieces = Calc.pieces(g.lanes);
+  return kept(`image ${JSON.stringify([g.tone, pieces.map((p) => [p.a, p.b])])} ${flatKey(g, most)}`, () => {
+    const b = baseOf(g, most), all = toCanvas(document.createElement('canvas'), Calc.paint(b, g.tone), b.w, b.h);
+    if (pieces.length === 1 && pieces[0].a === 0 && pieces[0].b === 1) return { url: all.toDataURL('image/png'), ratio: b.h / b.w };
+    const share = pieces.reduce((s, p) => s + p.b - p.a, 0), c = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(share * b.w)), height: b.h }), p2 = c.getContext('2d');
+    let x = 0;
+    for (const p of pieces) { p2.drawImage(all, p.a * b.w, 0, (p.b - p.a) * b.w, b.h, x, 0, (p.b - p.a) / share * c.width, b.h); x += (p.b - p.a) / share * c.width; }
+    return { url: c.toDataURL('image/png'), ratio: b.h / b.w };
+  });
+}
+function figureOf(most) {
+  const gels = S.gels.map((g) => {
+    const image = composed(g, most), pieces = Calc.pieces(g.lanes), shown = pieces.flatMap((p) => p.lanes), withMarks = laddersOf(g), first = shown.find((l) => withMarks.includes(l)) ?? withMarks[0], light = lightOnDark(g);
+    const lanes = new Map(shown.map((l) => [l, { x: l.x, text: l.name || (l.ladder ? 'M' : String(shown.filter((k) => !k.ladder).indexOf(l) + 1)), sizes: l.ladder ? [] : l.marks.map((m) => ({ y: m.y, half: 0.008, text: sizeText(g, l, m) })) }]));
+    return {
+      id: `gel${g.id}`, image: image.url, ratio: image.ratio, pieces: pieces.map((p) => ({ a: p.a, b: p.b, lanes: p.lanes.map((l) => lanes.get(l)) })), unit: g.unit, title: g.title, notes: g.notes, light,
+      colour: COLOURS[g.noteColour] ?? (light ? '#fff' : '#000'),
+      ladder: first ? { side: first === shown.at(-1) && first !== shown[0] ? 'right' : 'left', marks: first.marks.filter((m) => m.size).sort((a, b) => a.y - b.y).map((m) => ({ y: m.y, text: show(g, m.size) })) } : null,
+    };
+  });
+  const { width, cols, font, labelAngle, letters, frame, sizes } = S.fig;
+  return Figure.build(gels, { width, cols, font, angle: labelAngle, letters: letters && gels.length > 1, frame, sizes }, measure);
+}
+function photoDpi() { // the lowest resolution of the photos at the size they have in the figure
+  const cols = Math.min(S.fig.cols, S.gels.length), each = (S.fig.width - (cols - 1) * 6) / cols;
+  return Math.round(Math.min(...S.gels.map((g) => Calc.frameSize(g.quad)[0] * Calc.pieces(g.lanes).reduce((s, p) => s + p.b - p.a, 0) / (each * 0.9 / 25.4))));
+}
+async function drawn() { // the figure as pixels
+  const f = figureOf(6000), k = S.fig.dpi / 25.4, w = Math.round(f.w * k), h = Math.round(f.h * k), image = new Image();
+  const url = URL.createObjectURL(new Blob([f.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${w}" height="${h}"`)], { type: 'image/svg+xml' }));
+  image.src = url;
+  await image.decode();
+  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), p = c.getContext('2d');
+  p.fillStyle = '#fff'; p.fillRect(0, 0, w, h); p.drawImage(image, 0, 0, w, h);
+  URL.revokeObjectURL(url);
+  return c;
+}
+const pngOf = async (c) => Calc.pngWithDpi(fromBase64(c.toDataURL('image/png').split(',')[1]), S.fig.dpi);
+async function saveFigure(kind) {
+  say('busy');
+  await new Promise((r) => setTimeout(r, 20));
+  const name = `${t('figureFile')}.${kind === 'tiff' ? 'tif' : kind}`;
+  if (kind === 'svg') download(name, figureOf(6000).svg, 'image/svg+xml');
+  else {
+    const c = await drawn();
+    if (kind === 'png') download(name, await pngOf(c), 'image/png');
+    else download(name, Tiff.write(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height, S.fig.dpi), 'image/tiff');
+  }
+  say('saved', { name });
+}
+function captionText() {
+  const parts = S.gels.map((g, i) => {
+    const pieces = Calc.pieces(g.lanes), bits = [], tone = g.tone;
+    const head = [S.gels.length > 1 && S.fig.letters ? `(${String.fromCharCode(65 + i)})` : '', [g.title, g.detail].filter(Boolean).join(', ')].filter(Boolean).join(' ');
+    if (head) bits.push(head + '.');
+    if (laddersOf(g).length) bits.push(t('cap_ladder', { name: ladderName(g), unit: g.unit }) + '.');
+    if (pieces.length > 1 || pieces[0].b - pieces[0].a < 1) bits.push(t('cap_cut'));
+    if (tone.flat) bits.push(t('cap_flat'));
+    if (tone.gamma !== 1) bits.push(t('cap_gamma', { v: num(tone.gamma, 2) })); else if (tone.black > 0 || tone.white < 1) bits.push(t('cap_linear'));
+    if (tone.invert) bits.push(t('cap_invert'));
+    return bits.join(' ');
+  });
+  return parts.join('\n');
+}
+const percent = (x) => num(x * 100, x < 0.01 ? 2 : 1);
+function reportText() {
+  const out = [];
+  for (const g of S.gels) {
+    const p = photos.get(g.id), { pic } = p, tone = g.tone, lost = Calc.lost(baseOf(g), tone), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), list = (l) => numberOf(g, l) + (l.name ? ` (${l.name})` : '');
+    out.push(t('rep_file', { name: p.name, w: pic.w, h: pic.h, bits: pic.bits }));
+    if (p.sha) out.push(t('rep_hash', { hash: p.sha }));
+    if (g.turn) out.push(t('rep_turn', { n: g.turn }));
+    if (g.flip) out.push(t('rep_flip'));
+    if (JSON.stringify(g.quad) !== JSON.stringify(whole(g))) out.push(t('rep_crop', { points: g.quad.map((c) => `(${c.map((x) => Math.round(x)).join('; ')})`).join(' ') }));
+    if (g.free) out.push(t('rep_free')); else if (Math.abs(slope(g.quad)) > 0.04) out.push(t('rep_angle', { deg: num(-slope(g.quad), 1) }));
+    if (pic.ch === 3 && tone.channel !== 'colour') out.push(t('rep_channel', { name: t('channel_' + tone.channel) }));
+    if (tone.flat) out.push(t(tone.dark ? 'rep_flatDark' : 'rep_flatLight'));
+    if (tone.black > 0 || tone.white < 1) out.push(t('rep_levels', { black: raw(tone.black), white: raw(tone.white), lo: raw(0), hi: raw(1) }));
+    if (tone.gamma !== 1) out.push(t('rep_gamma', { v: num(tone.gamma, 2) }));
+    if (tone.invert) out.push(t('rep_invert'));
+    out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
+    const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = natural(g).filter((l) => !l.show);
+    if (g.lanes.length) out.push(t('rep_lanes', { list: shown.map(list).join(', ') }));
+    if (hidden.length) out.push(t('rep_hidden', { list: hidden.map(list).join(', ') }));
+    out.push('');
+  }
+  out.push(t('rep_none'), t('rep_program', { v: TOOL.version, date: new Date().toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB') }));
+  return out.join('\n');
+}
+
+// ---------- drawing the screen ----------
+const svg = (tag, props, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); e.append(...kids); return e; };
+const options = (id, list, value) => { $(id).replaceChildren(...list.map(([v, text]) => el('option', { value: v }, text))); $(id).value = value; };
+function render() {
+  const g = gel();
+  $('start').hidden = !!g; $('work').hidden = $('history').hidden = !g; $('clear').disabled = !g;
+  $('status').textContent = message?.[0] ? t(...message) : '';
+  $('sources').replaceChildren(...TEXT[lang].sources.map(([name, url]) => el('li', {}, el('a', { href: url, target: '_blank', rel: 'noreferrer' }, name))));
+  if (!g) { drawStart(); return; }
+  document.body.dataset.kind = g.kind;
+  $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+  renderRack();
+  $('steps').replaceChildren(...STEPS.map((s) => { const b = el('button', { type: 'button', id: 'step-' + s, onclick: () => go(s) }, t(s)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', s === step); return b; }));
+  document.querySelectorAll('#panel [data-step]').forEach((e) => { e.hidden = e.dataset.step !== step; });
+  const tabs = $('steps'), tab = $('step-' + step);
+  tabs.scrollLeft = tab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
+  $('tip').textContent = t('tip_' + step);
+  $('before').hidden = step === 'crop' || step === 'figure';
+  $('before').setAttribute('aria-pressed', before);
+  $('zoomIn').hidden = $('zoomOut').hidden = $('zoomFit').hidden = step === 'figure';
+  const i = STEPS.indexOf(step);
+  $('next').hidden = i === STEPS.length - 1;
+  if (i < STEPS.length - 1) $('next').textContent = t('nextStep', { step: t(STEPS[i + 1]).toLowerCase() });
+  ({ crop: cropPanel, light: lightPanel, lanes: lanesPanel, bands: bandsPanel, notes: notesPanel, figure: figurePanel })[step](g);
+  drawStage();
+}
+function go(s) {
+  step = s; before = false; zoom = 1;
+  const g = gel();
+  if ((s === 'lanes' || s === 'bands') && g && !g.lanes.length) { const old = snapshot(), n = findLanes(g, null); remembered(old); message = n ? ['lanesFound', { n }] : ['lanesNone']; } else message = null;
+  render();
+}
+function renderRack() {
+  $('thumbs').replaceChildren(...S.gels.map((g, i) => {
+    const small = kept(`thumb ${JSON.stringify(g.tone)} ${flatKey(g, 160)}`, () => { const b = baseOf(g, 160); return toCanvas(document.createElement('canvas'), Calc.paint(b, g.tone), b.w, b.h).toDataURL(); });
+    const b = el('button', { type: 'button', className: 'thumb', onclick: () => { now = g.id; zoom = 1; render(); } }, el('img', { src: small, alt: '' }), el('span', {}, `${String.fromCharCode(65 + i)}  ${g.title || g.name}`));
+    b.setAttribute('aria-current', g.id === now);
+    const row = el('div', { className: 'thumbRow' }, b);
+    const tools = el('div', { className: 'row' });
+    if (i) tools.append(button('↑', t('gelEarlier', { name: g.name }), () => change(() => { S.gels.splice(i - 1, 0, S.gels.splice(i, 1)[0]); })));
+    tools.append(button('×', t('removeGel', { name: g.name }), () => change(() => { S.gels = S.gels.filter((x) => x.id !== g.id); if (now === g.id) now = S.gels[0]?.id ?? null; })));
+    row.append(tools);
+    return row;
+  }));
+}
+const button = (text, label, onclick, className = 'small') => { const b = el('button', { type: 'button', className, onclick, title: label }, text); b.setAttribute('aria-label', label); return b; };
+function cropPanel(g) {
+  $('kindDna').checked = g.kind === 'dna'; $('kindProtein').checked = g.kind === 'protein';
+  $('free').checked = g.free;
+  const a = Math.round(slope(g.quad) * 100) / 100;
+  $('angle').value = -a; $('angleOut').textContent = num(-a || 0, 1) + '°';
+  $('angle').disabled = g.free;
+}
+function lightPanel(g) {
+  const { tone } = g, pic = photos.get(g.id).pic, raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), colour = pic.ch === 3;
+  $('black').value = tone.black * 1000; $('white').value = tone.white * 1000; $('gamma').value = Math.log(tone.gamma) / Math.log(3) * 100;
+  $('blackOut').textContent = raw(tone.black); $('whiteOut').textContent = raw(tone.white); $('gammaOut').textContent = num(tone.gamma, 2);
+  $('flat').checked = tone.flat; $('invert').checked = tone.invert;
+  $('channel').parentElement.hidden = !colour;
+  const best = colour ? Calc.bestChannel(flatOf(g), tone.dark) : 'grey';
+  options('channel', ['colour', 'grey', 'r', 'g', 'b'].map((c) => [c, c === best ? t('bestOne', { name: t('channel_' + c) }) : t('channel_' + c)]), tone.channel);
+  options('polarity', [['dark', t('darkBands')], ['light', t('lightBands')]], tone.dark ? 'dark' : 'light');
+  const base = baseOf(g), lost = Calc.lost(base, tone), over = overOf(g).share, list = [];
+  if (over > 0.0005) list.push(t('warnOver', { p: percent(over) }));
+  if (lost.black + lost.white > 0.02) list.push(t('warnLost', { p: percent(lost.black + lost.white) }));
+  if (tone.gamma !== 1) list.push(t('warnGamma'));
+  $('warnings').replaceChildren(...(list.length ? list : [t('warnNone')]).map((x) => el('li', { className: list.length ? 'warn' : 'dim' }, x)));
+  drawHistogram(base, tone);
+}
+function drawHistogram(base, { black, white, gamma, invert }) {
+  const c = $('histogram'), p = c.getContext('2d'), W = c.width, H = c.height, bins = new Float64Array(150), css = getComputedStyle(c), ink = (v) => { c.style.color = `var(${v})`; return css.color; };
+  c.setAttribute('aria-label', t('histogram'));
+  for (const plane of base.planes) for (const v of Calc.sample(plane, 20000)) bins[Calc.clamp(Math.floor(v * 150), 0, 149)]++;
+  const most = Math.log(1 + Math.max(...bins));
+  p.clearRect(0, 0, W, H);
+  p.fillStyle = ink('--bars');
+  bins.forEach((n, i) => { const h = Math.log(1 + n) / most * (H - 26); p.fillRect(i * W / 150, H - 22 - h, W / 150 - 0.6, h); });
+  for (let x = 0; x < W; x += 2) { const v = Calc.clamp((x / W - black) / Math.max(1e-6, white - black), 0, 1) ** (1 / gamma), s = Math.round((invert ? 1 - v : v) * 255); p.fillStyle = `rgb(${s},${s},${s})`; p.fillRect(x, H - 16, 2, 16); }
+  p.strokeStyle = ink('--act'); p.lineWidth = 3;
+  for (const v of [black, white]) { p.beginPath(); p.moveTo(v * W, 0); p.lineTo(v * W, H); p.stroke(); }
+}
+function lanesPanel(g) {
+  $('laneCount').value = g.lanes.length || '';
+  $('laneList').replaceChildren(...g.lanes.map((l, i) => {
+    const n = numberOf(g, l), name = el('input', { type: 'text', value: l.name, placeholder: String(n) }), check = el('input', { type: 'checkbox', checked: l.show }), lad = el('input', { type: 'checkbox', checked: l.ladder });
+    name.setAttribute('aria-label', t('laneName', { n })); check.setAttribute('aria-label', t('laneShow', { n }));
+    name.onchange = () => change(() => { l.name = name.value; });
+    name.onpaste = (e) => {
+      const list = (e.clipboardData?.getData('text') ?? '').replace(/\r/g, '').replace(/\n+$/, '').split(/[\n\t]/);
+      if (list.length < 2) return;
+      e.preventDefault();
+      change(() => list.forEach((s, k) => { if (g.lanes[i + k]) g.lanes[i + k].name = s.trim(); }));
+    };
+    name.onkeydown = (e) => { if (e.key === 'Enter') { name.blur(); $('laneList').children[i + 1]?.querySelector('input[type=text]').focus(); } };
+    check.onchange = () => change(() => { l.show = check.checked; });
+    lad.onchange = () => change(() => { l.ladder = lad.checked; l.marks = []; if (l.ladder && !l.name) l.name = 'M'; if (l.ladder) findLadder(g, l); });
+    const swap = (d) => change(() => { g.lanes.splice(i + d, 0, g.lanes.splice(i, 1)[0]); });
+    const up = button('↑', t('laneUp', { n }), () => swap(-1)), down = button('↓', t('laneDown', { n }), () => swap(1));
+    up.disabled = !i; down.disabled = i === g.lanes.length - 1;
+    return el('li', { className: l.show ? '' : 'off' }, check, el('b', {}, String(n)), name, el('label', { className: 'mini' }, lad, t('laneLadder')), up, down, button('×', t('laneRemove', { n }), () => change(() => { g.lanes.splice(i, 1); })));
+  }));
+  $('allLanes').disabled = !g.lanes.length || (g.lanes.every((l) => l.show) && natural(g).every((l, i) => l === g.lanes[i]));
+}
+function bandsPanel(g) {
+  const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
+  options('ladder', [...Object.entries(Ladders).filter(([, l]) => l.kind === g.kind).map(([k, l]) => [k, l.name]), ['custom', t('customLadder')]], g.ladder);
+  $('customRow').hidden = g.ladder !== 'custom'; $('custom').value = g.custom;
+  options('unit', (g.kind === 'dna' ? ['bp', 'kb'] : ['kDa']).map((u) => [u, u]), g.unit);
+  $('findLadder').disabled = !ladders.length || sizes.length < 2;
+  const found = ladders[0]?.marks.filter((m) => m.size).length ?? 0;
+  $('shiftUp').disabled = $('shiftDown').disabled = !found;
+  $('ladderNote').textContent = !ladders.length ? t('ladderNoLane') : found < 2 ? t('ladderFail') : found < sizes.length ? t('ladderPart', { n: found, m: sizes.length }) : t('ladderCheck');
+  const rows = [];
+  for (const l of g.lanes) [...l.marks].sort((a, b) => a.y - b.y).forEach((m, k) => {
+    const n = numberOf(g, l), name = `${n}${l.name ? ` · ${l.name}` : ''}`;
+    let value;
+    if (l.ladder) {
+      value = el('select', {}, el('option', { value: '' }, t('noSize')), ...sizes.map((s) => el('option', { value: s }, `${show(g, s)} ${g.unit}`)));
+      value.value = m.size ?? ''; value.setAttribute('aria-label', t('bandSize', { n: k + 1, lane: n }));
+      value.onchange = () => change(() => { const s = Number(value.value); for (const o of l.marks) if (o.size === s) delete o.size; if (s) m.size = s; else delete m.size; });
+    } else value = sizeText(g, l, m, true);
+    rows.push(el('tr', {}, el('td', {}, name), el('td', {}, value), el('td', {}, button('×', t('bandRemove'), () => change(() => { l.marks.splice(l.marks.indexOf(m), 1); })))));
+  });
+  $('marks').replaceChildren(...(rows.length ? [el('tr', {}, el('th', {}, t('colLane')), el('th', {}, t('colSize')), el('th', {}))] : []), ...rows);
+  $('saveSizes').disabled = !g.lanes.some((l) => !l.ladder && l.marks.length);
+}
+function notesPanel(g) {
+  $('pens').replaceChildren(...['arrow', 'text', 'box'].map((p) => { const b = el('button', { type: 'button', onclick: () => { pen = p; render(); if (p === 'text') $('noteText').focus(); } }, t('pen_' + p)); b.setAttribute('aria-pressed', pen === p); return b; }));
+  $('noteText').parentElement.hidden = pen !== 'text';
+  options('noteColour', ['auto', ...Object.keys(COLOURS)].map((c) => [c, t('colour_' + c)]), g.noteColour);
+  $('noteList').replaceChildren(...g.notes.map((n, i) => { const name = t('pen_' + n.kind) + (n.text ? ` “${n.text}”` : ` ${i + 1}`); return el('li', {}, el('span', {}, name), button('×', t('noteRemove', { name }), () => change(() => { g.notes.splice(i, 1); }))); }));
+}
+function figurePanel(g) {
+  const f = S.fig;
+  $('gelTitle').value = g.title; $('detail').value = g.detail; $('detail').placeholder = t('detailExample_' + g.kind);
+  options('width', [85, 120, 160, 174].map((w) => [w, `${w} mm`]), f.width); options('cols', [1, 2, 3].map((n) => [n, n]), f.cols); options('font', [6, 7, 8, 9, 10, 12].map((n) => [n, `${n} pt`]), f.font);
+  options('labelAngle', [['auto', t('angleAuto')], ['0', t('angle0')], ['45', t('angle45')], ['90', t('angle90')]], f.labelAngle); options('dpi', [150, 300, 600].map((n) => [n, `${n} dpi`]), f.dpi);
+  $('cols').parentElement.hidden = $('letters').parentElement.hidden = S.gels.length < 2;
+  $('letters').checked = f.letters; $('frame').checked = f.frame; $('sizes').checked = f.sizes;
+  if (!captionEdited) $('caption').value = captionText();
+  $('report').value = reportText();
+}
+
+// ---------- the stage ----------
+function drawStage() {
+  const g = gel();
+  if (!g) return;
+  const fig = step === 'figure';
+  $('sheet').hidden = fig; $('figure').hidden = !fig;
+  if (fig) {
+    const f = figureOf(PREVIEW), have = photoDpi();
+    $('figure').innerHTML = f.svg; // made by figure.js, which escapes every text
+    const e = $('figure').firstElementChild, w = Math.min($('stage').clientWidth - 24, 900, ($('stage').clientHeight - 24) * f.w / f.h);
+    e.setAttribute('width', w); e.setAttribute('height', w * f.h / f.w);
+    e.setAttribute('role', 'img'); e.setAttribute('aria-label', t('figure'));
+    $('saveNote').textContent = t('saveNote', { w: num(Math.round(f.w * S.fig.dpi / 25.4)), h: num(Math.round(f.h * S.fig.dpi / 25.4)), have: num(have) }) + (have < S.fig.dpi ? t('saveLow') : '');
+    return;
+  }
+  const c = $('photo');
+  if (step === 'crop') {
+    const v = viewOf(g), small = kept(`whole ${g.id} ${g.turn} ${g.flip}`, () => Calc.cut(v, whole(g), PREVIEW)), tone = photos.get(g.id).pic.bits > 8 ? { ...PLAIN, ...Calc.autoLevels(planesOf(small), g.tone.dark) } : PLAIN; // 16 bits looks black without contrast
+    toCanvas(c, Calc.paint(planesOf(small), tone), small.w, small.h);
+  } else if (before) { const f = flatOf(g); toCanvas(c, Calc.paint(planesOf(f), PLAIN), f.w, f.h); } else {
+    const b = baseOf(g), rgba = Calc.paint(b, g.tone);
+    if (step === 'light' && $('showOver').checked) { const m = overOf(g).mask; for (let i = 0; i < m.length; i++) if (m[i]) { rgba[i * 4] = 255; rgba[i * 4 + 1] = 40; rgba[i * 4 + 2] = 90; } }
+    toCanvas(c, rgba, b.w, b.h);
+  }
+  const box = $('stage'), k = Math.min((box.clientWidth - 24) / c.width, (box.clientHeight - 24) / c.height) * zoom;
+  $('sheet').style.width = `${Math.max(40, c.width * k)}px`; $('sheet').style.height = `${Math.max(40, c.height * k)}px`;
+  drawOverlay();
+}
+const scale = () => $('photo').width / Math.max(1, $('sheet').clientWidth); // picture pixels per screen pixel
+function drawOverlay() {
+  const g = gel(), o = $('overlay'), W = $('photo').width, H = $('photo').height, s = scale(), kids = [];
+  o.classList.toggle('grab', step === 'crop' || (step === 'notes' && pen !== 'text'));
+  o.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const handle = (id, x, y, label, r = 7) => { const h = svg('circle', { cx: x, cy: y, r: r * s, class: 'handle', 'data-h': id, tabindex: 0, role: 'button', 'aria-label': label }); return h; };
+  if (step === 'crop') {
+    const k = W / viewOf(g).w, q = g.quad.map(([x, y]) => [x * k, y * k]), line = q.map((p) => p.join(',')).join(' ');
+    kids.push(svg('path', { d: `M0 0H${W}V${H}H0Z M${q.map((p) => p.join(' ')).join('L')}Z`, class: 'shade', 'fill-rule': 'evenodd' }), svg('polygon', { points: line, class: 'frame', 'data-h': 'move' }));
+    const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+    for (const u of [0.25, 0.5, 0.75]) for (const [a, b] of [[mix(q[0], q[3], u), mix(q[1], q[2], u)]]) kids.push(svg('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'guide' }));
+    if (!g.free) q.forEach((p, i) => { const m = mix(p, q[(i + 1) % 4], 0.5); kids.push(handle('e' + i, ...m, t('edge', { n: i + 1 }), 5)); });
+    q.forEach((p, i) => kids.push(handle('c' + i, ...p, t('corner', { n: i + 1 }))));
+  } else if (!before) {
+    const xs = g.lanes.map((l) => l.x);
+    if (step === 'lanes' || step === 'bands') for (const l of g.lanes) {
+      const [a, b] = Calc.borders(xs, l.x), n = numberOf(g, l), i = g.lanes.indexOf(l), group = svg('g', { class: `lane${l.show ? '' : ' off'}${l.ladder ? ' ladder' : ''}` });
+      group.append(svg('rect', { x: a * W + 1.5 * s, y: 0, width: Math.max(1, (b - a) * W - 3 * s), height: H }));
+      if (step === 'lanes') { group.append(svg('line', { x1: l.x * W, x2: l.x * W, y1: 0, y2: H })); const h = svg('rect', { x: l.x * W - 11 * s, y: 4 * s, width: 22 * s, height: 22 * s, rx: 3 * s, class: 'handle', 'data-h': 'l' + i, tabindex: 0, role: 'button', 'aria-label': t('laneAt', { n }) }); group.append(h); }
+      group.append(svg('text', { x: l.x * W, y: 20 * s, 'font-size': 13 * s, 'text-anchor': 'middle', class: 'number' }, String(n)));
+      kids.push(group);
+      if (step === 'bands') for (const m of l.marks) {
+        const r = Math.min((b - a) * W * 0.42, 40 * s);
+        kids.push(svg('line', { x1: l.x * W - r, x2: l.x * W + r, y1: m.y * H, y2: m.y * H, class: l.ladder ? 'band known' : 'band' }));
+        kids.push(svg('text', { x: l.x * W, y: m.y * H - 4 * s, 'font-size': 12 * s, 'text-anchor': 'middle', class: 'size' }, l.ladder ? (m.size ? show(g, m.size) : '?') : sizeText(g, l, m)));
+      }
+    }
+    if (step === 'notes') for (const n of g.notes) kids.push(...noteShape(n, W, H, s, COLOURS[g.noteColour] ?? (lightOnDark(g) ? '#fff' : '#000')));
+  }
+  o.replaceChildren(...kids);
+}
+function noteShape(n, W, H, s, colour) {
+  const x1 = n.x * W, y1 = n.y * H, x2 = n.x2 * W, y2 = n.y2 * H;
+  if (n.kind === 'text') return [svg('text', { x: x1, y: y1, 'font-size': 16 * s, fill: colour, 'dominant-baseline': 'middle' }, n.text)];
+  if (n.kind === 'box') return [svg('rect', { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), fill: 'none', stroke: colour, 'stroke-width': 2 * s })];
+  const a = Math.atan2(y2 - y1, x2 - x1), r = 13 * s, p = (d) => `${x2 - r * Math.cos(a + d)},${y2 - r * Math.sin(a + d)}`;
+  return [svg('line', { x1, y1, x2: x2 - r * 0.7 * Math.cos(a), y2: y2 - r * 0.7 * Math.sin(a), stroke: colour, 'stroke-width': 2.5 * s }), svg('polygon', { points: `${x2},${y2} ${p(0.4)} ${p(-0.4)}`, fill: colour })];
+}
+
+// ---------- mouse, touch and arrow keys on the stage ----------
+const place = (e) => { const b = $('overlay').getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
+// The frame after moving corner or edge i to point p. Without separate corners it stays a rectangle.
+function pulled(g, q, id, p) {
+  const i = Number(id.slice(1)), out = q.map((c) => [...c]);
+  if (g.free) { out[i] = p; return out; }
+  const a = slope(q) * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], ay = [-Math.sin(a), Math.cos(a)], dot = (v, u) => v[0] * u[0] + v[1] * u[1];
+  const side = (c) => [dot(c, ax), dot(c, ay)], [l, top] = side(q[0]), [r, bottom] = side(q[2]), [px, py] = side(p), s = { l, top, r, bottom };
+  if (id[0] === 'c') { if (i === 0 || i === 3) s.l = px; else s.r = px; if (i < 2) s.top = py; else s.bottom = py; } else if (i === 0) s.top = py; else if (i === 1) s.r = px; else if (i === 2) s.bottom = py; else s.l = px;
+  if (s.r - s.l < 12 || s.bottom - s.top < 12) return q;
+  return [[s.l, s.top], [s.r, s.top], [s.r, s.bottom], [s.l, s.bottom]].map(([u, v]) => [u * ax[0] + v * ay[0], u * ax[1] + v * ay[1]]);
+}
+let drag = null;
+$('overlay').addEventListener('pointerdown', (e) => {
+  const g = gel();
+  if (!g || before || e.button) return;
+  const [x, y] = place(e), id = e.target.dataset?.h;
+  if (step === 'crop') {
+    const v = viewOf(g), p = [x * v.w, y * v.h];
+    hold();
+    drag = { id: id ?? 'new', from: p, quad: g.quad.map((c) => [...c]), g };
+  } else if (step === 'lanes') {
+    if (!id) return;
+    hold();
+    drag = { id, lane: g.lanes[Number(id.slice(1))] };
+  } else if (step === 'notes' && pen !== 'text') {
+    hold();
+    const n = { kind: pen, x, y, x2: x, y2: y, text: '' };
+    g.notes.push(n);
+    drag = { id: 'note', note: n };
+  } else return;
+  e.preventDefault();
+  $('overlay').setPointerCapture(e.pointerId);
+});
+$('overlay').addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const g = gel(), [x, y] = place(e).map((v) => Calc.clamp(v, 0, 1));
+  if (drag.lane) drag.lane.x = Calc.clamp(x, 0.002, 0.998);
+  else if (drag.note) { drag.note.x2 = x; drag.note.y2 = y; } else {
+    const v = viewOf(g), p = [x * v.w, y * v.h], d = [p[0] - drag.from[0], p[1] - drag.from[1]];
+    if (drag.id === 'move') g.quad = drag.quad.map(([a, b]) => [a + d[0], b + d[1]]);
+    else if (drag.id === 'new') {
+      if (Math.hypot(...d) < 8 * v.w / $('sheet').clientWidth) return;
+      const a = g.free ? 0 : slope(drag.quad) * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], ay = [-Math.sin(a), Math.cos(a)], u = d[0] * ax[0] + d[1] * ax[1], w = d[0] * ay[0] + d[1] * ay[1], o = drag.from, at = (s, r) => [o[0] + s * ax[0] + r * ay[0], o[1] + s * ax[1] + r * ay[1]];
+      const [l, r] = [Math.min(0, u), Math.max(0, u)], [top, b] = [Math.min(0, w), Math.max(0, w)];
+      g.quad = [at(l, top), at(r, top), at(r, b), at(l, b)];
+    } else g.quad = pulled(g, drag.quad, drag.id, p);
+  }
+  drawOverlay();
+});
+const stop = () => {
+  if (!drag) return;
+  const g = gel(), d = drag;
+  drag = null;
+  if (d.quad) {
+    const q = g.quad;
+    if (!Calc.convex(q) || Math.min(...Calc.frameSize(q)) < 12) g.quad = d.quad; else { g.quad = d.quad; moveFrame(g, q, d.quad); setTone(g); }
+  }
+  if (d.note && Math.hypot(d.note.x2 - d.note.x, d.note.y2 - d.note.y) < 0.012) g.notes.pop();
+  if (d.lane) g.lanes = order(g);
+  letGo();
+};
+// A lane that is dragged past its neighbour changes place in the list too, unless the person chose an order.
+function order(g) { const before = JSON.parse(held).gels.find((k) => k.id === g.id).lanes.map((l) => l.x), sorted = before.every((x, i) => !i || x >= before[i - 1]); return sorted ? natural(g) : g.lanes; }
+// A single click adds something. A finger that scrolls the page does not count as a click.
+$('overlay').addEventListener('click', (e) => {
+  const g = gel(), [x, y] = place(e);
+  if (!g || before || e.target.dataset?.h) return;
+  if (step === 'bands') addBand(g, x, y);
+  else if (step === 'lanes') change(() => { const at = g.lanes.findIndex((k) => k.x > x); g.lanes.splice(at < 0 ? g.lanes.length : at, 0, { x, name: '', show: true, ladder: false, marks: [] }); });
+  else if (step === 'notes' && pen === 'text') {
+    const text = $('noteText').value.trim();
+    if (text) change(() => { g.notes.push({ kind: 'text', x, y, x2: x, y2: y, text }); }); else { say('noteNeedsText'); $('noteText').focus(); }
+  }
+});
+$('overlay').addEventListener('pointerup', stop);
+$('overlay').addEventListener('pointercancel', stop);
+$('overlay').addEventListener('keydown', (e) => {
+  const id = e.target.dataset?.h, move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], g = gel();
+  if (!id || !move) return;
+  e.preventDefault();
+  const far = e.shiftKey ? 10 : 1;
+  if (step === 'lanes') { const l = g.lanes[Number(id.slice(1))]; change(() => { l.x = Calc.clamp(l.x + move[0] * far * 0.001, 0.002, 0.998); }); } else {
+    const v = viewOf(g), unit = v.w / 1000 * far, q = g.quad, i = Number(id.slice(1)), p = id[0] === 'c' ? q[i] : [(q[i][0] + q[(i + 1) % 4][0]) / 2, (q[i][1] + q[(i + 1) % 4][1]) / 2], next = pulled(g, q, id, [p[0] + move[0] * unit, p[1] + move[1] * unit]);
+    if (Calc.convex(next)) change(() => { moveFrame(g, next); setTone(g); });
+  }
+  $('overlay').querySelector(`[data-h="${id}"]`)?.focus();
+});
+function addBand(g, x, y) {
+  const xs = g.lanes.map((l) => l.x), l = g.lanes.find((k) => { const [a, b] = Calc.borders(xs, k.x); return x >= a && x < b; });
+  if (!l) return;
+  change(() => {
+    const at = Calc.snap(profileOf(g, l), y), same = l.marks.find((m) => Math.abs(m.y - at) < 0.004);
+    if (!same) l.marks.push({ y: at });
+  });
+}
+
+// ---------- start screen ----------
+function drawStart() {
+  for (const [id, make] of [['startDna', 'agarose'], ['startProtein', 'protein']]) {
+    const c = $(id), small = kept('start ' + id, () => { const p = Example[make]() , pic = Calc.picture(p); return Calc.cut(pic, p.quad ?? [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]], 620); });
+    toCanvas(c, Calc.paint(planesOf(small), PLAIN), small.w, small.h);
+  }
+}
+
+// ---------- buttons ----------
+$('undo').onclick = () => travel(past, future);
+$('redo').onclick = () => travel(future, past);
+addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.target.matches('input[type=text], textarea') || !gel()) return;
+  if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); travel(past, future); } else if (e.key === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) { e.preventDefault(); travel(future, past); }
+});
+$('saveProject').onclick = saveProject;
+$('next').onclick = () => go(STEPS[STEPS.indexOf(step) + 1]);
+$('before').onclick = () => { before = !before; render(); };
+$('zoomIn').onclick = () => { zoom = Math.min(8, zoom * 1.4); drawStage(); };
+$('zoomOut').onclick = () => { zoom = Math.max(1, zoom / 1.4); drawStage(); };
+$('zoomFit').onclick = () => { zoom = 1; drawStage(); };
+addEventListener('resize', () => { if (gel()) drawStage(); });
+
+$('kindDna').onchange = $('kindProtein').onchange = () => change(() => setKind(gel(), $('kindDna').checked ? 'dna' : 'protein'));
+$('straighten').onclick = () => {
+  const g = gel(), s = Calc.slant(Calc.cut(viewOf(g), Calc.grow(g.quad, 1.12), 900)); // a little more than the frame: half a lane at the edge would pull the angle aside
+  if (s === null) return say('straightNone');
+  if (Math.abs(s) < 0.15) return say('straightFine');
+  change(() => { rotateTo(g, slope(g.quad) + s); setTone(g); });
+  say('straightDone', { deg: num(-s, 1) });
+};
+$('whole').onclick = () => change(() => { const g = gel(); g.free = false; moveFrame(g, whole(g)); setTone(g); });
+$('angle').oninput = () => { hold(); rotateTo(gel(), -Number($('angle').value)); $('angleOut').textContent = num(Number($('angle').value), 1) + '°'; drawOverlay(); };
+$('angle').onchange = () => { setTone(gel()); letGo(); };
+$('turnLeft').onclick = () => change(() => { quarter(gel(), -1); setTone(gel()); });
+$('turnRight').onclick = () => change(() => { quarter(gel(), 1); setTone(gel()); });
+$('mirror').onclick = () => change(() => { quarter(gel(), 0, true); setTone(gel()); });
+$('free').onchange = () => change(() => {
+  const g = gel();
+  g.free = $('free').checked;
+  if (!g.free) { const [w, h] = Calc.frameSize(g.quad), [x, y] = Calc.middle(g.quad); moveFrame(g, Calc.turnPoints([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], slope(g.quad), [x, y])); }
+});
+
+for (const id of ['black', 'white', 'gamma']) {
+  $(id).oninput = () => {
+    hold();
+    const tone = gel().tone, v = Number($(id).value) / 1000;
+    if (id === 'gamma') tone.gamma = Math.round(3 ** (v * 10) * 100) / 100; else { tone.auto = false; if (id === 'black') tone.black = Math.min(v, tone.white - 0.01); else tone.white = Math.max(v, tone.black + 0.01); }
+    lightPanel(gel()); drawStage();
+  };
+  $(id).onchange = letGo;
+}
+$('auto').onclick = () => change(() => { const { tone } = gel(); tone.auto = true; tone.gamma = 1; setTone(gel()); });
+$('plain').onclick = () => change(() => { Object.assign(gel().tone, PLAIN, { auto: false, flat: false, channel: photos.get(now).pic.ch === 3 ? 'colour' : 'grey' }); });
+$('flat').onchange = () => change(() => { gel().tone.flat = $('flat').checked; setTone(gel()); });
+$('invert').onchange = () => change(() => { gel().tone.invert = $('invert').checked; });
+$('channel').onchange = () => change(() => { gel().tone.channel = $('channel').value; setTone(gel()); });
+$('polarity').onchange = () => change(() => { gel().tone.dark = $('polarity').value === 'dark'; setTone(gel()); });
+$('showOver').onchange = drawStage;
+
+$('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null); }); say(...(n ? ['lanesFound', { n }] : ['lanesNone'])); };
+$('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => findLanes(gel(), n)); else render(); };
+$('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
+$('ladder').onchange = () => { const g = gel(); remember('ladder-' + g.kind, $('ladder').value); change(() => { g.ladder = $('ladder').value; findLadder(g); }); };
+$('custom').onchange = () => { const g = gel(); remember('custom-' + g.kind, $('custom').value); change(() => { g.custom = $('custom').value; findLadder(g); }); };
+$('unit').onchange = () => change(() => { gel().unit = $('unit').value; });
+$('findLadder').onclick = () => change(() => findLadder(gel()));
+$('shiftUp').onclick = () => change(() => shift(gel(), 1));
+$('shiftDown').onclick = () => change(() => shift(gel(), -1));
+$('saveSizes').onclick = () => {
+  const g = gel(), rows = [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colSize')} (${g.unit === 'kb' ? 'bp' : g.unit})`, '', t('heightPercent')]];
+  for (const l of natural(g)) if (!l.ladder) for (const m of [...l.marks].sort((a, b) => a.y - b.y)) { const s = Calc.sizeIn(laddersOf(g), l.x, m.y); rows.push([numberOf(g, l), l.name, s ? (s.limit ? s.size : Calc.round(s.size)) : '', s?.limit ? t(s.limit === '>' ? 'larger' : 'smaller') : '', Math.round(m.y * 1000) / 10]); }
+  download(t('sizesFile'), Kit.toCsv(rows, lang));
+};
+$('noteColour').onchange = () => change(() => { gel().noteColour = $('noteColour').value; });
+
+$('gelTitle').onchange = () => change(() => { gel().title = $('gelTitle').value; });
+$('detail').onchange = () => change(() => { gel().detail = $('detail').value; });
+for (const id of ['width', 'cols', 'font', 'labelAngle', 'dpi', 'letters', 'frame', 'sizes']) $(id).onchange = () => {
+  const e = $(id);
+  change(() => { S.fig[id] = e.type === 'checkbox' ? e.checked : id === 'labelAngle' ? e.value : Number(e.value); });
+  remember('fig', S.fig);
+};
+$('savePng').onclick = () => saveFigure('png');
+$('saveTiff').onclick = () => saveFigure('tiff');
+$('saveSvg').onclick = () => saveFigure('svg');
+$('copy').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': drawn().then(pngOf).then((b) => new Blob([b], { type: 'image/png' })) })]); say('copied'); } catch { say('copyFail'); } };
+$('caption').oninput = () => { captionEdited = true; };
+$('saveReport').onclick = () => download(t('reportFile'), `${$('caption').value}\n\n${$('report').value}\n`, 'text/plain');
+
+$('example').onclick = async () => {
+  for (const [make, kind, name] of [['agarose', 'dna', 'exampleDna'], ['protein', 'protein', 'exampleProtein']]) {
+    const raw = Example[make](), g = await addPhoto(t(name), raw, null, raw.quad ?? null);
+    photos.get(g.id).example = make;
+    if (g.kind !== kind) setKind(g, kind);
+    g.ladder = kind === 'dna' ? 'gr1k' : 'prplus';
+    g.tone.flat = true; setTone(g);
+    findLanes(g, null);
+    g.lanes.forEach((l, i) => { l.name = all('exampleLanes_' + kind)[i] ?? ''; });
+    g.title = t('exampleTitle_' + kind); g.detail = t('detailExample_' + kind);
+    if (kind === 'protein') { const l = g.lanes[6]; if (l) l.marks.push({ y: Calc.snap(profileOf(g, l), Example.proteinAt(29)) }); g.notes = []; } else for (const [i, bp] of [[1, 1480], [3, 620]]) if (g.lanes[i]) g.lanes[i].marks.push({ y: Calc.snap(profileOf(g, g.lanes[i]), Example.dnaAt(bp)) });
+    S.gels.push(g);
+  }
+  S.fig = { ...S.fig, width: 174, cols: 2 };
+  now = S.gels[0].id; step = 'figure'; past = [];
+  render();
+};
+const all = (key) => TEXT[lang][key];
+onFiles(open);
+start();

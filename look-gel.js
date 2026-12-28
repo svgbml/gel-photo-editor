@@ -1,0 +1,107 @@
+// node look-gel.js    (needs Playwright, which is not part of the tool)
+// Works through the program in a real browser as a person would: opens a 16-bit TIFF, frames it, names lanes, leaves one out, measures a band, draws an arrow, saves and opens again.
+// All pictures are invented. Pictures of the screen and the saved figures go to shots/.
+const { chromium } = require('playwright');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const TOOL = require('./tool.js');
+for (const f of ['tiff', 'ladders', 'calc', 'example']) require(`./${f}.js`);
+execFileSync(process.execPath, [`${__dirname}/build.js`]);
+function tiff({ w, h, data }) { // 16 bits, one strip
+  const head = 8 + 2 + 9 * 12 + 4, b = Buffer.alloc(head + w * h * 2);
+  b.write('II'); b.writeUInt16LE(42, 2); b.writeUInt32LE(8, 4); b.writeUInt16LE(9, 8);
+  [[256, w], [257, h], [258, 16], [259, 1], [262, 1], [273, head], [277, 1], [278, h], [279, w * h * 2]].forEach(([id, v], i) => { const p = 10 + i * 12; b.writeUInt16LE(id, p); b.writeUInt16LE(4, p + 2); b.writeUInt32LE(1, p + 4); b.writeUInt32LE(v, p + 8); });
+  Buffer.from(Uint16Array.from(data).buffer).copy(b, head);
+  return b;
+}
+(async () => {
+  const browser = await chromium.launch(), context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 860 }, acceptDownloads: true }), problems = [];
+  await context.route(/^https?:/, (r) => r.abort());
+  const page = await context.newPage(), dir = `${__dirname}/shots/`;
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.goto(`file://${__dirname}/dist/${TOOL.file}`);
+  const go = (s) => page.click('#step-' + s), status = () => page.innerText('#status'), at = async (x, y) => { const b = await page.locator('#overlay').boundingBox(); return [b.x + x * b.width, b.y + y * b.height]; };
+  const draw = async (x, y, x2, y2) => { await page.mouse.move(...await at(x, y)); await page.mouse.down(); await page.mouse.move(...await at((x + x2) / 2, (y + y2) / 2)); await page.mouse.move(...await at(x2, y2)); await page.mouse.up(); };
+  const save = async (button, name) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(button)]); await d.saveAs(dir + name); return fs.readFileSync(dir + name); };
+
+  await page.setInputFiles('#files', { name: 'gel.tif', mimeType: 'image/tiff', buffer: tiff(Example.agarose()) });
+  await page.waitForSelector('#work:not([hidden])');
+  assert.ok(await page.isChecked('#kindDna'), 'light bands on dark are taken for agarose');
+  // Frame: draw outside is a new one, a corner pulls, the arrow keys move, and undo brings it back.
+  await page.click('#whole'); await page.mouse.move(0, 0);
+  const points = () => page.locator('#overlay polygon.frame').getAttribute('points'), first = await points();
+  await page.locator('[data-h=c2]').focus(); await page.keyboard.press('Shift+ArrowLeft'); await page.keyboard.press('Shift+ArrowUp');
+  assert.notEqual(await points(), first);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.h), 'c2', 'the corner keeps the focus');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
+  assert.equal(await points(), first);
+  // Lanes and ladder
+  await go('lanes');
+  assert.equal(await page.inputValue('#laneCount'), '8');
+  assert.equal(await page.locator('#laneList input[type=checkbox] >> nth=1').isChecked(), true, 'the ladder lane is recognised');
+  await page.evaluate(() => { const i = document.querySelectorAll('#laneList input[type=text]')[1], d = new DataTransfer(); d.setData('text', 'WT\nK1\nK2\nNTC\nK3\nK4\n'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
+  assert.equal(await page.inputValue('#laneList li:nth-child(7) input[type=text]'), 'K4');
+  await go('bands');
+  assert.equal(await page.locator('#marks select').count(), 28);
+  const lane = async (n) => page.evaluate((k) => gel().lanes[k].x, n - 1);
+  await page.mouse.click(...await at(await lane(2), Example.dnaAt(1480) + 0.012)); // a little beside the band
+  assert.match(await page.innerText('#marks tr:nth-child(16)'), /2 · WT\s+1\.500 bp/);
+  await page.click('#shiftUp'); assert.equal(await page.inputValue('#marks tr:nth-child(2) select'), '8000'); await page.click('#undo');
+  const csv = String(await save('#saveSizes', 'maten.csv')); assert.match(csv, /2;WT;1500/);
+  await page.screenshot({ path: dir + 'walk-bands.png' });
+  // A lane left out gives a cut line, also in the caption; a lane that moves gives two.
+  await go('lanes'); await page.locator('#laneList li:nth-child(5) input[type=checkbox]').first().click();
+  await go('notes'); await draw(0.5, 0.75, 0.455, 0.655);
+  assert.equal(await page.locator('#noteList li').count(), 1);
+  await page.click('#pens button:nth-child(2)'); await page.mouse.click(...await at(0.3, 0.8)); assert.match(await status(), /tekst/i);
+  await page.fill('#noteText', 'a<b & "c"'); await page.mouse.click(...await at(0.3, 0.8));
+  assert.equal(await page.locator('#noteList li').count(), 2);
+  await go('figure');
+  assert.equal(await page.locator('#figure .cut').count(), 1);
+  assert.equal(await page.locator('#figure polygon').count(), 1, 'the arrow that starts in the lane that was left out is still there');
+  assert.match(await page.inputValue('#report'), /5 \(NTC\)/);
+  assert.match(await page.inputValue('#caption'), /lijn/i);
+  await page.screenshot({ path: dir + 'walk-figure.png' });
+  // The saved files
+  const png = await save('#savePng', 'figuur.png'), w = Math.round(120 / 25.4 * 300);
+  assert.equal(png.readUInt32BE(16), w); assert.ok(png.includes('pHYs')); assert.equal(png.readUInt32BE(png.indexOf('pHYs') + 4), 11811);
+  const tif = await save('#saveTiff', 'figuur.tif'), t = await Tiff.read(Tiff.open(tif.buffer.slice(tif.byteOffset, tif.byteOffset + tif.length)), 0); assert.equal(t.w, w);
+  const svg = String(await save('#saveSvg', 'figuur.svg')); assert.match(svg, /a&lt;b &amp; &quot;c&quot;/); assert.match(svg, /width="120mm"/);
+  assert.match(String(await save('#saveReport', 'verslag.txt')), /gel\.tif/);
+  // Save the project, start again, open it: the same figure.
+  const before = await page.locator('#figure').innerHTML(), old = await page.inputValue('#report');
+  await save('#saveProject', 'test.gelproject');
+  await page.reload();
+  await page.setInputFiles('#files', dir + 'test.gelproject');
+  await page.waitForSelector('#work:not([hidden])');
+  assert.equal(await page.inputValue('#report'), old);
+  assert.equal((await page.locator('#figure').innerHTML()).replace(/gel\d+/g, ''), before.replace(/gel\d+/g, ''));
+  await page.setInputFiles('#files', { name: 'stuk.gelproject', mimeType: 'text/plain', buffer: Buffer.from('{"kind":"x"}') }); await page.waitForTimeout(200);
+  assert.match(await status(), /stuk\.gelproject/);
+  await page.setInputFiles('#files', { name: 'geen foto.png', mimeType: 'image/png', buffer: Buffer.from('hallo') }); await page.waitForTimeout(200);
+  assert.match(await status(), /geen foto\.png/); assert.equal(await page.locator('.thumb').count(), 1);
+
+  // A tilted colour photo of a protein gel: draw a frame, set it straight.
+  const p = Example.protein(), url = await page.evaluate(({ w: W, h: H, d }) => { const c = document.createElement('canvas'), s = atob(d); c.width = W; c.height = H; const i = new ImageData(W, H); for (let k = 0, o = 0; k < s.length; k += 3) { i.data[o++] = s.charCodeAt(k); i.data[o++] = s.charCodeAt(k + 1); i.data[o++] = s.charCodeAt(k + 2); i.data[o++] = 255; } c.getContext('2d').putImageData(i, 0, 0); return c.toDataURL(); }, { w: p.w, h: p.h, d: Buffer.from(p.data).toString('base64') });
+  await page.setInputFiles('#files', { name: 'eiwit.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64') });
+  await page.waitForFunction(() => document.querySelectorAll('.thumb').length === 2);
+  assert.ok(await page.isChecked('#kindProtein'), 'dark bands on light are taken for SDS-PAGE');
+  await draw(0.02, 0.02, 0.1, 0.1); // cannot start a new frame inside a frame, so this moves it
+  await page.click('#whole');
+  for (const [id, x, y] of [['c0', 0.13, 0.13], ['c2', 0.87, 0.88]]) { const b = await page.locator(`[data-h=${id}]`).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(...await at(x / 2 + 0.3, y / 2 + 0.3)); await page.mouse.move(...await at(x, y)); await page.mouse.up(); }
+  await page.screenshot({ path: dir + 'walk-crop0.png' });
+  await page.click('#straighten'); await page.screenshot({ path: dir + 'walk-crop.png' });
+  const angle = Number((await page.innerText('#angleOut')).replace('°', '').replace(',', '.'));
+  assert.ok(Math.abs(angle + 2.58) < 0.5, `straightened by ${angle}`);
+  await go('light'); assert.equal(await page.inputValue('#channel'), 'r'); await page.check('#flat');
+  await page.locator('#gamma').focus(); for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');
+  assert.match(await page.innerText('#warnings'), /gamma/i);
+  await page.click('#auto');
+  await go('lanes'); assert.equal(await page.inputValue('#laneCount'), '9'); await page.screenshot({ path: dir + 'walk-protein.png' });
+  await go('bands'); assert.equal(await page.locator('#marks select').count(), 9);
+  await page.click('#lang'); await page.screenshot({ path: dir + 'walk-en.png' });
+  await browser.close();
+  assert.deepEqual(problems, []);
+  console.log('Everything works. Now look at the pictures in shots/.');
+})().catch((e) => { console.error(e); process.exit(1); });

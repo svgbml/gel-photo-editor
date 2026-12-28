@@ -1,0 +1,121 @@
+// node --test    (only invented data)
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const TOOL = require('./tool.js');
+for (const f of ['kit-text', 'kit', 'tiff', 'ladders', 'calc', 'figure', 'example', 'text']) require(`./${f}.js`);
+const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
+
+const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
+const photo = (raw, tone = {}) => { // from file to found lanes, as the program does it
+  const pic = Calc.picture(raw), flat = Calc.cut(pic, raw.quad ?? [[0, 0], [raw.w, 0], [raw.w, raw.h], [0, raw.h]]), dark = Calc.isDark(Calc.plane(flat, 'grey')), base = Calc.base(flat, { channel: Calc.bestChannel(flat, dark), flat: true, dark, ...tone });
+  return { pic, flat, dark, base, lanes: Calc.lanes(base, dark) };
+};
+const agarose = photo(Example.agarose()), protein = photo(Example.protein());
+
+test('turning, mirroring and cutting keep every pixel in place', () => {
+  const pic = { w: 3, h: 2, ch: 1, data: Float32Array.from([1, 2, 3, 4, 5, 6]) };
+  assert.deepEqual([...Calc.turn(pic, 1, false).data], [4, 1, 5, 2, 6, 3]);
+  assert.deepEqual([...Calc.turn(pic, 3, false).data], [3, 6, 2, 5, 1, 4]);
+  assert.deepEqual([...Calc.turn(pic, 0, true).data], [3, 2, 1, 6, 5, 4]);
+  assert.deepEqual([...Calc.cut(pic, [[1, 0], [3, 0], [3, 2], [1, 2]]).data], [2, 3, 5, 6]);
+});
+test('a frame on a slanted photo: there and back again', () => {
+  const to = Calc.project([[10, 12], [90, 5], [99, 80], [3, 70]]);
+  for (const [u, v] of [[0, 0], [1, 1], [0.3, 0.8]]) { const [a, b] = to.back(...to(u, v)); close(a, u, 1e-9); close(b, v, 1e-9); }
+  close(to(1, 1)[0], 99, 1e-9); close(to(0, 1)[1], 70, 1e-9);
+  assert.ok(!Calc.convex([[0, 0], [10, 10], [10, 0], [0, 10]]));
+});
+test('straightening follows the angle of the bands', () => {
+  const { pic } = protein, W = pic.w, H = pic.h, q = [[W * 0.1, H * 0.1], [W * 0.9, H * 0.1], [W * 0.9, H * 0.9], [W * 0.1, H * 0.9]];
+  for (const extra of [-4, 0, 4]) close(Calc.slant(Calc.cut(pic, Calc.turnPoints(q, extra, Calc.middle(q)), 900)), 2.58 - extra, 0.7);
+  assert.equal(Calc.slant({ w: 200, h: 200, ch: 1, data: new Float32Array(40000).fill(0.5) }), null);
+});
+test('contrast is one straight line for the whole photo, and gamma is not', () => {
+  const base = { w: 4, h: 1, planes: [Float32Array.from([0.1, 0.2, 0.4, 0.9])] }, tone = { black: 0.1, white: 0.6, gamma: 1, invert: false };
+  assert.deepEqual([...Calc.paint(base, tone)].filter((v, i) => i % 4 === 0), [0, 51, 153, 255]);
+  assert.deepEqual([...Calc.paint(base, { ...tone, invert: true })].filter((v, i) => i % 4 === 0), [255, 204, 102, 0]);
+  assert.ok(Calc.paint(base, { ...tone, gamma: 2 })[4] > 51);
+});
+test('uneven light becomes even, and bands keep their proportions', () => {
+  const w = 300, h = 200, data = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[y * w + x] = 0.1 + 0.3 * x / w + (Math.abs(y - 100) < 4 ? (Math.abs(x - 50) < 15 ? 0.2 : Math.abs(x - 250) < 15 ? 0.4 : 0) : 0);
+  const [p] = Calc.base({ w, h, ch: 1, data }, { channel: 'grey', flat: true, dark: false }).planes, at = (x, y) => p[y * w + x];
+  close(at(20, 30), at(280, 30), 0.01, 'background');
+  close((at(250, 100) - at(250, 60)) / (at(50, 100) - at(50, 60)), 2, 0.05, 'ratio');
+});
+test('the example gels: lanes, kind, ladder and sizes', () => {
+  assert.equal(agarose.dark, false); assert.equal(protein.dark, true);
+  assert.equal(agarose.lanes.length, 8); assert.equal(protein.lanes.length, 9);
+  for (const [gel, i, key, want, place] of [[agarose, 1, 'gr1k', 1480, Example.dnaAt], [agarose, 3, 'gr1k', 620, Example.dnaAt], [protein, 6, 'prplus', 29, Example.proteinAt]]) {
+    const profile = (k) => Calc.profile(gel.base, gel.dark, Calc.borders(gel.lanes, gel.lanes[k])), l = Ladders[key];
+    const marks = Calc.ladder(Calc.peaks(profile(0), 0.02), l.sizes, l.bright);
+    assert.deepEqual(marks.map((m) => m.size), l.sizes);
+    const s = Calc.sizeIn([{ x: gel.lanes[0], marks }], gel.lanes[i], Calc.snap(profile(i), place(want)));
+    close(s.size, want, want * 0.04, key); assert.equal(s.limit, '');
+  }
+});
+test('sizes: a straight line in the logarithm, and no number outside the ladder', () => {
+  const marks = [{ y: 0.2, size: 1000 }, { y: 0.6, size: 100 }];
+  close(Calc.sizeAt(marks, 0.4).size, 316.23, 0.01);
+  assert.deepEqual([Calc.sizeAt(marks, 0.1).limit, Calc.sizeAt(marks, 0.9).limit], ['>', '<']);
+  assert.equal(Calc.sizeAt([marks[0]], 0.4), null);
+  assert.deepEqual([1480, 316.2, 28.6, 9.44].map(Calc.round), [1500, 320, 29, 9.4]);
+});
+test('lanes left out or moved always give separate pieces', () => {
+  const lane = (x, show = true) => ({ x, show }), [a, b, c] = [lane(0.2), lane(0.5), lane(0.8)];
+  assert.equal(Calc.pieces([a, b, c]).length, 1);
+  assert.equal(Calc.pieces([a, lane(0.5, false), c]).length, 2);
+  assert.equal(Calc.pieces([b, a, c]).length, 3);
+  assert.deepEqual(Calc.pieces([]).map((p) => [p.a, p.b]), [[0, 1]]);
+});
+test('the figure draws a line at every cut and escapes text', () => {
+  const lanes = (xs) => xs.map((x) => ({ x, text: '<b>', sizes: [] })), gel = { id: 'g', image: 'data:,', ratio: 0.7, pieces: [{ a: 0, b: 0.4, lanes: lanes([0.2]) }, { a: 0.6, b: 1, lanes: lanes([0.8]) }], notes: [{ kind: 'arrow', x: 0.5, y: 0.5, x2: 0.7, y2: 0.5 }, { kind: 'arrow', x: 0.7, y: 0.5, x2: 0.5, y2: 0.5 }], ladder: { side: 'left', marks: [{ y: 0.1, text: '10' }, { y: 0.11, text: '9' }] }, unit: 'kDa', title: 'A&B', colour: '#000', light: false };
+  const { svg, w } = Figure.build([gel], { width: 85, cols: 1, font: 8, angle: 'auto', letters: false, frame: true, sizes: true }, (s, size) => s.length * size * 0.55);
+  assert.equal(w, 85); assert.equal(svg.match(/class="cut"/g).length, 1); assert.ok(!svg.includes('<b>')); assert.ok(svg.includes('A&amp;B'));
+  assert.equal(svg.match(/<polygon/g).length, 1, 'an arrow to a lane that is left out disappears');
+});
+test('ladder labels keep their distance and stay as near as possible', () => {
+  assert.deepEqual(Figure.spread([10, 20, 30], 3, 0, 40), [10, 20, 30]);
+  assert.deepEqual(Figure.spread([10, 10, 10], 3, 0, 40), [7, 10, 13]);
+  assert.deepEqual(Figure.spread([0, 0, 40], 3, 2, 39), [2, 5, 39]);
+});
+test('every ladder runs from large to small and its bright bands exist', () => {
+  for (const l of Object.values(Ladders)) { assert.deepEqual(l.sizes, [...new Set(l.sizes)].sort((a, b) => b - a), l.name); for (const b of l.bright) assert.ok(l.sizes.includes(b), l.name); }
+});
+
+// ---------- the same in every tool: keep these ----------
+
+test('tables: separators, quotes and numbers', () => {
+  assert.deepEqual(Kit.parseCsv('\uFEFFa;b\r\n"x;1";"say ""hi"""\r\n\r\n'), [['a', 'b'], ['x;1', 'say "hi"']]);
+  assert.deepEqual(Kit.parseCsv('a,b\n1,\n'), [['a', 'b'], ['1', '']]);
+  assert.deepEqual(['12,4', '1.234,5', '1,234.5', '1.234.567', '-0.5', '1e-3', 'A1', '', '1,2,3'].map(Kit.number), [12.4, 1234.5, 1234.5, 1234567, -0.5, 0.001, null, null, null]);
+  assert.equal(Kit.toCsv([['a;b', 1.5, '=1+1', '-3', null]], 'nl'), `\uFEFF"a;b";1,5;'=1+1;-3;\r\n`);
+  assert.ok(Kit.isNewer('1.10.0', '1.9.3') && !Kit.isNewer('1.0.0', '1.0.0') && !Kit.isNewer('0.9.9', '1.0.0'));
+});
+
+test('Dutch and English have the same texts, and every text that is used exists', () => {
+  const gaps = (s) => [...JSON.stringify(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+  for (const T of [TEXT, KIT_TEXT]) {
+    assert.deepEqual(Object.keys(T.nl).sort(), Object.keys(T.en).sort());
+    for (const k of Object.keys(T.nl)) {
+      assert.deepEqual(gaps(T.nl[k]), gaps(T.en[k]), k);
+      assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
+    }
+  }
+  const source = read('index.html') + read('app.js') + read('kit.js');
+  for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
+});
+
+test('every element that the code asks for is on the page', () => {
+  const html = read('index.html');
+  for (const [, id] of (read('app.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+});
+
+test('the build is one file that loads nothing from elsewhere', () => {
+  execFileSync(process.execPath, [`${__dirname}/build.js`]);
+  const html = read(`dist/${TOOL.file}`);
+  assert.match(html, /Content-Security-Policy" content="default-src 'none'/);
+  assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href="(?!data:)|@import/);
+});
