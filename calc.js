@@ -7,9 +7,9 @@
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
   max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, // the gel in the photo: largest tilt, step, faintest edge, and what an edge of the photo, a line inside and the area count for
-  sure: 0.5, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, share: 0.04, part2: 0.02, none: 0.2, thin: 0.5, touch: 2, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be, and from which strength a lane is loaded
+  sure: 0.5, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.2, twin: 0.4, thin: 0.5, touch: 2, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be, and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
-  upside: 1.5, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -124,22 +124,22 @@ const Calc = {
     // Around the gel it is dark, or white on a light box. In the logarithm a faint gel has as clear an edge as a bright one.
     const s = Calc.sample(g), light = Calc.at(Calc.sort(rim), 0.5) > 0.6, low = light ? 1 - Calc.at(s, 0.99) : Calc.at(s, 0.02), L = g.map((v) => Math.log(Math.max(0, (light ? 1 - v : v) - low) + K.eps)), mid = [w / 2, h / 2];
     const at = (deg) => { // the picture turned, and in it the edges: across and down, from -1 to 1
-      const r = deg * Math.PI / 180, c = Math.cos(r), z = Math.sin(r), T = new Float32Array(w * h), gx = new Float32Array(w * h), gy = new Float32Array(w * h);
+      const r = deg * Math.PI / 180, c = Math.cos(r), z = Math.sin(r), T = new Float32Array(w * h), gx = new Float32Array(w * h), gy = new Float32Array(w * h), cx = new Float32Array(w * h), cy = new Float32Array(w * h);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const X = Math.round(mid[0] + (x - mid[0]) * c - (y - mid[1]) * z), Y = Math.round(mid[1] + (x - mid[0]) * z + (y - mid[1]) * c); T[y * w + x] = X >= 0 && X < w && Y >= 0 && Y < h ? L[Y * w + X] : NaN; }
-      for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = y * w + x; gx[i] = (T[i + 1] + T[i + 2] - T[i - 1] - T[i - 2]) / 0.3 || 0; gy[i] = (T[i + w] + T[i + 2 * w] - T[i - w] - T[i - 2 * w]) / 0.3 || 0; }
-      return { T, gx, gy };
+      for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = y * w + x; gx[i] = (T[i + 1] + T[i + 2] - T[i - 1] - T[i - 2]) / 0.3 || 0; gy[i] = (T[i + w] + T[i + 2 * w] - T[i - w] - T[i - 2 * w]) / 0.3 || 0; cx[i] = Calc.clamp(gx[i], -1, 1); cy[i] = Calc.clamp(gy[i], -1, 1); }
+      return { T, gx, gy, cx, cy };
     };
     // The longest stretch of an edge in one row or column. sign: 1 if it gets lighter to the right or downwards.
     const lines = (e, n, m, step, jump) => {
       const out = [];
       for (let i = 2; i < n - 2; i++) for (const sign of [1, -1]) {
-        let t = 0, from = 0, best = { v: 0 };
-        for (let j = 0; j < m; j++) { t += Calc.clamp(sign * e[i * step + j * jump], -1, 1) - 0.35; if (t < 0) { t = 0; from = j + 1; } if (t > best.v) best = { v: t, a: from, b: j }; }
-        if (best.v > m * 0.1) out.push({ at: i, sign, ...best });
+        let t = 0, from = 0, v = 0, a = 0, b = 0;
+        for (let j = 0, k = i * step; j < m; j++, k += jump) { t += sign * e[k] - 0.35; if (t < 0) { t = 0; from = j + 1; } else if (t > v) { v = t; a = from; b = j; } }
+        if (v > m * 0.1) out.push({ at: i, sign, v, a, b });
       }
       return out.sort((p, q) => q.v - p.v).reduce((list, p) => { if (list.length < 16 && list.every((q) => q.sign !== p.sign || Math.abs(q.at - p.at) > 3)) list.push(p); return list; }, []);
     };
-    const find = (deg) => { const { T, gx, gy } = at(deg); return { deg, T, gx, gy, up: lines(gx, w, h, 1, w), flat: lines(gy, h, w, w, 1) }; };
+    const find = (deg) => { const { T, gx, gy, cx, cy } = at(deg); return { deg, T, gx, gy, up: lines(cx, w, h, 1, w), flat: lines(cy, h, w, w, 1) }; };
     const sum = (f) => [...f.up.slice(0, 6), ...f.flat.slice(0, 4)].reduce((t, l) => t + l.v, 0);
     let best = null;
     for (let d = -K.max; d <= K.max; d += K.step) { const f = find(d), v = sum(f); if (!best || v > best.v) best = { ...f, v }; }
@@ -318,7 +318,7 @@ const Calc = {
     const win = part ?? first, near = found.filter((r) => Math.abs(r.p / win[1].p - 1) < 0.05).sort((a, b) => b.v - a.v);
     return { pitch: Calc.at(Calc.sort(near.slice(0, 5).map((r) => r.p)), 0.5), sure: near[0].v / 2, votes: win[0], row: near[0].row };
   },
-  // Returns the middle of every lane. count: the number of lanes, or null to estimate it.
+  // Returns the middle of every lane. count: the number of lanes, or null to estimate it. If that was a close choice, the result has the other possibility as .other.
   // Every row of the picture is cut into pieces of band. Most pieces are as wide as a lane, and their middles pile up on the lanes.
   lanes(base, dark, count = null) {
     const { w, h, grey } = base, W = Math.min(w, 600), H = Math.min(h, 500), small = new Float32Array(W * H);
@@ -366,12 +366,13 @@ const Calc = {
       const beside = (near, way) => {
         const own = rim.filter((r) => (r.x - near) * way > p * 0.5 && r.w > p * 0.45 && r.w < p * 1.7), x = own.reduce((t, r) => t + r.m * r.x, 0) / own.reduce((t, r) => t + r.m, 0), far = (x - near) * way / p;
         const row = own.filter((r) => Math.abs(r.x - x) < p * 0.15), bands = row.filter((r, i) => !i || r.y - row[i - 1].y > 2).length;
-        return bands >= (far < 1.15 ? 2 : K.rungs) && row.length > own.length * 0.8 && far > 0.8 && far < 1.6 ? [x] : [];
+        return bands >= (far < 1.25 ? 2 : K.rungs) && row.length > own.length * 0.8 && far > 0.8 && far < 1.6 ? [x] : [];
       };
       return [...beside(list[0], -1), ...list, ...beside(list.at(-1), 1)];
     };
     // With a clear row of wells the spacing is known. Then the lanes are the even row with that spacing that lies best on the pieces of band.
     const comb = runs.length ? Calc.comb(small, W, H) : null;
+    let even = null;
     if (comb && comb.sure > K.sure && !count) {
       // With few wells in use the bands repeat every second or third well. Then even the wide bands are narrow for that spacing, and their width tells the real one.
       const byWidth = [...runs].sort((p, q) => p.w - q.w), all = runs.reduce((t, r) => t + r.m * r.w, 0);
@@ -409,11 +410,12 @@ const Calc = {
       if (full.length > 1 && full.at(-2) < full.at(-1) - 1 && mass[full.at(-1)] < usual * K.thin && best.o + (full.at(-1) + K.cut) * best.p > W) full.pop();
       if (full.length) {
         const list = Array.from({ length: full.at(-1) - full[0] + 1 }, (_, i) => { const k = full[0] + i; return mass[k] > usual * K.fill ? at[k] / mass[k] : best.o + k * best.p; });
-        return sides(list, best.p).map((x) => x / W);
+        even = sides(list, best.p);
       }
     }
-    let list = [], pitch = 0;
-    if (runs.length) {
+    const pile = (runs) => { // the places where the middles of the pieces pile up
+      if (!runs.length) return [];
+      let list = [], pitch = 0;
       const byWidth = [...runs].sort((p, q) => p.w - q.w), all = byWidth.reduce((t, r) => t + r.m * r.w, 0);
       let t = 0;
       const usual = byWidth.find((r) => (t += r.m * r.w) >= all * 0.5).w, pile = new Float64Array(W);
@@ -434,9 +436,38 @@ const Calc = {
       const filled = []; // an open place of a lane or more: lanes without bands
       list.forEach((p, i) => { if (i) { const n = Math.round((p.x - list[i - 1].x) / pitch); for (let k = 1; k < n; k++) filled.push(list[i - 1].x + (p.x - list[i - 1].x) * k / n); } filled.push(p.x); });
       list = filled;
+      return !count && list.length > 1 ? sides(list, pitch) : list;
+    };
+    let list = pile(runs), other = null;
+    const wells = comb && Math.min(comb.row, H - comb.row) < H * K.top; // the clearest row lies at an end of the gel: those are the wells, and lanes lie on an even row below them
+    if (!count && rim.length) { // Lying on an even row is not needed: if separate lanes explain nearly all pieces of band and the even row does not, or is mostly empty, then those are the lanes.
+      const fit = (xs) => {
+        const gaps = Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), p = Calc.at(gaps, 0.5) || W / 4, mass = xs.map(() => 0);
+        let v = 0, all = 0;
+        for (const r of rim) {
+          const k = xs.reduce((b, x, i) => (Math.abs(x - r.x) < Math.abs(xs[b] - r.x) ? i : b), 0), d = Math.abs(xs[k] - r.x) / p;
+          all += r.m; v += r.m * (r.w > p * 1.25 ? -0.5 : Math.max(-0.5, 1 - 3.5 * d));
+          if (d < 0.3) mass[k] += r.m;
+        }
+        return { xs, v: v / all, empty: mass.filter((m) => m < Calc.at(Calc.sort(mass), 0.75) * K.fill).length / xs.length };
+      };
+      const sets = [even ?? list, list, pile(rim)].filter((xs) => xs.length).map(fit), clear = (a, b) => b.v > K.clear && (b.v > a.v + K.lead || (a.empty > K.idle && b.v > a.v - 0.02));
+      other = sets.reduce((a, b) => (clear(a, b) ? b : a)).xs;
+      list = sets.reduce((a, b) => (clear(a, b) || (!wells && b.v > a.v + K.any) ? b : a)).xs;
     }
-    if (!count && list.length > 1) list = sides(list, pitch);
-    if (!count || list.length === count) return list.map((x) => x / W);
+    // A wide ladder that is darkest at both sides gives two lanes: they have the same bands, and those go on in between, but not towards the next lane.
+    if (!count) for (const end of [0, 1]) {
+      if (list.length < 3) break;
+      const i = end ? list.length - 2 : 0, near = list[end ? i : 1], next = list[end ? i - 1 : 2], [l, m, r, gap] = [list[i], (list[i] + list[i + 1]) / 2, list[i + 1], (near + next) / 2].map((x) => Array.from({ length: H }, (_, y) => sharp[y * W + Math.min(W - 1, Math.floor(x))]));
+      let bands = 0, both = 0, mid = 0, off = 0, open = 0;
+      for (let y = 0; y < H; y++) {
+        const a = Math.min(l[y], r[y]);
+        if (a > limit && !(Math.min(l[y - 1], r[y - 1]) > limit)) bands++;
+        both += a; off += Math.abs(l[y] - r[y]); mid += Math.min(a, m[y]); open += Math.min(a, gap[y]);
+      }
+      if (bands > K.least && mid > both * K.through && mid > open * 2 && off < both * K.twin) list.splice(i, 2, (list[i] + list[i + 1]) / 2);
+    }
+    if (!count || list.length === count) return Object.assign(list.map((x) => x / W), other && other.join() !== list.join() && { other: other.map((x) => x / W) });
     if (!list.length) return Array.from({ length: count }, (_, i) => (i + 0.5) / count);
     // Another number was asked for: the even row with that many lanes that lies best on the pieces of band.
     let best = null;
@@ -498,7 +529,9 @@ const Calc = {
   fit(peaks, sizes, bright = [], [middle, slope, usualRun = K.k, low = K.low, exact = 0, crowd = K.crowd, plenty = K.plenty, far = K.far] = [0, K.h]) {
     const none = { score: 0, hits: [] }, P = [...peaks].sort((a, b) => b.rise - a.rise).slice(0, 24).sort((a, b) => a.y - b.y), n = P.length, m = sizes.length;
     if (n < 3 || m < 3) return none;
-    const order = Calc.sort(P.map((p) => p.rise)), usual = Calc.at(order, 0.6), weight = P.map((p) => Math.min(1, p.rise / usual));
+    const order = Calc.sort(P.map((p) => p.rise)), usual = Calc.at(order, 0.6), weight = P.map((p) => Math.min(1, p.rise / usual)), left = [0]; // left: what the bands from here on can still add
+    for (let i = n - 1; i >= 0; i--) left.unshift(left[0] + K.faint + (1 - K.faint) * weight[i]);
+    const most = Math.min(m, left[0]) + bright.length * 1.5 * K.bright - crowd * m * Math.max(0, n - plenty);
     const strong = Calc.at(order, 1 - 10 / n), anchor = [...P.keys()].filter((i) => P[i].rise >= strong); // the ten strongest
     let best = none;
     const mid = middle || Math.sqrt(sizes[0] * sizes[m - 1]), place = new Float64Array(m);
@@ -508,8 +541,9 @@ const Calc = {
         const k = (P[j].y - P[i].y) / (u[b] - u[a]), top = P[i].y - k * u[a];
         if (k < K.kmin || k > K.kmax || top < -0.1) continue;
         const cost = curve + K.pk * Math.log(k / usualRun) ** 2;
+        if (most - cost <= best.score) continue;
         for (let q = 0; q < m; q++) place[q] = top + k * u[q];
-        const r = Calc.match(P, place, weight, sizes, bright, low, crowd, plenty, K.tol, best.score + cost);
+        const r = Calc.match(P, place, weight, sizes, bright, low, crowd, plenty, K.tol, best.score + cost, left);
         if (r && r.score - cost > best.score) best = { ...r, score: r.score - cost, c, top, k, slope };
       }
     }
@@ -547,13 +581,15 @@ const Calc = {
     const hits = known().map((i) => ({ y: model[i] + shift.get(i), size: sizes[i] }));
     return hits.length >= best.hits.length - 1 ? hits : best.hits;
   },
-  match(P, place, weight, sizes, bright, low, crowd = K.crowd, plenty = K.plenty, far = K.tol, least = -Infinity) { // null if it cannot get above least
+  match(P, place, weight, sizes, bright, low, crowd = K.crowd, plenty = K.plenty, far = K.tol, least = -Infinity, left = null) { // null if it cannot get above least
     const m = place.length, n = P.length, at = [], idx = [];
-    let score = 0, z = 0, owed = 0;
+    const lost = crowd * m * Math.max(0, n - plenty), spare = bright.length * 1.5 * K.bright - lost, cheap = Math.min(K.miss, K.end, low); // with many bands in a lane, some fit by chance
+    let score = 0, z = 0, owed = 0, passed = 0;
     for (let q = 0; q < m; q++) {
+      if (left && score - owed * cheap - passed + Math.min(m - q, left[z]) + spare <= least) return null; // even if all the others fit perfectly
       const y = place[q], gap = Math.min(q ? y - place[q - 1] : 1, q < m - 1 ? place[q + 1] - y : 1), allow = Calc.clamp(gap * 0.35, 0.003, far);
       let k = -1;
-      while (z < n && P[z].y < y - allow) z++;
+      while (z < n && P[z].y < y - allow) passed += weight[z++] * K.out;
       for (let e = z; e < n && P[e].y <= y + allow; e++) if (k < 0 || Math.abs(P[e].y - y) < Math.abs(P[k].y - y)) k = e;
       if (k < 0) { if (y < 1) owed += gap < 0.007 ? 0.3 : 1; continue; }
       score -= owed * (idx.length ? K.miss : K.end); owed = 0; // a band missing in the middle counts more than at an end
@@ -561,7 +597,7 @@ const Calc = {
       at.push(q); idx.push(k); z = k + 1;
     }
     score -= owed * low; // below the last band found: ran off the gel or into the front
-    score -= crowd * m * Math.max(0, n - plenty); // with many bands in a lane, some fit by chance
+    score -= lost;
     if (idx.length < 3 || score + bright.length * 1.5 * K.bright <= least) return null;
     const hits = at.map((q, i) => ({ y: P[idx[i]].y, size: sizes[q] }));
     // Bright bands stand out from the bands next to them, and the others do not.
@@ -575,6 +611,7 @@ const Calc = {
   // Which lanes hold a ladder, and which one of the ladders is it? profiles: one per lane, ladders: { key: { sizes, bright } }.
   // Returns { key, sure, others, marks: per lane the bands or null }, or key null if no lane looks like a ladder. All ladder lanes of a gel are taken to be the same.
   // sure is false if another ladder fits nearly as well; others are those ladders, the likeliest first.
+  // own: a ladder the user chose before gets a lead. That can settle a close call, but if it changes the outcome it stays unsure.
   which(profiles, ladders, curve) {
     const keys = Object.keys(ladders), found = profiles.map((p) => Calc.fine(p, K.least)), strongest = Math.max(0, ...found.flat().map((p) => p.rise));
     const lanes = found.map((P) => {
@@ -585,11 +622,12 @@ const Calc = {
     });
     const best = Math.max(0, ...lanes.map((l) => l.top)), use = lanes.filter((l) => l.top >= K.lane && l.top >= best * K.half);
     if (!use.length) return { key: null, score: 0, sure: false, others: [], marks: profiles.map(() => null), keys: profiles.map(() => null) };
-    const rank = (own) => keys.map((k) => ({ k, v: own.reduce((t, l) => t + Math.max(0, l.fits[k].score), 0) / own.length })).sort((p, q) => q.v - p.v), lead = [...use].sort((p, q) => q.top - p.top)[0];
+    const value = (l, k) => Math.max(0, l.fits[k].score + (ladders[k].own ? K.own : 0)), rank = (own) => keys.map((k) => ({ k, v: own.reduce((t, l) => t + value(l, k), 0) / own.length })).sort((p, q) => q.v - p.v), lead = [...use].sort((p, q) => q.top - p.top)[0];
     // Some gels have two kinds of ladder. A lane that clearly fits another one better than the ladder of the best lane gets its own.
-    const main = rank([lead])[0].k, apart = (l) => l.top >= K.second && l.top - l.fits[main].score >= K.differ, own = use.filter((l) => !apart(l)), list = rank(own), key = list[0].k, others = list.slice(1).filter((q) => q.v > list[0].v - K.close).map((q) => q.k);
-    const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; return l.fits[k].score >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
-    return { key, score: best, sure: !others.length, others, keys: chosen, marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest))) };
+    const main = rank([lead])[0].k, apart = (l) => l.top >= K.second && l.top - value(l, main) >= K.differ, own = use.filter((l) => !apart(l)), list = rank(own), key = list[0].k;
+    const plain = keys.reduce((p, k) => (own.reduce((t, l) => t + l.fits[k].score - l.fits[p].score, 0) > 0 ? k : p)), others = list.slice(1).filter((q) => q.v > list[0].v - K.close || q.k === plain).map((q) => q.k);
+    const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; return value(l, k) >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
+    return { key, score: best, sure: !others.length, others, next: list[1]?.k, keys: chosen, marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest))) };
   },
   ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, bright, curve); return r.hits.length >= 3 && r.score > 0 ? Calc.finish(r, sizes, peaks) : []; },
   // Size at a height: a straight line between the logarithms of the two nearest ladder bands. Outside the ladder only a limit.
