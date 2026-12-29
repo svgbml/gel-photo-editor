@@ -6,8 +6,8 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
-  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, // the gel in the photo: largest tilt, step, faintest edge, and what an edge of the photo, a line inside and the area count for
-  sure: 0.5, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.2, twin: 0.4, thin: 0.5, touch: 2, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be, and from which strength a lane is loaded
+  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, and how different it is around a gel and how small a gel can be
+  sure: 0.5, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.2, twin: 0.4, thin: 0.5, touch: 2, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be, and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   upside: 1.5, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
@@ -145,7 +145,7 @@ const Calc = {
     for (let d = -K.max; d <= K.max; d += K.step) { const f = find(d), v = sum(f); if (!best || v > best.v) best = { ...f, v }; }
     for (const step of [0.8, 0.4, 0.2]) for (const d of [best.deg - step, best.deg + step]) { const f = find(d), v = sum(f); if (v > best.v) best = { ...f, v }; }
     const over = (l, a, b) => Math.max(0, Math.min(l.b, b) - Math.max(l.a, a)) / (b - a), rimLine = (at, sign, m) => ({ at, sign, v: 0, a: 0, b: m, rim: true });
-    const choose = ({ up, flat, T }) => {
+    const boxOf = ({ up, flat, T }, real) => { // real: only edges in the picture, not the sides of the photo
       // How full it is: running totals over the picture, and just outside every edge.
       const V = T.map((v) => (Number.isNaN(v) ? 0 : Math.exp(v) - K.eps)), total = new Float64Array((w + 1) * (h + 1)), W = w + 1;
       for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += V[y * w + x]; total[(y + 1) * W + x + 1] = total[y * W + x + 1] + t; }
@@ -153,15 +153,24 @@ const Calc = {
       // Next to a lane or a band there is as much as inside the box: then that is not the edge of the gel.
       const full = (x0, y0, x1, y1, level) => Calc.clamp((mean(x0, y0, x1, y1) / level - K.gap) / (1 - K.gap), 0, 1);
       let box = null;
-      for (const l of [...up, rimLine(0, 1, h)]) for (const r of [...up, rimLine(w - 1, -1, h)]) if (r.at - l.at > w * 0.15) for (const t of [...flat.filter((q) => q.sign > 0), rimLine(0, 1, w)]) for (const b of [...flat.filter((q) => q.sign < 0), rimLine(h - 1, -1, w)]) if (b.at - t.at > h * 0.25) {
+      const and = (list, side) => (real ? list : [...list, side]);
+      for (const l of and(up, rimLine(0, 1, h))) for (const r of and(up, rimLine(w - 1, -1, h))) if (r.at - l.at > w * 0.15) for (const t of and(flat.filter((q) => q.sign > 0), rimLine(0, 1, w))) for (const b of and(flat.filter((q) => q.sign < 0), rimLine(h - 1, -1, w))) if (b.at - t.at > h * 0.25) {
         // A row of bands or a full lane also gives an edge, but never as long as the whole side: hence the squares.
         const side = (q, a, z) => (q.rim ? K.rim : over(q, a, z) ** 2), inside = up.reduce((n, q) => n + (q.at > l.at + 4 && q.at < r.at - 4 ? over(q, t.at, b.at) ** K.p : 0), 0);
-        const v = side(l, t.at, b.at) + side(r, t.at, b.at) + side(t, l.at, r.at) + side(b, l.at, r.at) - K.in * inside + K.area * (r.at - l.at) * (b.at - t.at) / (w * h);
+        const v = side(l, t.at, b.at) + side(r, t.at, b.at) + side(t, l.at, r.at) + side(b, l.at, r.at) - (real ? 0 : K.in) * inside + K.area * (r.at - l.at) * (b.at - t.at) / (w * h);
         if (box && v <= box.v) continue;
         const X = l.at, Y = t.at, Z = r.at, B = b.at, level = mean(X, Y, Z, B) || 1, most = v - K.beside * ((l.rim ? 0 : full(X - 6, Y, X - 3, B, level)) + (r.rim ? 0 : full(Z + 3, Y, Z + 6, B, level)) + (t.rim ? 0 : full(X, Y - 6, Z, Y - 3, level)) + (b.rim ? 0 : full(X, B + 3, Z, B + 6, level)));
         if (!box || most > box.v) box = { v: most, l, r, t, b };
       }
       return box;
+    };
+    // Nearly the whole photo: that is right for a cut-out gel. But if there is a box with a very different level around it, then that is the gel.
+    const choose = (f) => {
+      const box = boxOf(f), c = box && [box.l, box.r, box.t, box.b].filter((q) => q.rim).length > 2 && boxOf(f, true);
+      if (!c) return box;
+      const inside = [], around = [], middle = (list) => Calc.at(Calc.sort(list), 0.5);
+      f.T.forEach((v, i) => { const x = i % w, y = (i - x) / w; if (!Number.isNaN(v)) (x > c.l.at && x < c.r.at && y > c.t.at && y < c.b.at ? inside : around).push(v); });
+      return inside.length > f.T.length * K.small && middle(inside) - middle(around) > K.around ? c : box; // very small: a few dark bands, not a gel
     };
     // The exact tilt of one side: a straight line through the steepest place in every row or column, without the places that lie off it.
     const tilt = (e, q, step, jump, n) => {
@@ -304,8 +313,9 @@ const Calc = {
       const wide = Calc.smooth(Calc.smooth(row, W / 14), W / 14), fine = Calc.smooth(row, W / 300), d = fine.map((v, i) => v - wide[i]), m = Math.floor(W * 0.03);
       const size = Calc.at(Calc.sort(d.slice(m, W - m).map(Math.abs)), 0.6) * 1.5 + 1e-6;
       for (let x = 0; x < W; x++) d[x] = x < m || x >= W - m ? 0 : Calc.clamp(d[x] / size, -1, 1); // one very strong band may not decide
-      const ac = new Float64Array(lags + 2);
-      for (let p = 2; p < lags + 2; p++) { let t = 0, a = 0, b = 0; for (let x = m; x < W - m - p; x++) { t += d[x] * d[x + p]; a += d[x] ** 2; b += d[x + p] ** 2; } ac[p] = t / Math.sqrt(a * b + 1e-9); }
+      const ac = new Float64Array(lags + 2), sq = new Float64Array(W + 1), end = W - m; // sq: the squares added up from the left
+      for (let x = 0; x < W; x++) sq[x + 1] = sq[x] + d[x] * d[x];
+      for (let p = 2; p < lags + 2; p++) { let t = 0; for (let x = m, z = m + p; z < end; x++, z++) t += d[x] * d[z]; ac[p] = t / Math.sqrt((sq[end - p] - sq[m]) * (sq[end] - sq[m + p]) + 1e-9); }
       let low = 1, best = null;
       for (let p = 3; p <= lags; p++) { low = Math.min(low, ac[p]); if (p >= least && ac[p] >= ac[p - 1] && ac[p] > ac[p + 1] && low < 0.1) { const v = ac[p] + (2 * p <= lags ? ac[2 * p] : ac[p]); if (!best || v > best.v * K.fund) best = { p: p + (ac[p + 1] - ac[p - 1]) / (2 * (2 * ac[p] - ac[p - 1] - ac[p + 1]) || 1), v, row: y }; } }
       if (best) found.push(best);
@@ -317,6 +327,17 @@ const Calc = {
     const part = [6, 5, 4, 3, 2].map((k) => found.filter((r) => Math.abs(r.p * k / first[1].p - 1) < 0.07).map((q) => [vote(q), q]).sort((a, b) => b[0] - a[0])[0]).find((x) => x && x[0] > Math.max(K.min, first[0] * K.part));
     const win = part ?? first, near = found.filter((r) => Math.abs(r.p / win[1].p - 1) < 0.05).sort((a, b) => b.v - a.v);
     return { pitch: Calc.at(Calc.sort(near.slice(0, 5).map((r) => r.p)), 0.5), sure: near[0].v / 2, votes: win[0], row: near[0].row };
+  },
+  // The lanes, found three times: in the whole frame and with a little cut off at all sides. If the frame lies slightly differently the answer may change; the most common one counts, and else that of the whole frame.
+  steady(base, dark) {
+    const all = [0, 0.012, 0.024].map((cut) => {
+      const l = Math.round(base.w * cut), t = Math.round(base.h * cut), w = base.w - 2 * l, h = base.h - 2 * t, grey = new Float32Array(w * h), whole = (x) => (x * w + l) / base.w;
+      for (let y = 0; y < h; y++) grey.set(base.grey.subarray((y + t) * base.w + l, (y + t) * base.w + l + w), y * w);
+      const xs = Calc.lanes({ w, h, grey }, dark);
+      return Object.assign(xs.map(whole), xs.other && { other: xs.other.map(whole) });
+    });
+    const same = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 0.4 * Math.min(0.2, ...a.slice(1).map((v, j) => v - a[j])));
+    return all.find((a) => all.filter((b) => same(a, b)).length > 1) ?? all[0];
   },
   // Returns the middle of every lane. count: the number of lanes, or null to estimate it. If that was a close choice, the result has the other possibility as .other.
   // Every row of the picture is cut into pieces of band. Most pieces are as wide as a lane, and their middles pile up on the lanes.
@@ -418,7 +439,9 @@ const Calc = {
       let list = [], pitch = 0;
       const byWidth = [...runs].sort((p, q) => p.w - q.w), all = byWidth.reduce((t, r) => t + r.m * r.w, 0);
       let t = 0;
-      const usual = byWidth.find((r) => (t += r.m * r.w) >= all * 0.5).w, pile = new Float64Array(W);
+      const mass = new Float64Array(W), wide = new Float64Array(W), pile = new Float64Array(W), heavy = byWidth.find((r) => (t += r.m * r.w) >= all * 0.5).w;
+      for (const r of runs) for (let x = Math.max(0, Math.floor(r.x - r.w / 2)); x < Math.min(W, r.x + r.w / 2); x++) { mass[x] += r.m; wide[x] += r.m * r.w; }
+      const place = Calc.at(Calc.sort([...wide].map((v, x) => v / mass[x]).filter((v) => v > 0)), 0.5), usual = place < heavy * K.bulk ? place : heavy; // counted by place, a wide ladder with many bands does not outvote the lanes
       for (const r of runs) if (r.w > usual * 0.5 && r.w < usual * 1.45) pile[Math.min(W - 1, Math.floor(r.x))] += r.m;
       const s = Calc.smooth(Calc.smooth(pile, usual * 0.12), usual * 0.12), tops = [];
       for (let x = 0; x < W; x++) if (s[x] > 0 && s[x] >= (s[x - 1] ?? 0) && s[x] > (s[x + 1] ?? 0)) tops.push({ x: x + 0.5, m: s[x] });

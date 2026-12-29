@@ -184,6 +184,7 @@ test('lanes of a clean cut-out: bands in every second lane, two bands per lane, 
   assert.ok(other.length && other.length !== 10, 'that was a close choice, so the other lanes are given too');
   assert.equal(found(9, 1.1, (i) => (i < 8 ? [[0.4, 0], [0.55 + 0.03 * (i % 3), 0]] : ladder.flatMap(([y]) => [[y, 0.2, 1.5], ...[-0.325, -0.325, 0.725, 0.725].map((dx) => [y, dx, 0.42])]))), 9, 'a wide ladder that is darkest at both sides');
   assert.equal(found(8, 0.8, (i) => (i < 7 ? [[0.4, 0], [0.6, 0]] : [[0.4, 0.22, 1.25], [0.6, 0.22, 1.25]])), 8, 'a wide last lane, a bit further off');
+  for (const n of [8, 14]) assert.equal(found(n, 1.5, (i) => (i ? [[0.3 + 0.02 * i, 0, 0.75]] : ladder.map(([y]) => [y, -0.3, 1.2]))), n, 'a wide ladder, further off, beside bands that go down in steps');
   assert.equal(found(10, 0.6, () => ladder.map(([y]) => [y, 0, 0.94])), 10, 'the same bands in all lanes, nearly touching');
   assert.equal(other, undefined, 'here there was no doubt');
 });
@@ -191,4 +192,27 @@ test('a protein gel that is upside down: the ladder fits much better from the ot
   const [mid, slope] = Calc.CURVE.protein, pp = { pp: Ladders.pp }, upright = lane(Ladders.pp.sizes.map((s) => [0.08 + 0.85 / (1 + (s / mid) ** slope), 0.4])), empty = lane([], 4);
   const score = (list) => Calc.which(list, pp, Calc.CURVE.protein).score, over = [upright, empty].map((p) => p.slice().reverse());
   assert.ok(score([upright, empty]) - score(over) >= Calc.K.upside);
+});
+
+test('lanes in three slightly different frames: the most common answer counts, in places of the whole frame', () => {
+  const real = Calc.lanes, base = { w: 1000, h: 500, grey: new Float32Array(500000) };
+  const answers = (...list) => { Calc.lanes = ({ w }) => { const cut = (1000 - w) / 2, xs = list.shift(); return xs.map((x) => (x * 1000 - cut) / w); }; return Calc.steady(base, false); };
+  const near = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
+  try {
+    near(answers([0.2, 0.8], [0.2, 0.5, 0.8], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]);
+    near(answers([0.2, 0.5, 0.8], [0.2, 0.8], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]);
+    near(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.8]), [0.2, 0.8]); // no two alike: the whole frame
+    near(answers([], [], [0.5]), []);
+  } finally { Calc.lanes = real; }
+});
+
+test('a gel full of long lanes on a light box: the frame is the gel, not the photo; a cut-out stays whole', () => {
+  let seed = 1;
+  const W = 600, H = 450, noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 / 100;
+  const photo = (value) => Calc.gel({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => value(i % W, Math.floor(i / W)) + noise()) });
+  const lane = (x) => (x > 0.2 && x < 0.8 ? 0.2 : 0);
+  const q = photo((x, y) => (x >= 130 && x < 480 && y >= 90 && y < 340 ? 0.45 - lane((x - 130) / 350 * 6 % 1) : 0.95));
+  [[130, 90], [480, 90], [480, 340], [130, 340]].forEach(([x, y], i) => assert.ok(Math.abs(q[i][0] - x) < 6 && Math.abs(q[i][1] - y) < 6, `corner ${q[i]}, not ${x},${y}`));
+  const cut = photo((x, y) => 0.45 - (y > 200 && y < 215 ? lane(x / W * 6 % 1) : 0));
+  assert.ok(!cut || (cut[0][0] < 6 && cut[0][1] < 6 && cut[2][0] > W - 6 && cut[2][1] > H - 6), `cut-out became ${cut}`);
 });

@@ -117,6 +117,19 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   await page.click('#auto');
   await go('lanes'); assert.equal(await page.inputValue('#laneCount'), '9'); await page.screenshot({ path: dir + 'walk-protein.png' });
   assert.ok(await page.locator('#upside').isHidden(), 'upright, so no suggestion');
+  { // a gel that lies upside down is turned over, once: undo and the user's own turning stay. The kind is chosen here: without that this example, upside down, looks more like a DNA ladder
+    const has = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], raw = Example.protein(), n = raw.data.length / raw.channels, data = raw.data.slice(), out = [];
+      for (let i = 0; i < n; i++) for (let c = 0; c < raw.channels; c++) data[i * raw.channels + c] = raw.data[(n - 1 - i) * raw.channels + c];
+      const g = await addPhoto('over', { ...raw, data }, null, [2, 3, 0, 1].map((k) => [raw.w - raw.quad[k][0], raw.h - raw.quad[k][1]])); setKind(g, 'protein'); g.chosen = true; S.gels = [g]; now = g.id; past = []; future = [];
+      const say = () => out.push([message[0], gel().turn, gel().lanes.length, gel().ladder, gel().lanes.filter((l) => l.marks.length).length]);
+      go('lanes'); say(); $('undo').click(); out.push([gel().turn, gel().lanes.length]); go('lanes'); say(); out.push(gel().upside);
+      $('turnOver').click(); out.push([gel().turn, gel().upside]);
+      [S.gels, now, past, future] = keep; go(keep[4]); return out;
+    });
+    assert.equal(has[0][0], 'lanesTurned'); assert.equal(has[0][1], 2); assert.equal(has[0][3], 'prplus'); assert.ok(has[0][4] > 0, 'with sizes');
+    assert.deepEqual(has[1], [0, 0], 'undo turns it back'); assert.equal(has[2][0], 'lanesFound'); assert.equal(has[2][1], 0, 'and then it stays'); assert.equal(has[2][4], 0, 'without sizes'); assert.equal(has[3], true, 'but it says so'); assert.deepEqual(has[4], [2, false]);
+  }
   await page.evaluate(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); g.upside = true; render(); }); assert.ok(await page.locator('#upside').isVisible()); await page.screenshot({ path: dir + 'walk-upside.png' });
   await page.evaluate(() => { const g = gel(); g.upside = false; g.others = ['pp']; for (const l of g.lanes) l.marks = []; render(); }); await go('bands'); assert.match(await page.innerText('#ladderNote'), /niet.*zeker|zeker is het niet/); assert.equal(await page.locator('#marks select').count(), 0, 'no sizes while it is not certain');
   await go('lanes'); await page.click('#findLanes'); assert.ok(await page.evaluate(() => gel().others.length === 1 && gel().lanes.every((l) => !l.marks.length)), 'finding the lanes again does not make it certain'); await go('bands');
