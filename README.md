@@ -59,7 +59,7 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
 - Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van een deel zijn de lanen en ladders met de hand nagekeken. Dat is door Claude gedaan, niet door een analist.
-- 37 agarosegels en 5 SDS-PAGE-gels zijn door loting apart gezet en nagekeken voordat een versie erop is gemeten. Daarna is elke versie er één keer op gemeten:
+- 37 agarosegels, door loting gekozen, en de 5 SDS-PAGE-gels die nog niet waren gebruikt, zijn apart gezet en nagekeken voordat een versie erop is gemeten. Daarna is elke versie er één keer op gemeten:
 
   | | Agarose (37), 1.8.0 | 1.10.0 | 1.11.0 | SDS-PAGE (5), 1.8.0 | 1.10.0 | 1.11.0 |
   |---|---|---|---|---|---|---|
