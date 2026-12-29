@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'figure', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'example', 'text']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -412,4 +412,16 @@ test('blue bands on a light gel are Coomassie, grey bands and a tinted gel are n
 test('a faint DNA ladder next to a very strong sample is still a ladder, if that is asked for', () => {
   const sizes = Ladders.neb1k.sizes, h = 1000, lane = Float64Array.from({ length: h }, (_, k) => sizes.reduce((n, s) => n + 0.05 * Math.exp(-(((k - 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8))) / 3) ** 2)), 0)), sample = Float64Array.from({ length: h }, (_, k) => Math.exp(-(((k - 400) / 3) ** 2))), key = (faint) => Calc.which([lane, sample], { neb1k: Ladders.neb1k }, Calc.CURVE.dna, faint).key;
   assert.ok(!key(false)); assert.equal(key(true), 'neb1k');
+});
+
+const wrongGel = require('./wrong-gel.js');
+test('what went wrong: overloaded, smear and stuck in the well are told apart, and good lanes get no remark', () => {
+  for (const dark of [false, true]) {
+    const { base, xs, top } = wrongGel(dark), names = Trouble.measure(base, dark, xs, Calc.borders, top).map((m) => Trouble.name(m).join());
+    assert.deepEqual(names, ['', '', 'overload', 'smear', 'stuck', '', '', ''], `dark ${dark}`);
+  }
+});
+test('every explanation of a problem has a cause, a remedy and a known source, in both languages', () => {
+  assert.deepEqual(Object.keys(TEXT.nl.advice), Object.keys(TEXT.en.advice));
+  for (const T of [TEXT.nl, TEXT.en]) for (const [k, [why, how, ...from]] of Object.entries(T.advice)) { assert.ok(why && how && from.length, k); for (const f of from) assert.ok(ADVICE_SOURCES[f], f); }
 });

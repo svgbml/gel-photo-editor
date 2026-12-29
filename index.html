@@ -85,6 +85,7 @@
         <div data-step="check"><button type="button" id="fixFrame" data-t="fixFrame"></button></div>
         <fieldset data-step="check"><legend data-t="ladderLanesTitle"></legend><div class="row" id="ladderLanes"></div></fieldset>
       </div>
+      <div data-step="check" hidden><div><h3 data-t="troubleTitle"></h3><p class="dim" data-t="troubleHint"></p><ul id="troubles" class="seen"></ul></div></div>
       <div data-step="bands check" hidden>
         <h2 data-step="bands" data-t="bands"></h2>
         <label class="field"><span data-t="ladder"></span><select id="ladder"></select></label>
@@ -115,7 +116,7 @@
         <h2 data-t="verify"></h2>
         <p data-t="verifyHint"></p>
         <h3 data-t="remarksTitle"></h3>
-        <ul id="remarks"></ul>
+        <ul id="remarks" class="seen"></ul>
         <label class="check"><input type="checkbox" id="verified"><span data-t="verified"></span></label>
       </div>
       <div data-step="figure verify" hidden>
@@ -161,6 +162,7 @@
 <script src="ladders.js"></script>
 <script src="calc.js"></script>
 <script src="wells.js"></script>
+<script src="trouble.js"></script>
 <script src="figure.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>

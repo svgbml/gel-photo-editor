@@ -104,6 +104,7 @@ node --test        # tests
 node build.js      # maakt dist/Gel-Photo-Editor.html
 node look.js       # schermafbeeldingen in beide talen (heeft Playwright nodig)
 node look-gel.js   # werkt het programma door in een echte browser (heeft Playwright nodig)
+node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opslaan
 ```
 
 Nieuwe versie uitbrengen: verhoog `version` in `tool.js`, schrijf in `release-notes.md` wat er nieuw is en start bij *Actions* de workflow *Release*.

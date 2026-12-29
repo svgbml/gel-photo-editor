@@ -309,21 +309,49 @@ function setRole(g, l, role) {
   if (l.name === 'M' && was && !l.ladder) l.name = '';
   if (was !== l.ladder) { l.marks = []; if (l.ladder && certain(g)) findLadder(g, l); }
 }
-// Bands in a lane that stand out against the strongest in the other lanes. The edges are left out: wells at the top, the dye front at the bottom.
+// Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
+const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.lanes.map((l) => l.x)}`, () => {
+  const all = g.lanes.map((l) => Calc.fine(profileOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
+  return new Map(all.map((list, i) => [g.lanes[i].x, list.filter((p) => !well(p.y))]));
+});
 function bandsIn(g, l) {
-  const rises = (k) => Calc.fine(profileOf(g, k)).filter((p) => p.y > 0.06 && p.y < 0.96), strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(k).map((p) => p.rise)));
-  return rises(l).filter((p) => p.rise > strong * 0.12).map((p) => ({ ...p, size: Calc.sizeIn(laddersOf(g), l.x, p.y) }));
+  const all = peaksOf(g), strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
+  return all.get(l.x).filter((p) => p.rise > strong * 0.12).map((p) => ({ ...p, size: Calc.sizeIn(laddersOf(g), l.x, p.y) }));
 }
-// Do the controls show what they should? Only remarks: the user judges.
-function remarks(g) {
-  const out = [], want = Kit.number(g.expect) * (g.unit === 'kb' ? 1000 : 1), near = (b) => b.size && !b.size.limit && Math.abs(Math.log(b.size.size / want)) < 0.15, controls = natural(g).filter((l) => l.show && !l.ladder && ['neg', 'pos'].includes(l.role));
-  if (!g.lanes.some((l) => l.ladder)) out.push(['noLadder']); else if (!laddersOf(g).length) out.push(['noSizes']);
-  for (const l of controls) {
-    const bands = bandsIn(g, l), n = numberOf(g, l), sized = want > 0 && laddersOf(g).length;
-    if (l.role === 'neg' && bands.length) out.push(sized && bands.some(near) ? ['negSame', { n }] : ['negBand', { n, size: bands.map((b) => sizeText(g, l, b, true)).filter((x) => x !== '?').slice(0, 3).join(', ') || t('sizeUnknown') }]);
-    if (l.role === 'pos' && !bands.length) out.push(['posNone', { n }]); else if (l.role === 'pos' && sized && !bands.some(near)) out.push(['posOther', { n, size: g.expect + ' ' + g.unit }]);
+// What stands out in this gel: { key, v (for the sentence), advice (which explanation belongs to it) }. Only remarks: the user judges.
+// known: the user has said what is in the lanes, so the controls can be judged too.
+const measured = (g) => kept(`trouble ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.lanes.map((l) => l.x)}`, () => { const w = wellsOf(g); return new Map(Trouble.measure(baseOf(g), g.tone.dark, g.lanes.map((l) => l.x), Calc.borders, w.sure && w.top < 0.3 ? w.top : 0).map((m, i) => [g.lanes[i].x, m])); });
+function remarks(g, known = true) {
+  const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), want = Kit.number(g.expect) * (g.unit === 'kb' ? 1000 : 1), near = (b) => b.size && !b.size.limit && Math.abs(Math.log(b.size.size / want)) < 0.15, sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
+  const faint = g.lanes.length > 0 && [...ms.values()][0].scale < L.faint, found = shown.map((l) => [l, Trouble.name(ms.get(l.x)).filter((f) => !l.ladder || f !== 'smear')]), smears = found.filter(([, f]) => f.includes('smear')).length;
+  if (!g.lanes.length) add('noLanes', {}, 'faint');
+  if (overOf(g).share > L.over) add('over', { p: percent(overOf(g).share) }, 'over');
+  if (faint) add('faint', {}, 'faint');
+  if (g.unsure && smears * 3 > shown.length) add('lanesSmear', {}, 'many');
+  if (!g.lanes.some((l) => l.ladder)) add('noLadder', {}, 'ladder'); else if (!sized) add('noSizes', {}, 'ladder');
+  if (!faint) for (const [l, names] of found) for (const f of names) add(f, { n: numberOf(g, l) }, f);
+  if (known) for (const l of shown.filter((k) => !k.ladder)) {
+    const role = roleOf(l), n = numberOf(g, l), bands = bandsIn(g, l), size = bands.map((b) => sizeText(g, l, b, true)).filter((x) => x !== '?').slice(0, 3).join(', ') || t('sizeUnknown');
+    if (role === 'neg' && bands.length) {
+      const low = g.kind === 'dna' && bands.every((b) => b.size && (b.size.limit === '<' || b.size.size <= 100)); // small and low: rather primers than a product
+      if (low) add('negDimer', { n, size }, 'dimer'); else if (want > 0 && sized && bands.some(near)) add('negSame', { n }, 'contamination'); else add('negBand', { n, size }, 'contamination');
+    }
+    if (role === 'empty' && bands.length) add('emptyBand', { n, size }, 'spill');
+    if ((role === 'sample' || role === 'pos') && !bands.length && !found.find(([k]) => k === l)[1].includes('smear')) add(role === 'pos' ? 'posNone' : 'sampleNone', { n }, 'none');
+    else if (role === 'pos' && want > 0 && sized && !bands.some(near)) add('posOther', { n, size: g.expect + ' ' + g.unit }, 'other');
   }
-  return { list: out, controls: controls.length };
+  return out;
+}
+// Remarks about the same thing in several lanes become one line, with why it happens and how to prevent it.
+function remarkList(g, known, before = '') {
+  const groups = new Map();
+  for (const r of remarks(g, known)) { const key = r.v.size ? r : r.key; groups.set(key, [...groups.get(key) ?? [], r]); }
+  return [...groups.values()].map((list) => {
+    const { key, v, advice } = list[0], text = before + t('see_' + key, { ...v, n: list.map((r) => r.v.n).join(', ') }), a = TEXT[lang].advice[advice + '_' + g.kind] ?? TEXT[lang].advice[advice];
+    if (!a) return el('li', {}, text);
+    const [why, how, ...from] = a;
+    return el('li', {}, el('details', {}, el('summary', {}, text), el('p', {}, el('b', {}, t('whyTitle') + ' '), why), el('p', {}, el('b', {}, t('howTitle') + ' '), how), el('p', { className: 'dim' }, t('sourceOf') + ' ', ...from.flatMap((k, i) => [i ? ', ' : '', el('a', { href: ADVICE_SOURCES[k][1], target: '_blank', rel: 'noreferrer' }, ADVICE_SOURCES[k][0])]))));
+  });
 }
 
 // ---------- figure ----------
@@ -541,6 +569,8 @@ function lanesPanel(g) {
 }
 function checkPanel(g) {
   lanesPanel(g); bandsPanel(g);
+  const seen = remarkList(g, false);
+  $('troubles').parentElement.hidden = !seen.length; $('troubles').replaceChildren(...seen);
   $('ladderLanes').replaceChildren(...natural(g).map((l, i) => { const b = button(String(i + 1), t('ladderLane', { n: i + 1 }), () => { change(() => setRole(g, l, l.ladder ? '' : 'ladder')); $('ladderLanes').children[i]?.focus(); }); b.setAttribute('aria-pressed', l.ladder); return b; }));
 }
 function fillPanel(g) {
@@ -558,8 +588,8 @@ function fillPanel(g) {
 }
 function verifyPanel(g) {
   figurePanel(g);
-  const all = S.gels.map(remarks), rows = S.gels.flatMap((k, i) => all[i].list.map(([key, v]) => el('li', { className: 'warn' }, (S.gels.length > 1 ? String.fromCharCode(65 + i) + ': ' : '') + t('see_' + key, v))));
-  if (!rows.length) rows.push(el('li', { className: 'dim' }, t(all.some((r) => r.controls) ? 'see_fine' : 'see_noControls')));
+  const rows = S.gels.flatMap((k, i) => remarkList(k, true, S.gels.length > 1 ? String.fromCharCode(65 + i) + ': ' : ''));
+  rows.push(el('li', { className: 'dim' }, t(S.gels.some((k) => k.lanes.some((l) => ['neg', 'pos'].includes(l.role))) ? 'see_limit' : 'see_noControls')));
   $('remarks').replaceChildren(...rows);
   $('verified').checked = verified === snapshot();
   allowSave();

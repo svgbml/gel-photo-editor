@@ -55,13 +55,20 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   await page.click('#step-check'); const back = await page.evaluate(() => Calc.frameSize(gel().quad)); assert.ok(Math.abs(back[1] - loose[1]) < 1 && Math.abs(back[0] - loose[0]) < 1);
   assert.equal(await page.evaluate(() => gel().lanes[2].name), 'K8'); await page.click('#next'); await page.click('#next');
   // A band in the negative control and an empty positive control are reported
-  const see = await page.evaluate(() => { const g = S.gels[0], [, a, b, c, n] = g.lanes, keep = [a.role, n.role]; const out = [remarks(g).list.map((r) => r[0])]; a.role = 'neg'; n.role = 'pos'; out.push(remarks(g).list.map((r) => r[0])); [a.role, n.role] = keep; return out; });
+  const see = await page.evaluate(() => { const g = S.gels[0], [, a, b, c, n] = g.lanes, keep = [a.role, n.role]; const out = [remarks(g).map((r) => r.key)]; a.role = 'neg'; n.role = 'pos'; out.push(remarks(g).map((r) => r.key)); [a.role, n.role] = keep; return out; });
   assert.deepEqual(see, [[], ['negSame', 'posNone']]);
   // Keeps the choice between route and tabs, and the project file keeps what is in the lanes
   await page.click('#mode'); assert.equal(await page.locator('#steps button').count(), 6); await page.click('#mode'); assert.equal(await page.evaluate(() => step), 'verify');
   const [d] = await Promise.all([page.waitForEvent('download'), page.click('#saveProject')]); await d.saveAs(dir + 'guide.gelproject');
   const report = await page.inputValue('#report'); await page.reload(); await page.setInputFiles('#files', dir + 'guide.gelproject'); await page.waitForSelector('#work:not([hidden])');
   assert.equal(await page.inputValue('#report'), report); fs.unlinkSync(dir + 'guide.gelproject');
+  { // a gel on which things went wrong: each lane gets its cause, with an explanation, a remedy and a source
+    const { base: { w, h, grey } } = require('./wrong-gel.js')(false), b64 = Buffer.from(Uint8Array.from(grey, (v) => v * 255)).toString('base64');
+    await page.evaluate(async ([W, H, s]) => { const d = atob(s), g = await addPhoto('wrong', { w: W, h: H, channels: 1, data: Uint8Array.from(d, (c) => c.charCodeAt(0)), bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; go('check'); }, [w, h, b64]);
+    assert.equal(await page.inputValue('#laneCount'), '8'); const seen = await page.locator('#troubles').innerText(); for (const [n, x] of [[3, 'te veel geladen'], [4, 'smeer'], [5, 'slotje']]) assert.match(seen, new RegExp(`Laan ${n}: .*${x}`));
+    await page.locator('#troubles summary').filter({ hasText: 'smeer' }).click(); assert.match(await page.locator('#troubles details[open]').innerText(), /Voorkomen: .*Bron: Thermo Fisher/s); await page.locator('#troubles').scrollIntoViewIfNeeded(); await page.screenshot({ path: dir + 'guide-wrong.png' });
+    await page.click('#next'); await role(6).selectOption('pos'); await role(8).selectOption('neg'); await page.click('#next'); const end = await page.locator('#remarks').innerText(); assert.match(end, /Laan 6, positieve controle: geen/); assert.match(end, /Laan 8, negatieve controle: .*besmetting/); await page.screenshot({ path: dir + 'guide-wrong-end.png' });
+  }
   // English on a phone
   const phone = await browser.newContext({ locale: 'en-GB', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), p = await phone.newPage(); p.on('pageerror', (e) => problems.push(e.message));
   await p.goto(`file://${__dirname}/dist/${TOOL.file}`); await p.setInputFiles('#files', dna); await p.waitForSelector('#ladderLanes button');
