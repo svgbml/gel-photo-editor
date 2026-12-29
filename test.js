@@ -1,6 +1,6 @@
 // node --test    (only invented data)
 const test = require('node:test');
-const assert = require('node:assert');
+const assert = require('node:assert').strict; // the loose deepEqual lets any value pass where a list expects null
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
@@ -185,6 +185,8 @@ test('lanes of a clean cut-out: bands in every second lane, two bands per lane, 
   assert.equal(found(9, 1.1, (i) => (i < 8 ? [[0.4, 0], [0.55 + 0.03 * (i % 3), 0]] : ladder.flatMap(([y]) => [[y, 0.2, 1.5], ...[-0.325, -0.325, 0.725, 0.725].map((dx) => [y, dx, 0.42])]))), 9, 'a wide ladder that is darkest at both sides');
   assert.equal(found(8, 0.8, (i) => (i < 7 ? [[0.4, 0], [0.6, 0]] : [[0.4, 0.22, 1.25], [0.6, 0.22, 1.25]])), 8, 'a wide last lane, a bit further off');
   for (const n of [8, 14]) assert.equal(found(n, 1.5, (i) => (i ? [[0.3 + 0.02 * i, 0, 0.75]] : ladder.map(([y]) => [y, -0.3, 1.2]))), n, 'a wide ladder, further off, beside bands that go down in steps');
+  assert.equal(found(12, 1.1, (i) => (i ? [[0.12, 0, 0.72], [0.16, 0, 0.72], [0.4 + 0.035 * (i % 5), 0, 0.72]] : ladder.flatMap(([y]) => [[y, -0.4, 0.55], [y, 0.2, 0.55]]))), 12, 'a ladder in two halves, beside lanes with the same bands near the top, which look like wells');
+  assert.equal(found(10, 0.5, (i) => ([0, 3, 5, 9].includes(i) ? [[0.3 + 0.03 * i, 0], [0.7, 0]] : [])), 10, 'few wells in use: the empty lanes lie at whole wells, not halfway');
   assert.equal(found(10, 0.6, () => ladder.map(([y]) => [y, 0, 0.94])), 10, 'the same bands in all lanes, nearly touching');
   assert.equal(other, undefined, 'here there was no doubt');
 });
@@ -215,4 +217,42 @@ test('a gel full of long lanes on a light box: the frame is the gel, not the pho
   [[130, 90], [480, 90], [480, 340], [130, 340]].forEach(([x, y], i) => assert.ok(Math.abs(q[i][0] - x) < 6 && Math.abs(q[i][1] - y) < 6, `corner ${q[i]}, not ${x},${y}`));
   const cut = photo((x, y) => 0.45 - (y > 200 && y < 215 ? lane(x / W * 6 % 1) : 0));
   assert.ok(!cut || (cut[0][0] < 6 && cut[0][1] < 6 && cut[2][0] > W - 6 && cut[2][1] > H - 6), `cut-out became ${cut}`);
+});
+
+test('the clearest lane names the ladder; if all lanes together say another one, it is not certain', () => {
+  const [mid, slope] = Calc.CURVE.protein, ladders = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'protein'));
+  const clear = lane([250, 100, 50, 37, 25, 20, 10].map((s) => [0.08 + 0.85 / (1 + (s / mid) ** slope), 0.4])), messy = lane([0.13, 0.21, 0.29, 0.39, 0.42, 0.45, 0.6, 0.65].map((y) => [y, 0.2]));
+  const r = Calc.which([clear, messy, lane([], 4)], ladders, Calc.CURVE.protein);
+  assert.equal(r.key, 'pp'); assert.equal(r.sure, false); assert.deepEqual(r.others, ['pr']);
+});
+
+test('bands much narrower than an uncertain row of wells: the row is wrong, and the lanes follow from the bands', () => {
+  const W = 600, H = 500, p = 60, use = [3, 4, 6, 7, 8], wells = Calc.comb, data = new Float32Array(W * H).map((_, i) => 0.12 + 0.005 * Math.sin(i * 12.9898));
+  let seed = 3;
+  const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+  const band = (at, y, half, a) => { for (let x = 0; x < W; x++) for (let j = -7; j <= 7; j++) data[(Math.round(y * H) + j) * W + x] += a * Math.exp(-(j * j) / 11) / (1 + Math.exp((Math.abs(x - at) - half) / 1.5)); };
+  use.forEach((k, i) => { for (const y of i ? [0.2, 0.3 + 0.05 * (i % 5), 0.6] : [0.1, 0.17, 0.25, 0.34, 0.43, 0.53, 0.64, 0.76]) band((k + 0.5) * p, y, (i ? 0.35 : 0.52) * p, 0.4); });
+  for (let i = 0; i < 30; i++) band(20 + 560 * chance(), 0.06 + 0.88 * chance(), 5 + 6 * chance(), 0.25); // specks
+  try {
+    Calc.comb = () => ({ pitch: p * 1.6, sure: 0.58, votes: 1, row: H * 0.1 });
+    const xs = Calc.lanes({ w: W, h: H, grey: data }, false).map((x) => x * W / p - 0.5);
+    for (const k of use) assert.ok(xs.some((x) => Math.abs(x - k) < 0.2), `lane ${k} not in ${xs}`);
+    assert.ok(xs.every((x) => Math.abs(x - Math.round(x)) < 0.2), `every lane at a well: ${xs}`);
+  } finally { Calc.comb = wells; }
+});
+
+test('two rows of wells: a clear ladder in the upper and in the lower part, and not in a gel with one row', () => {
+  const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), [mid, slope] = Calc.CURVE.dna;
+  const row = (from, high) => Ladders.neb100.sizes.map((s) => [from + high * (0.05 + 0.8 / (1 + (s / mid) ** slope)), Ladders.neb100.bright.includes(s) ? 0.5 : 0.3]);
+  const two = [lane([...row(0.02, 0.5), ...row(0.54, 0.45)]), lane([[0.3, 0.4], [0.8, 0.4]], 4)], one = [lane(row(0.05, 0.9)), lane([[0.3, 0.4]], 4)];
+  assert.equal(Calc.twoRows(two, dna, Calc.CURVE.dna), true); assert.equal(Calc.twoRows(one, dna, Calc.CURVE.dna), false);
+  assert.equal(Calc.twoRows([lane([[0.3, 0.4], [0.7, 0.4]])], dna, Calc.CURVE.dna), false);
+});
+test('a remembered ladder does not turn a sample into a ladder lane', () => {
+  const [mid, slope] = Calc.CURVE.protein, protein = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'protein').map(([k, l]) => [k, { ...l, own: k === 'pp' }]));
+  const weak = lane(Ladders.pp.sizes.filter((s) => s !== 250 && s !== 10).map((s) => [0.02 + 0.9 / (1 + (s / mid) ** slope), Ladders.pp.bright.includes(s) ? 0.5 : 0.3]));
+  for (const bands of [[0.14, 0.19, 0.28, 0.4, 0.47, 0.7, 0.86], [0.09, 0.11, 0.13, 0.21, 0.28, 0.28, 0.34, 0.38]]) {
+    const r = Calc.which([weak, lane(bands.map((y) => [y, 0.3]), 2)], protein, Calc.CURVE.protein);
+    assert.equal(r.key, 'pp'); assert.deepEqual(r.keys, ['pp', null]);
+  }
 });

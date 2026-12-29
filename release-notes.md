@@ -1,4 +1,6 @@
-- Een SDS-PAGE-gel die ondersteboven ligt, wordt vanzelf omgedraaid als de ladder daarna zeker is. Met *Ongedaan maken* draai je dat terug.
-- Vindt een gel op een lichtbak vaker, ook als de lanen vol lange banden zitten.
-- Een brede ladder verstoort het zoeken naar de andere lanen minder.
-- Vindt lanen vaker als het kader net niet precies goed ligt.
+- Vindt bij SDS-PAGE vaker alle lanen, vooral als de slotjes slecht te zien zijn.
+- Zet lege lanen op de plek van een slotje in plaats van er half tussen.
+- Vult geen groottes meer in als een eiwitladder maar matig past. Je kiest dan zelf.
+- Een onthouden ladder maakt van een monster geen ladderlaan meer.
+- Meldt een gel met twee rijen slots als boven en onder een duidelijke ladder zit.
+- Zoekt de lanen sneller.

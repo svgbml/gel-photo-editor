@@ -200,11 +200,13 @@ function guessLadder(g, other = null) { // other: lanes that were possible too
   if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - r.score >= Calc.K.upside; surelyOver = g.upside && over.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
   g.others = r.others;
+  g.two = !r.key && kinds.includes('dna') && Calc.twoRows(profiles, Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), Calc.CURVE.dna);
   if (!r.key) return;
   if (other && !g.picked && !g.others.length) { // only certain if the other lanes give the same ladder
     const q = fit(other.map((x) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(other, x))), [r.kind])[0];
     if (q.key !== r.key || q.others.length) g.others = [...new Set([q.key, ...q.others, r.next])].filter((k) => k && k !== r.key).slice(0, 3);
   }
+  if (!g.picked && !g.others.length && r.kind === 'protein' && r.score < Calc.K.firm) g.others = [r.next]; // a poor fit: that can be a sample, or a ladder that lies upside down
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   r.marks.forEach((m, i) => { if (m) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
@@ -359,7 +361,7 @@ function go(s) {
       if (!over) { Object.assign(g, JSON.parse(asItWas)); n = before; }
     }
     remembered(old);
-    message = n ? [over ? 'lanesTurned' : 'lanesFound', { n }] : ['lanesNone'];
+    message = n ? [over ? 'lanesTurned' : g.two ? 'twoRows' : 'lanesFound', { n }] : ['lanesNone'];
   } else message = null;
   render();
 }
@@ -449,7 +451,7 @@ function bandsPanel(g) {
   $('findLadder').disabled = !ladders.length || sizes.length < 2;
   const found = ladders[0]?.marks.filter((m) => m.size).length ?? 0;
   $('shiftUp').disabled = $('shiftDown').disabled = !found;
-  $('ladderNote').textContent = !ladders.length ? t('ladderNoLane') : g.others.length ? t('ladderUnsure', { name: ladderName(g), others: g.others.map((k) => Ladders[k].name).join(', ') }) : g.upside && !found ? t('upside') : found < 2 ? t('ladderFail') : found < sizesOf(g, ladders[0]).length ? t('ladderPart', { n: found, m: sizesOf(g, ladders[0]).length }) : t('ladderCheck');
+  $('ladderNote').textContent = !ladders.length ? t(g.two ? 'twoRows' : 'ladderNoLane') : g.others.length ? t('ladderUnsure', { name: ladderName(g), others: g.others.map((k) => Ladders[k].name).join(', ') }) : g.upside && !found ? t('upside') : found < 2 ? t('ladderFail') : found < sizesOf(g, ladders[0]).length ? t('ladderPart', { n: found, m: sizesOf(g, ladders[0]).length }) : t('ladderCheck');
   const rows = [];
   for (const l of g.lanes) [...l.marks].sort((a, b) => a.y - b.y).forEach((m, k) => {
     const n = numberOf(g, l), name = `${n}${l.name ? ` · ${l.name}` : ''}`;
