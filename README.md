@@ -24,7 +24,8 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Een SDS-PAGE-gel die ondersteboven ligt vanzelf omdraaien, als de ladder daarna zeker is
 - Zwartpunt, witpunt, gamma, omkeren en ongelijke belichting corrigeren; bij een kleurenfoto kiest het de kleur met het meeste contrast
 - Overbelichte plekken laten zien
-- Lanen zoeken, namen geven, weglaten en verplaatsen
+- Lanen zoeken, namen geven, weglaten en verplaatsen; het programma zegt het erbij als het twijfelt over het aantal
+- Een agarosegel met twee rijen slots herkennen en met één knop in twee gels splitsen
 - Zoeken welke lanen de ladder zijn en welke ladder het is; bij twijfel kies jij
 - Dertien DNA- en eiwitladders, of je eigen ladder, en de grootte van een band schatten
 - Aanvinken welke ladders je lab gebruikt; lijken twee ladders op elkaar, dan kiest het programma eerst uit deze
@@ -42,28 +43,44 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - **Controleer de ladder altijd.** Welke waarde bij welke band hoort is vaak niet zeker uit de foto af te leiden, zeker als er banden ontbreken of een andere ladder is gekozen. Met twee knoppen schuif je alle waarden een band op.
 - Een grootte is een schatting: een rechte lijn in de logaritme tussen de twee dichtstbijzijnde ladderbanden, afgerond op twee cijfers. Bij SDS-PAGE noemt Bio-Rad een [fout van ongeveer 10%](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf). Buiten de ladder geeft het programma geen getal, alleen groter of kleiner.
-- Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat vaker mis bij gels met twee rijen slots, bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt. Heeft je gel twee rijen slots, zet het kader dan om één rij tegelijk. Het programma meldt twee rijen alleen als het boven en onder een duidelijke ladder ziet; vaak merkt het ze niet op.
+- Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
+- Meldt het programma twee rijen slots, klik dan bij *Lanen* op *In twee gels splitsen* en controleer beide kaders. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
 - Wil je banden meten (densitometrie), gebruik dan [Blotmeter](https://github.com/svgbml/western-blot-measurer) op de originele foto, niet op dit figuur.
 
 ## Waarop het is getest
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
-- Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van 50 andere gels zijn de lanen en ladders met de hand nagekeken. Die gels zijn niet gebruikt om het programma af te stellen, maar wel om de versies 1.0.0 en 1.2.0 tot en met 1.7.0 te vergelijken:
+- Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van een deel zijn de lanen en ladders met de hand nagekeken. Dat is door Claude gedaan, niet door een analist.
+- 47 van die agarosegels zijn niet gebruikt om het programma af te stellen. Ze zijn nagekeken voordat het programma erop is gemeten. Na de eerste meting van 1.8.0 zijn vier van deze gels bekeken om fouten te begrijpen; voor het herkennen van twee rijen slots is deze reeks dus niet meer helemaal nieuw:
 
-  | Versie 1.7.0 (tussen haakjes 1.6.0) | Agarose (30 gels) | SDS-PAGE (20 gels) |
+  | 47 agarosegels | Versie 1.7.0 | Versie 1.8.0 |
   |---|---|---|
-  | Alle lanen goed en geen te veel | 22 (20) | 14 (14) |
-  | Gebruikte lanen gevonden | 126 (124) van 139 | 85 (85) van 88 |
-  | Lanen te veel | 7 (9) | 16 (17) |
-  | Ladder bij de juiste naam genoemd | 11 (11) van 26 | 9 (9) van 20 |
-  | Verkeerde ladder genoemd | 1 (1) | 3 (3) |
-  | Ladderbanden met de juiste grootte | niet gemeten | 78 (78) van 166 |
-  | Ladderbanden met een verkeerde grootte | niet gemeten | 23 (23) |
+  | Gels met alle lanen goed en geen te veel | 35 | 35 |
+  | Gebruikte lanen gevonden, van 253 | 249 | 249 |
+  | Lanen te veel | 26 | 26 |
+  | Ladderlanen herkend, van 72 | 35 | 44 |
+  | Andere lanen als ladder aangewezen | 4 | 5 |
+  | Ladder bij de juiste naam genoemd, van 54 | 30 | 25 |
+  | Verkeerde ladder genoemd | 0 | 0 |
+  | Waarschuwing bij de 12 gels met een fout in de lanen | 1 | 5 |
+  | Onnodige waarschuwing bij de 35 andere gels | 4 | 11 |
 
-  Bij de andere ladders twijfelt het programma en kies jij. Het nakijken is door Claude gedaan, niet door een analist. Na de eerste meting zijn 12 ladders van de agarosegels opnieuw nagekeken en verbeterd; beide versies zijn met die verbeterde lijst vergeleken.
+  Versie 1.8.0 herkent meer ladderlanen en waarschuwt vaker, maar noemt minder ladders bij de naam. Dat komt door één gel met één rij slots waarop het twee rijen meldde; daar kies je zelf de ladder. Bij de overige ladders twijfelt het programma en kies jij ook zelf.
+- Een oudere reeks van 50 gels is ook niet gebruikt om af te stellen, maar wel vaak om versies te vergelijken. Zie die cijfers dus als een ruwe indruk. Versie 1.8.0:
 
-  Bij SDS-PAGE klopt dus bijna een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt. Met de juiste eiwitladder aangevinkt gingen op deze 20 gels de goede groottes van 78 naar 86 en de verkeerde van 23 naar 15.
+  | | Agarose (30 gels) | SDS-PAGE (20 gels) |
+  |---|---|---|
+  | Alle lanen goed en geen te veel | 22 | 14 |
+  | Gebruikte lanen gevonden | 126 van 139 | 85 van 88 |
+  | Lanen te veel | 7 | 16 |
+  | Ladder bij de juiste naam genoemd | 11 van 26 | 9 van 20 |
+  | Verkeerde ladder genoemd | 1 | 3 |
+  | Ladderbanden met de juiste grootte | niet gemeten | 78 van 166 |
+  | Ladderbanden met een verkeerde grootte | niet gemeten | 23 |
+
+  Bij SDS-PAGE klopt dus bijna een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt. Met de juiste eiwitladder aangevinkt gingen op deze 20 gels in versie 1.7.0 de goede groottes van 78 naar 86 en de verkeerde van 23 naar 15.
+- Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 133 foto's. Op het oog klopte dat bij 131, al lag de splitlijn bij één daarvan op de verkeerde plek.
 - 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
