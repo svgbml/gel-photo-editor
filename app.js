@@ -185,25 +185,62 @@ const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.
 function findLanes(g, count) {
   const xs = count ? Calc.lanes(baseOf(g), g.tone.dark, count) : Calc.steady(baseOf(g), g.tone.dark), old = natural(g);
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
-  if (old.length !== xs.length) guessLadder(g, xs.other);
+  if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
   g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure;
   return xs.length;
+}
+// Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
+function splitRows(g) {
+  const at = Calc.wellRows(baseOf(g), g.tone.dark) || g.two, to = Calc.project(g.quad), copy = (id, top, bottom) => {
+    const k = { ...JSON.parse(JSON.stringify(g)), id };
+    moveFrame(k, [to(0, top), to(1, top), to(1, bottom), to(0, bottom)]);
+    Object.assign(k, { notes: k.notes.filter((n) => n.y >= 0 && n.y <= 1), others: [], two: 0 });
+    setTone(k);
+    k.lanes = k.lanes.map((l) => ({ ...l, name: '', ladder: false, key: '', marks: [] })); // one comb made both rows, so the lanes of the whole gel hold for each
+    guessLadder(k);
+    k.auto = JSON.stringify(k.lanes);
+    return k;
+  };
+  const id = nextId++;
+  photos.set(id, photos.get(g.id));
+  const pair = [copy(g.id, 0, at), copy(id, at, 1)], [a, b] = pair, has = (k) => k.lanes.some((l) => l.ladder);
+  if (!g.picked && has(a) && has(b)) { // one gel, so nearly always one ladder
+    if (a.ladder === b.ladder) { // the same in both: then judge them together
+      const r = Calc.which(pair.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => profileOf(k, l))), laddersFor('dna'), Calc.CURVE.dna);
+      if (r.key === a.ladder && !r.others.length && r.score >= Calc.K.firm.dna) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
+    } else if (certain(a) || certain(b)) { // one of the two may well be wrong: the user chooses
+      [a.others, b.others] = [[...new Set([...a.others, b.ladder])], [...new Set([...b.others, a.ladder])]];
+      for (const k of pair) for (const l of k.lanes) l.marks = [];
+    }
+    for (const k of pair) k.auto = JSON.stringify(k.lanes);
+  }
+  S.gels.splice(S.gels.indexOf(g), 1, ...pair);
+  now = g.id;
 }
 const foundText = (g) => (g.unsure ? 'lanesUnsure' : 'lanesFound');
 let surelyOver = false; // the last gel that was looked at lies upside down, and turned over the ladder is certain
 const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse than none: if it is not certain, the user chooses first
 // Many ladders look alike. Those the lab has settle a close call, and if none are ticked the protein ladder that was chosen last does. Not so for DNA: many labs use a 100 bp and a 1 kb ladder in turn.
 const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein')]; };
+const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: ownLadders(kind).includes(k) }]));
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null) { // other: lanes that were possible too
   const profiles = g.lanes.map((l) => profileOf(g, l)), kinds = g.chosen || g.picked ? [g.kind] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
-  const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: ownLadders(kind).includes(k) }])), Calc.CURVE[kind]) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
+  const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : laddersFor(kind), Calc.CURVE[kind]) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
   surelyOver = false;
   if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - r.score >= Calc.K.upside; surelyOver = g.upside && over.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
   g.others = r.others;
-  g.two = !r.key && kinds.includes('dna') && Calc.twoRows(profiles, Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), Calc.CURVE.dna);
+  g.two = kinds.includes('dna') && !(r.key && r.kind === 'protein') ? Calc.wellRows(baseOf(g), g.tone.dark) : 0; // a protein gel has one row
+  const rows = g.two ? Calc.twoRows(profiles, laddersFor('dna'), Calc.CURVE.dna, g.two) : [];
+  if (g.tone.dark && !g.chosen && !g.picked && !rows.some(Boolean)) g.two = 0; // dark bands are mostly a protein gel or a blot, so there a DNA ladder must confirm it
+  if (g.two && !g.picked) { // ladder lanes, but no sizes: those differ per row
+    g.others = []; g.upside = surelyOver = false;
+    if (g.kind !== 'dna') setKind(g, 'dna');
+    rows.forEach((yes, i) => { if (yes) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); });
+    return;
+  }
   if (!r.key) return;
   if (other && !g.picked && !g.others.length) { // only certain if the other lanes give the same ladder
     const q = fit(other.map((x) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(other, x))), [r.kind])[0];
@@ -418,7 +455,7 @@ function drawHistogram(base, { black, white, gamma, invert }) {
   for (const v of [black, white]) { p.beginPath(); p.moveTo(v * W, 0); p.lineTo(v * W, H); p.stroke(); }
 }
 function lanesPanel(g) {
-  $('upside').hidden = !g.upside;
+  $('upside').hidden = !g.upside; $('rows').hidden = !g.two;
   $('laneCount').value = g.lanes.length || '';
   $('laneList').replaceChildren(...g.lanes.map((l, i) => {
     const n = numberOf(g, l), name = el('input', { type: 'text', value: l.name, placeholder: String(n) }), check = el('input', { type: 'checkbox', checked: l.show }), lad = el('input', { type: 'checkbox', checked: l.ladder });
@@ -458,7 +495,7 @@ function bandsPanel(g) {
   $('findLadder').disabled = !ladders.length || sizes.length < 2;
   const found = ladders[0]?.marks.filter((m) => m.size).length ?? 0;
   $('shiftUp').disabled = $('shiftDown').disabled = !found;
-  $('ladderNote').textContent = !ladders.length ? t(g.two ? 'twoRows' : 'ladderNoLane') : g.others.length ? t('ladderUnsure', { name: ladderName(g), others: g.others.map((k) => Ladders[k].name).join(', ') }) : g.upside && !found ? t('upside') : found < 2 ? t('ladderFail') : found < sizesOf(g, ladders[0]).length ? t('ladderPart', { n: found, m: sizesOf(g, ladders[0]).length }) : t('ladderCheck');
+  $('ladderNote').textContent = g.two && !found ? t('twoRows') : !ladders.length ? t('ladderNoLane') : g.others.length ? t('ladderUnsure', { name: ladderName(g), others: g.others.map((k) => Ladders[k].name).join(', ') }) : g.upside && !found ? t('upside') : found < 2 ? t('ladderFail') : found < sizesOf(g, ladders[0]).length ? t('ladderPart', { n: found, m: sizesOf(g, ladders[0]).length }) : t('ladderCheck');
   const rows = [];
   for (const l of g.lanes) [...l.marks].sort((a, b) => a.y - b.y).forEach((m, k) => {
     const n = numberOf(g, l), name = `${n}${l.name ? ` · ${l.name}` : ''}`;
@@ -690,6 +727,7 @@ $('zoomOut').onclick = () => { zoom = Math.max(1, zoom / 1.4); drawStage(); };
 $('zoomFit').onclick = () => { zoom = 1; drawStage(); };
 addEventListener('resize', () => { if (gel()) drawStage(); });
 
+$('splitRows').onclick = () => { change(() => splitRows(gel())); say('rowsSplit'); };
 $('turnOver').onclick = () => change(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); });
 $('kindDna').onchange = $('kindProtein').onchange = () => change(() => { const g = gel(); g.chosen = true; g.picked = false; g.others = []; setKind(g, $('kindDna').checked ? 'dna' : 'protein'); });
 $('straighten').onclick = () => {

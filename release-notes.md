@@ -1,4 +1,4 @@
-- Nieuw bij Ladder en banden: Mijn ladders. Vink aan welke ladders je lab gebruikt. Lijken twee ladders op elkaar, dan kiest het programma eerst uit deze.
-- Mist minder vaak de buitenste laan van een agarosegel.
-- Zet minder lanen op plekken waar geen laan is, vooral bij SDS-PAGE.
-- Zet een ladderband niet meer op een vlekje naast de echte band.
+- Herkent agarosegels met twee rijen slots vaker. Met de nieuwe knop In twee gels splitsen krijgt elke rij eigen lanen en maten.
+- Vult bij twee rijen slots geen maten in voordat je splitst of zelf een ladder kiest. Soms ziet het twee rijen terwijl er één is; kies dan zelf je ladder.
+- Waarschuwt vaker als het aantal lanen misschien niet klopt. Soms is die waarschuwing onnodig.
+- Loopt niet meer vast op een heel klein plaatje.

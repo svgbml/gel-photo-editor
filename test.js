@@ -205,7 +205,7 @@ test('a protein gel that is upside down: the ladder fits much better from the ot
 
 test('lanes in three slightly different frames: the most common answer counts, in places of the whole frame', () => {
   const real = Calc.lanes, base = { w: 1000, h: 500, grey: new Float32Array(500000) };
-  const answers = (...list) => { Calc.lanes = ({ w }) => { const cut = (1000 - w) / 2, xs = list.shift(); return xs.map((x) => (x * 1000 - cut) / w); }; return Calc.steady(base, false); };
+  const answers = (...list) => { let n = 0; Calc.lanes = ({ w, h }) => { const right = h === 500 && w < 1000, cut = right ? 0 : (1000 - w) / 2, xs = (right ? list[3] : list[n++]) ?? list[0]; return xs.map((x) => (x * 1000 - cut) / w); }; return Calc.steady(base, false); };
   const near = (a, b) => { assert.equal(a.length, b.length); a.forEach((x, i) => assert.ok(Math.abs(x - b[i]) < 1e-9)); };
   try {
     near(answers([0.2, 0.8], [0.2, 0.5, 0.8], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]);
@@ -213,7 +213,9 @@ test('lanes in three slightly different frames: the most common answer counts, i
     assert.ok(!answers([0.2, 0.8], [0.2, 0.5, 0.8], [0.2, 0.5, 0.8]).unsure);
     near(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]); // no two alike: the one that has all the lanes
     near(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.9]), [0.2, 0.8]); // and else the whole frame
-    assert.ok(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.8]).unsure);
+    const row = [0.1, 0.3, 0.5, 0.7, 0.9], sure = (xs, cut = xs) => !answers(xs, xs, xs, cut).unsure; // the fourth: with a piece cut off at the right
+    assert.ok(sure(row)); assert.ok(sure([0.3, 0.7])); assert.ok(sure([0.1, 0.31, 0.5, 0.69, 0.9])); assert.ok(sure(row, row.slice(0, 4)));
+    assert.ok(!sure([0.1, 0.3, 0.42, 0.7, 0.9])); assert.ok(!sure(row, [0.2, 0.5, 0.8]));
     near(answers([], [], [0.5]), []);
     near(answers([0.2, 0.5, 0.8, 0.97], [0.2, 0.5, 0.8], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]); // too close to the last lane to be one
     near(answers([0.2, 0.45, 0.7, 0.95], [0.2, 0.45, 0.7], [0.2, 0.45, 0.7]), [0.2, 0.45, 0.7, 0.95]); // the smaller frames cut through the last lane
@@ -333,12 +335,27 @@ test('a protein gel with bands much narrower than an uncertain row: the row is w
   } finally { Calc.comb = wells; }
 });
 
-test('two rows of wells: a clear ladder in the upper and in the lower part, and not in a gel with one row', () => {
+test('two rows of wells: found where the wells come back halfway, and not from bands in the same lanes', () => {
+  const W = 700, H = 900;
+  const draw = (rows, dark = false) => {
+    let seed = 7;
+    const grey = new Float32Array(W * H).map(() => 0.4 + 0.02 * ((seed = seed * 48271 % 2147483647) / 2147483647 - 0.5));
+    const box = (x, y, high, a) => { for (let j = -20; j <= 20; j++) for (let i = -30; i <= 30; i++) grey[(y + j) * W + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.5)) / (1 + Math.exp((Math.abs(i) - 27) / 1.5)); };
+    for (const at of rows) for (let k = 0; k < 8; k++) box(50 + 85 * k, at, 7, -0.2);
+    for (const k of [0, 2, 3, 6]) for (const y of [160, 250, 470, 640, 760]) box(50 + 85 * k, y, 4, 0.3);
+    return { w: W, h: H, grey: dark ? grey.map((v) => 1 - v) : grey };
+  };
+  for (const dark of [false, true]) {
+    const at = Calc.wellRows(draw([80, 540], dark), dark) * H;
+    assert.ok(at > 480 && at < 530, `just above the second row, not ${at}`);
+    assert.equal(Calc.wellRows(draw([80], dark), dark), 0);
+  }
+  assert.equal(Calc.wellRows({ w: 40, h: 30, grey: new Float32Array(1200) }, false), 0);
+});
+test('two rows of wells: the ladder lanes of both rows', () => {
   const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), [mid, slope] = Calc.CURVE.dna;
   const row = (from, high) => Ladders.neb100.sizes.map((s) => [from + high * (0.05 + 0.8 / (1 + (s / mid) ** slope)), Ladders.neb100.bright.includes(s) ? 0.5 : 0.3]);
-  const two = [lane([...row(0.02, 0.5), ...row(0.54, 0.45)]), lane([[0.3, 0.4], [0.8, 0.4]], 4)], one = [lane(row(0.05, 0.9)), lane([[0.3, 0.4]], 4)];
-  assert.equal(Calc.twoRows(two, dna, Calc.CURVE.dna), true); assert.equal(Calc.twoRows(one, dna, Calc.CURVE.dna), false);
-  assert.equal(Calc.twoRows([lane([[0.3, 0.4], [0.7, 0.4]])], dna, Calc.CURVE.dna), false);
+  assert.deepEqual(Calc.twoRows([lane([...row(0.02, 0.5), ...row(0.54, 0.45)]), lane([[0.3, 0.4], [0.8, 0.4]], 4), lane(row(0.54, 0.45))], dna, Calc.CURVE.dna, 0.53), [true, false, true]);
 });
 test('a remembered ladder does not turn a sample into a ladder lane', () => {
   const [mid, slope] = Calc.CURVE.protein, protein = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'protein').map(([k, l]) => [k, { ...l, own: k === 'pp' }]));

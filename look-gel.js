@@ -130,6 +130,44 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     assert.equal(has[0][0], 'lanesTurned'); assert.equal(has[0][1], 2); assert.equal(has[0][3], 'prplus'); assert.ok(has[0][4] > 0, 'with sizes');
     assert.deepEqual(has[1], [0, 0], 'undo turns it back'); assert.equal(has[2][0], 'lanesFound'); assert.equal(has[2][1], 0, 'and then it stays'); assert.equal(has[2][4], 0, 'without sizes'); assert.equal(has[3], true, 'but it says so'); assert.deepEqual(has[4], [2, false]);
   }
+  { // a protein ladder rules out two rows of wells; and on a gel with two rows the ladder that the user picks keeps its sizes when the lanes change
+    const has = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], real = Calc.wellRows, raw = Example.protein(), sized = (g) => g.lanes.filter((l) => l.marks.some((m) => m.size)).length; Calc.wellRows = () => 0.5;
+      const g = await addPhoto('protein', raw, null, raw.quad); S.gels = [g]; now = g.id; past = []; future = []; findLanes(g, 0);
+      const out = [g.kind, g.two, sized(g) > 0], which = Calc.which;
+      Calc.which = (...a) => ({ ...which(...a), key: null, score: 0, others: [], marks: a[0].map(() => null) }); g.lanes = []; findLanes(g, 0); Calc.which = which; out.push(g.tone.dark, g.two); // dark bands and no ladder at all
+      const d = await addPhoto('dna', Example.agarose(), null); d.kind = 'dna'; d.chosen = true; S.gels = [d]; now = d.id; findLanes(d, 0); out.push(d.two, sized(d)); d.picked = true; d.ladder = 'gr1k'; findLanes(d, d.lanes.length - 1); out.push(sized(d) > 0);
+      Calc.wellRows = real; [S.gels, now, past, future] = keep; await go(keep[4]); return out;
+    });
+    assert.deepEqual(has, ['protein', 0, true, true, 0, 0.5, 0, true]);
+  }
+  { // two rows of wells: one button makes two gels, each with its own lanes and ladder, and undo makes it one again. An invented gel
+    const has = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], w = 900, h = 1000, data = new Uint8Array(w * h * 3), [mid, slope] = Calc.CURVE.dna, out = [];
+      let seed = 3;
+      const grey = new Float32Array(w * h).map(() => 90 + 6 * ((seed = seed * 48271 % 2147483647) / 2147483647));
+      const box = (x, y, high, a) => { for (let j = -22; j <= 22; j++) for (let i = -45; i <= 45; i++) grey[(Math.round(y) + j) * w + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.2)) / (1 + Math.exp((Math.abs(i) - 36) / 1.5)); };
+      [60, 540].forEach((top, r) => {
+        for (let k = 0; k < 8; k++) box(65 + 110 * k, top, 8, -50);
+        for (const s of Ladders.neb100.sizes) box(65 + 110 * (r ? 5 : 2), top + 40 + 360 / (1 + (s / mid) ** slope), 1.5, Ladders.neb100.bright.includes(s) ? 140 : 90);
+        for (const k of [0, 1, 3, 6]) box(65 + 110 * k, top + 180 + 20 * k, 2, 100);
+      });
+      grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3));
+      const g = await addPhoto('two', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = [];
+      const say = () => out.push(S.gels.map((k) => [k.lanes.filter((l) => l.ladder).length, k.ladder, k.lanes.filter((l) => l.marks.filter((m) => m.size).length > 5).length, !!k.two]));
+      go('lanes'); say(); out.push([message[0], $('rows').hidden]);
+      $('splitRows').click(); say(); out.push([message[0], $('rows').hidden, S.gels.map((k) => Math.round(Calc.frameSize(k.quad)[1]))]);
+      $('undo').click(); say();
+      // two rows that hesitate but point at the same ladder make it certain together; if they contradict each other, neither gets sizes
+      const real = Calc.which, tell = (...answers) => { const k = gel(), was = JSON.stringify(k); k.chosen = true; Calc.which = (...a) => ({ ...real(...a), ...answers.shift() }); splitRows(k); Calc.which = real; out.push(S.gels.map((q) => [q.others.length > 0, q.lanes.some((l) => l.marks.some((m) => m.size))])); S.gels = [JSON.parse(was)]; now = S.gels[0].id; };
+      tell({ others: ['gr100'] }, { others: ['gr100'] }, {}); tell({ others: ['gr100'] }, { others: ['gr100'] }, { others: ['gr100'], sure: false }); tell({}, { key: 'gr1k', others: ['neb100'] });
+      [S.gels, now, past, future] = keep; go(keep[4]); return out;
+    });
+    assert.equal(has[0].length, 1); assert.ok(has[0][0][3], 'two rows seen'); assert.equal(has[0][0][2], 0, 'no sizes over both rows'); assert.deepEqual(has[1], ['twoRows', false]);
+    assert.deepEqual(has[2], [[1, 'neb100', 1, false], [1, 'neb100', 1, false]], 'a ladder with sizes in both'); assert.deepEqual(has[3].slice(0, 2), ['rowsSplit', true]); assert.equal(has[3][2][0] + has[3][2][1], 1000);
+    assert.deepEqual(has[4], has[0], 'undo gives the one gel back');
+    assert.deepEqual(has.slice(5), [[[false, true], [false, true]], [[true, false], [true, false]], [[true, false], [true, false]]]);
+  }
   { // a DNA ladder that fits poorly: the user chooses first; one that fits well is certain
     const marked = await page.evaluate(() => { const real = Calc.which, keep = JSON.stringify(gel()), out = [];
       for (const score of [4, 5]) { Calc.which = (list, ladders) => ({ key: ladders.neb100 ? 'neb100' : null, score: ladders.neb100 ? score : 0, sure: true, others: [], next: 'neb1k', keys: list.map(() => 'neb100'), marks: list.map(() => [{ y: 0.3, size: 1000 }, { y: 0.5, size: 500 }]) }); const g = gel(); g.chosen = g.picked = false; guessLadder(g); out.push([g.others.length, g.lanes[0].marks.length]); }
