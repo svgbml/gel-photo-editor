@@ -57,6 +57,10 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   // A band in the negative control and an empty positive control are reported
   const see = await page.evaluate(() => { const g = S.gels[0], [, a, b, c, n] = g.lanes, keep = [a.role, n.role]; const out = [remarks(g).map((r) => r.key)]; a.role = 'neg'; n.role = 'pos'; out.push(remarks(g).map((r) => r.key)); [a.role, n.role] = keep; return out; });
   assert.deepEqual(see, [[], ['negSame', 'posNone']]);
+  // Two and three kinds of ladder in one gel: each gets its own column with its name, M1 and M2 above the lanes
+  await page.evaluate(() => { S.gels = [S.gels[0]]; now = S.gels[0].id; go('check'); }); await page.locator('#laneLadders select').nth(1).selectOption('gr1kp'); await page.evaluate(() => go('verify'));
+  const two = await page.locator('#figure').innerText(); for (const x of ['M1', 'M2', 'GeneRuler', 'Plus']) assert.ok(two.includes(x), x); assert.match(await page.inputValue('#caption'), /M1: GeneRuler 1 kb \(bp\); M2: GeneRuler 1 kb Plus \(bp\)/); await page.screenshot({ path: dir + 'guide-ladders.png' });
+  await page.evaluate(() => { const g = gel(), l = g.lanes[5]; setRole(g, l, 'ladder'); l.key = 'neb1k'; l.marks = [{ y: 0.3, size: 3000 }, { y: 0.5, size: 1000 }]; render(); }); assert.ok((await page.locator('#figure').innerText()).includes('M3')); await page.screenshot({ path: dir + 'guide-ladders3.png' });
   // Keeps the choice between route and tabs, and the project file keeps what is in the lanes
   await page.click('#mode'); assert.equal(await page.locator('#steps button').count(), 6); await page.click('#mode'); assert.equal(await page.evaluate(() => step), 'verify');
   const [d] = await Promise.all([page.waitForEvent('download'), page.click('#saveProject')]); await d.saveAs(dir + 'guide.gelproject');

@@ -71,8 +71,9 @@ test('lanes left out or moved always give separate pieces', () => {
   assert.deepEqual(Calc.pieces([]).map((p) => [p.a, p.b]), [[0, 1]]);
 });
 test('the figure draws a line at every cut and escapes text', () => {
-  const lanes = (xs) => xs.map((x) => ({ x, text: '<b>', sizes: [] })), gel = { id: 'g', image: 'data:,', ratio: 0.7, pieces: [{ a: 0, b: 0.4, lanes: lanes([0.2]) }, { a: 0.6, b: 1, lanes: lanes([0.8]) }], notes: [{ kind: 'arrow', x: 0.5, y: 0.5, x2: 0.7, y2: 0.5 }, { kind: 'arrow', x: 0.7, y: 0.5, x2: 0.5, y2: 0.5 }], ladder: { side: 'left', marks: [{ y: 0.1, text: '10' }, { y: 0.11, text: '9' }] }, unit: 'kDa', title: 'A&B', colour: '#000', light: false };
+  const lanes = (xs) => xs.map((x) => ({ x, text: '<b>', sizes: [] })), gel = { id: 'g', image: 'data:,', ratio: 0.7, pieces: [{ a: 0, b: 0.4, lanes: lanes([0.2]) }, { a: 0.6, b: 1, lanes: lanes([0.8]) }], notes: [{ kind: 'arrow', x: 0.5, y: 0.5, x2: 0.7, y2: 0.5 }, { kind: 'arrow', x: 0.7, y: 0.5, x2: 0.5, y2: 0.5 }], ladders: [{ side: 'left', name: 'Some 1 kb', marks: [{ y: 0.1, text: '10' }, { y: 0.11, text: '9' }] }, { side: 'right', name: 'Other', marks: [{ y: 0.2, text: '77' }] }, { side: 'right', name: 'Third', marks: [{ y: 0.2, text: '66' }] }], unit: 'kDa', title: 'A&B', colour: '#000', light: false };
   const { svg, w } = Figure.build([gel], { width: 85, cols: 1, font: 8, angle: 'auto', letters: false, frame: true, sizes: true }, (s, size) => s.length * size * 0.55);
+  for (const x of ['Some', '1 kb', 'Other', 'Third', '77', '66']) assert.ok(svg.includes(`>${x}</text>`), x); const at = (x) => Number(svg.match(new RegExp(`x="([\\d.]+)"[^>]*>${x}</text>`))[1]); assert.ok(at('Third') > at('Other') && at('Other') > 60 && at('Third') < 85, 'the third stands outside the second');
   assert.equal(w, 85); assert.equal(svg.match(/class="cut"/g).length, 1); assert.ok(!svg.includes('<b>')); assert.ok(svg.includes('A&amp;B'));
   assert.equal(svg.match(/<polygon/g).length, 1, 'an arrow to a lane that is left out disappears');
 });

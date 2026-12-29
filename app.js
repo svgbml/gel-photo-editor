@@ -291,6 +291,8 @@ function shift(g, by) { // moves the values along the bands that were found
   for (const l of g.lanes) if (l.ladder) { const sizes = sizesOf(g, l); l.marks.sort((a, b) => a.y - b.y); l.marks = l.marks.map((m) => { const i = sizes.indexOf(m.size), s = i < 0 ? undefined : sizes[i + by]; return s ? { y: m.y, size: s } : { y: m.y }; }); }
 }
 const laddersOf = (g) => g.lanes.filter((l) => l.ladder && l.marks.filter((m) => m.size).length > 1);
+// The kinds of ladder with sizes in this gel, from left to right. With more than one they are called M1, M2 and so on.
+const ladderSets = (g) => { const sets = new Map(); for (const l of natural(g).filter((k) => k.ladder)) { const key = ladderOf(g, l), set = sets.get(key) ?? { key, name: ladderName(g, l), lanes: [] }; set.lanes.push(l); sets.set(key, set); } const list = [...sets.values()]; list.forEach((s, i) => { s.mark = list.length > 1 ? `M${i + 1}` : 'M'; }); return list; };
 const show = (g, size) => (g.unit === 'kb' ? num(size / 1000, size < 10000 ? 2 : 1) : num(size, size < 10 ? 1 : 0));
 function sizeText(g, l, m, unit = false) {
   const s = Calc.sizeIn(laddersOf(g), l.x, m.y);
@@ -301,7 +303,8 @@ function sizeText(g, l, m, unit = false) {
 // The name the user typed, else what the lane holds. Samples without a name are counted from left to right.
 function labelOf(g, l) {
   const role = roleOf(l), count = g.lanes.filter((k) => k.show && roleOf(k) === 'sample');
-  return l.name || (role === 'ladder' ? 'M' : ['neg', 'pos', 'empty'].includes(role) ? t('short_' + role) : String(role === 'sample' && l.show ? count.indexOf(l) + 1 : numberOf(g, l)));
+  if (role === 'ladder' && (!l.name || l.name === 'M')) return ladderSets(g).find((s) => s.lanes.includes(l)).mark;
+  return l.name || (['neg', 'pos', 'empty'].includes(role) ? t('short_' + role) : String(role === 'sample' && l.show ? count.indexOf(l) + 1 : numberOf(g, l)));
 }
 function setRole(g, l, role) {
   const was = l.ladder;
@@ -321,9 +324,12 @@ function bandsIn(g, l) {
 // What stands out in this gel: { key, v (for the sentence), advice (which explanation belongs to it) }. Only remarks: the user judges.
 // known: the user has said what is in the lanes, so the controls can be judged too.
 const measured = (g) => kept(`trouble ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.lanes.map((l) => l.x)}`, () => { const w = wellsOf(g); return new Map(Trouble.measure(baseOf(g), g.tone.dark, g.lanes.map((l) => l.x), Calc.borders, w.sure && w.top < 0.3 ? w.top : 0).map((m, i) => [g.lanes[i].x, m])); });
-function remarks(g, known = true) {
+// Judged in the frame from before the crop, so that cropping changes nothing about it.
+const wideOf = (g) => { if (!g.loose || String(g.tightened) !== String(g.quad)) return g; const k = JSON.parse(JSON.stringify(g)); moveFrame(k, g.loose); return k.lanes.length === g.lanes.length ? k : g; };
+function remarks(gelNow, known = true) {
+  const g = wideOf(gelNow);
   const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), want = Kit.number(g.expect) * (g.unit === 'kb' ? 1000 : 1), near = (b) => b.size && !b.size.limit && Math.abs(Math.log(b.size.size / want)) < 0.15, sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
-  const faint = g.lanes.length > 0 && [...ms.values()][0].scale < L.faint, found = shown.map((l) => [l, Trouble.name(ms.get(l.x)).filter((f) => !l.ladder || f !== 'smear')]), smears = found.filter(([, f]) => f.includes('smear')).length;
+  const faint = g.lanes.length > 0 && [...ms.values()][0].scale < L.faint, found = shown.map((l) => [l, Trouble.name(ms.get(l.x)).filter((f) => !l.ladder || f === 'overload')]), smears = found.filter(([, f]) => f.includes('smear')).length;
   if (!g.lanes.length) add('noLanes', {}, 'faint');
   if (overOf(g).share > L.over) add('over', { p: percent(overOf(g).share) }, 'over');
   if (faint) add('faint', {}, 'faint');
@@ -370,14 +376,20 @@ function composed(g, most) { // the shown pieces next to each other in one image
     return { url: c.toDataURL('image/png'), ratio: b.h / b.w };
   });
 }
+// The sizes beside the picture: every kind of ladder once, on the side where its lane is.
+function columnsOf(g, shown, withMarks) {
+  const sets = ladderSets(g).map((s) => ({ ...s, lane: shown.find((l) => s.lanes.includes(l) && withMarks.includes(l)) ?? s.lanes.find((l) => withMarks.includes(l)) })).filter((s) => s.lane), at = (s) => (shown.includes(s.lane) ? shown.indexOf(s.lane) / Math.max(1, shown.length - 1) : 0);
+  const side = (s, i) => (sets.length === 1 ? at(s) === 1 && shown.length > 1 : sets.length === 2 ? at(s) > at(sets[1 - i]) : at(s) > 0.5) ? 'right' : 'left';
+  return sets.map((s, i) => ({ side: side(s, i), name: (s.mark === 'M' ? '' : s.mark + ' ') + s.name, marks: s.lane.marks.filter((m) => m.size).sort((a, b) => a.y - b.y).map((m) => ({ y: m.y, text: show(g, m.size) })) }));
+}
 function figureOf(most) {
   const gels = S.gels.map((g) => {
-    const image = composed(g, most), pieces = Calc.pieces(g.lanes), shown = pieces.flatMap((p) => p.lanes), withMarks = laddersOf(g), first = shown.find((l) => withMarks.includes(l)) ?? withMarks[0], light = lightOnDark(g);
+    const image = composed(g, most), pieces = Calc.pieces(g.lanes), shown = pieces.flatMap((p) => p.lanes), withMarks = laddersOf(g), light = lightOnDark(g);
     const lanes = new Map(shown.map((l) => [l, { x: l.x, text: labelOf(g, l), sizes: l.ladder ? [] : l.marks.map((m) => ({ y: m.y, half: 0.008, text: sizeText(g, l, m) })) }]));
     return {
       id: `gel${g.id}`, image: image.url, ratio: image.ratio, pieces: pieces.map((p) => ({ a: p.a, b: p.b, lanes: p.lanes.map((l) => lanes.get(l)) })), unit: g.unit, title: g.title, notes: g.notes, light,
       colour: COLOURS[g.noteColour] ?? (light ? '#fff' : '#000'),
-      ladder: first ? { side: first === shown.at(-1) && first !== shown[0] ? 'right' : 'left', marks: first.marks.filter((m) => m.size).sort((a, b) => a.y - b.y).map((m) => ({ y: m.y, text: show(g, m.size) })) } : null,
+      ladders: columnsOf(g, shown, withMarks),
     };
   });
   const { width, cols, font, labelAngle, letters, frame, sizes } = S.fig;
@@ -416,7 +428,8 @@ function captionText() {
     const pieces = Calc.pieces(g.lanes), bits = [], tone = g.tone;
     const head = [S.gels.length > 1 && S.fig.letters ? `(${String.fromCharCode(65 + i)})` : '', [g.title, g.detail].filter(Boolean).join(', ')].filter(Boolean).join(' ');
     if (head) bits.push(head + '.');
-    if (laddersOf(g).length) bits.push(t('cap_ladder', { name: [...new Set(laddersOf(g).map((l) => ladderName(g, l)))].join(', '), unit: g.unit }) + '.');
+    const sets = ladderSets(g).filter((s) => s.lanes.some((l) => laddersOf(g).includes(l)));
+    if (sets.length) bits.push(sets.map((s) => t('cap_ladder', { mark: s.mark, name: s.name, unit: g.unit })).join('; ') + '.');
     const kinds = ['neg', 'pos'].filter((r) => pieces.some((p) => p.lanes.some((l) => roleOf(l) === r && !l.name)));
     if (kinds.length) bits.push(kinds.map((r) => `${t('short_' + r)}: ${t('role_' + r).toLowerCase()}`).join('; ') + '.');
     if (pieces.length > 1 || pieces[0].b - pieces[0].a < 1) bits.push(t('cap_cut'));
