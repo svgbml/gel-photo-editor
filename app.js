@@ -313,9 +313,9 @@ function setRole(g, l, role) {
   if (was !== l.ladder) { l.marks = []; if (l.ladder && certain(g)) findLadder(g, l); }
 }
 // Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
-const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.lanes.map((l) => l.x)}`, () => {
+const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder])}`, () => {
   const all = g.lanes.map((l) => Calc.fine(profileOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
-  return new Map(all.map((list, i) => [g.lanes[i].x, list.filter((p) => !well(p.y))]));
+  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder)).map((list, i) => [g.lanes[i].x, list]));
 });
 function bandsIn(g, l) {
   const all = peaksOf(g), strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
@@ -329,7 +329,7 @@ const wideOf = (g) => { if (!g.loose || String(g.tightened) !== String(g.quad)) 
 function remarks(gelNow, known = true) {
   const g = wideOf(gelNow);
   const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), want = Kit.number(g.expect) * (g.unit === 'kb' ? 1000 : 1), near = (b) => b.size && !b.size.limit && Math.abs(Math.log(b.size.size / want)) < 0.15, sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
-  const faint = g.lanes.length > 0 && [...ms.values()][0].scale < L.faint, found = shown.map((l) => [l, Trouble.name(ms.get(l.x)).filter((f) => !l.ladder || f === 'overload')]), smears = found.filter(([, f]) => f.includes('smear')).length;
+  const faint = g.lanes.length > 0 && [...ms.values()][0].scale < L.faint, found = shown.map((l) => [l, l.ladder ? [] : Trouble.name(ms.get(l.x), g.kind === 'dna')]), smears = found.filter(([, f]) => f.includes('smear')).length;
   if (!g.lanes.length) add('noLanes', {}, 'faint');
   if (overOf(g).share > L.over) add('over', { p: percent(overOf(g).share) }, 'over');
   if (faint) add('faint', {}, 'faint');

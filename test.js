@@ -416,11 +416,22 @@ test('a faint DNA ladder next to a very strong sample is still a ladder, if that
 });
 
 const wrongGel = require('./wrong-gel.js');
-test('what went wrong: overloaded, smear and stuck in the well are told apart, and good lanes get no remark', () => {
+test('what went wrong: overloaded and smear are told apart, and other lanes get no remark', () => {
   for (const dark of [false, true]) {
     const { base, xs, top } = wrongGel(dark), names = Trouble.measure(base, dark, xs, Calc.borders, top).map((m) => Trouble.name(m).join());
-    assert.deepEqual(names, ['', '', 'overload', 'smear', 'stuck', '', '', ''], `dark ${dark}`);
+    assert.deepEqual(names, ['', '', 'overload', 'smear', '', '', '', ''], `dark ${dark}`);
   }
+});
+test('a ruler beside the gel and the dye front are not bands', () => {
+  const at = (...ys) => ys.map((y) => ({ y, rise: 0.1 })), ruler = at(0.1, 0.2, 0.299, 0.4, 0.502, 0.6, 0.7), front = () => at(0.88);
+  assert.deepEqual(Trouble.bands([ruler, at(0.3), at(0.3, 0.5)], false).map((l) => l.length), [0, 1, 2]);
+  assert.deepEqual(Trouble.bands([ruler, at(0.3), ruler], false).map((l) => l.length), [0, 1, 0]);
+  assert.equal(Trouble.bands([ruler, at(0.3)], false, [true])[0].length, 7); // a ladder keeps its bands
+  const band = [...ruler.map((p) => ({ ...p, rise: 0.01 })), { y: 0.45, rise: 0.5 }];
+  assert.equal(Trouble.bands([band, at(0.3)], false)[0].length, 8); // small ripples beside a real band are no ruler
+  const gel = () => [front(), at(0.4, 0.87), front(), at(0.5), at(0.89)];
+  assert.deepEqual(Trouble.bands(gel(), true).map((l) => l.length), [0, 1, 0, 1, 0]);
+  assert.deepEqual(Trouble.bands(gel(), false).map((l) => l.length), [1, 2, 1, 1, 1]); // with DNA those are primers, worth a remark
 });
 test('every explanation of a problem has a cause, a remedy and a known source, in both languages', () => {
   assert.deepEqual(Object.keys(TEXT.nl.advice), Object.keys(TEXT.en.advice));
