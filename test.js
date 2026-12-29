@@ -4,12 +4,12 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'ladders', 'calc', 'figure', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'figure', 'example', 'text']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
 const photo = (raw, tone = {}) => { // from file to found lanes, as the program does it
-  const pic = Calc.picture(raw), flat = Calc.cut(pic, raw.quad ?? [[0, 0], [raw.w, 0], [raw.w, raw.h], [0, raw.h]]), dark = Calc.isDark(Calc.plane(flat, 'grey')), base = Calc.base(flat, { channel: Calc.bestChannel(flat, dark), flat: true, dark, ...tone });
+  const pic = Calc.picture(raw), flat = Calc.cut(pic, raw.quad ?? [[0, 0], [raw.w, 0], [raw.w, raw.h], [0, raw.h]]), dark = Calc.isDark(Calc.plane(flat, 'grey'), flat.w), base = Calc.base(flat, { channel: Calc.bestChannel(flat, dark), flat: true, dark, ...tone });
   return { pic, flat, dark, base, lanes: Calc.lanes(base, dark) };
 };
 const agarose = photo(Example.agarose()), protein = photo(Example.protein());
@@ -50,7 +50,7 @@ test('the example gels: lanes, kind, ladder and sizes', () => {
   assert.equal(agarose.lanes.length, 8); assert.equal(protein.lanes.length, 9);
   for (const [gel, i, key, want, place] of [[agarose, 1, 'gr1k', 1480, Example.dnaAt], [agarose, 3, 'gr1k', 620, Example.dnaAt], [protein, 6, 'prplus', 29, Example.proteinAt]]) {
     const profile = (k) => Calc.profile(gel.base, gel.dark, Calc.borders(gel.lanes, gel.lanes[k])), l = Ladders[key];
-    const marks = Calc.ladder(Calc.peaks(profile(0), 0.02), l.sizes, l.bright);
+    const marks = Calc.ladder(Calc.peaks(profile(0), 0.02), l.sizes, l.bright, Calc.CURVE[l.kind]);
     assert.deepEqual(marks.map((m) => m.size), l.sizes);
     const s = Calc.sizeIn([{ x: gel.lanes[0], marks }], gel.lanes[i], Calc.snap(profile(i), place(want)));
     close(s.size, want, want * 0.04, key); assert.equal(s.limit, '');
@@ -118,4 +118,56 @@ test('the build is one file that loads nothing from elsewhere', () => {
   const html = read(`dist/${TOOL.file}`);
   assert.match(html, /Content-Security-Policy" content="default-src 'none'/);
   assert.doesNotMatch(html, /<script[^>]+src=|<link[^>]+href="(?!data:)|@import/);
+});
+const lane = (bands, seed = 1) => Float32Array.from({ length: 1000 }, (_, i) => 0.1 + 0.002 * Math.sin(i * 12.9898 * seed) + bands.reduce((s, [y, a]) => s + a * Math.exp(-(((i / 1000 - y) / 0.004) ** 2)), 0));
+test('ladder lanes: found by themselves, two kinds in one gel, and none among samples', () => {
+  const run = (key, top, k, c) => { const { sizes, bright } = Ladders[key]; return sizes.map((s) => [top + k / (1 + (s / c) ** 0.8), bright.includes(s) ? 0.7 : 0.35]); };
+  const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna'));
+  const samples = [lane([[0.52, 0.6]], 2), lane([[0.52, 0.6], [0.61, 0.3]], 3), lane([], 4)], long = lane(run('neb1k', 0.12, 0.72, 800)), short = lane(run('neb100', 0.12, 0.72, 800), 5);
+  assert.equal(Calc.which(samples, dna, Calc.CURVE.dna).key, null);
+  const one = Calc.which([long, ...samples], dna, Calc.CURVE.dna); assert.equal(one.key, 'neb1k'); assert.deepEqual(one.marks.map(Boolean), [true, false, false, false]);
+  const two = Calc.which([long, ...samples, short], dna, Calc.CURVE.dna); assert.deepEqual([two.keys[0], two.keys[4]], ['neb1k', 'neb100']);
+  assert.deepEqual(two.marks[4].map((m) => m.size), Ladders.neb100.sizes);
+});
+test('the example protein gel: the ladder lane is a ladder with all its bands, the extracts with many bands are not', () => {
+  const { base, lanes: xs } = protein, profiles = xs.map((x) => Calc.profile(base, true, Calc.borders(xs, x)));
+  const [r, dna] = ['protein', 'dna'].map((kind) => Calc.which(profiles, Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind)), Calc.CURVE[kind]));
+  assert.ok(r.score > dna.score, 'not taken for a DNA gel');
+  assert.equal(r.key, 'prplus'); assert.deepEqual(r.marks.map(Boolean), xs.map((x, i) => i === 0)); assert.deepEqual(r.marks[0].map((m) => m.size), Ladders.prplus.sizes);
+});
+test('Image Lab files (.scn): the values are those of a TIFF from the same program, damaged files are reported', () => {
+  const file = (w, h, values, { endian = 'little', zero = 'white', length = values.length * 2 } = {}) => {
+    const pixels = Buffer.alloc(values.length * 2); values.forEach((v, i) => pixels[endian === 'big' ? 'writeUInt16BE' : 'writeUInt16LE'](v, i * 2));
+    const part = (type, name, body, n = body.length) => [Buffer.from(`--b\r\nContent-Type: ${type}\r\nContent-Length: ${n}\r\nContent-Description: ${name}\r\n\r\n`), Buffer.from(body), Buffer.from('\r\n')];
+    const all = Buffer.concat([Buffer.from('MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\nContent-Description: Image Lab Image File\r\n\r\n'), ...part('application/octet-stream', 'ImageData', pixels, length),
+      ...part('text/xml', 'ImageHeader', `<scan_image><endian>${endian}</endian><size_pix height="${h}" width="${w}"/><image zero_is="${zero}"/></scan_image>`), Buffer.from('--b--\r\n')]);
+    return new Uint8Array(all).buffer;
+  };
+  const values = [0, 1, 500, 40000, 65535, 13], back = values.map((v) => 65535 - v);
+  for (const [opt, want] of [[{}, back], [{ endian: 'big' }, back], [{ zero: 'black' }, values]]) {
+    const bytes = file(3, 2, values, opt); assert.ok(Scn.isScn(new Uint8Array(bytes)));
+    const r = Scn.read(bytes); assert.deepEqual([r.w, r.h, r.channels, r.bits, r.float, [...r.data]], [3, 2, 1, 16, false, want]);
+  }
+  assert.equal(Scn.isScn(new Uint8Array([0x49, 0x49, 42, 0])), false);
+  assert.throws(() => Scn.read(file(3, 2, values).slice(0, 260)), { code: 'broken' }); // cut off
+  assert.throws(() => Scn.read(file(3, 3, values)), { code: 'kind' }); // not 16 bits per point
+});
+test('lanes of a clean cut-out: bands in every second lane, two bands per lane, and a lane at the edge', () => {
+  const ladder = [0.15, 0.22, 0.3, 0.38, 0.47, 0.56, 0.66, 0.77].map((y) => [y, 0]), W = 900, H = 600;
+  let seed = 1;
+  const found = (n, edge, bands) => { // bands: per lane [height, shift in lanes, width in lanes]; edge: from the side to the middle of the first lane
+    const p = W / (n - 1 + 2 * edge), data = new Float32Array(W * H).map(() => 0.12 + 0.01 * ((seed = seed * 48271 % 2147483647) / 2147483647 - 0.5));
+    for (let i = 0; i < n; i++) for (const [y, dx, w = 0.7] of bands(i)) for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) data[(Math.round(y * H) + j) * W + x] += 0.5 * Math.exp(-(j * j) / 18) / (1 + Math.exp((Math.abs(x - (i + edge + dx) * p) - w * p / 2) / 1.2));
+    const xs = Calc.lanes(Calc.base({ w: W, h: H, ch: 1, data }, { channel: 'grey', flat: false, dark: false }), false);
+    for (let i = 0; i < n; i++) assert.ok(xs.some((x) => Math.abs(x * W - (i + edge) * p) < p * 0.4), `lane ${i + 1} of ${n} not in ${xs}`);
+    return xs.length;
+  };
+  assert.equal(found(12, 0.5, (i) => (i % 2 ? [[0.4, 0], [0.6, 0], [0.75, 0]] : [[0.5, 0]])), 12, 'every second lane has the same bands');
+  assert.equal(found(8, 0.5, (i) => (i ? [[0.4, -0.16, 0.26], [0.4, 0.16, 0.26], [0.65, -0.16, 0.26], [0.65, 0.16, 0.26]] : ladder)), 8, 'two bands side by side in a lane');
+  assert.equal(found(9, 0.45, (i) => (i ? [[0.35 + 0.05 * (i % 4), 0]] : ladder.map(([y]) => [y, -0.1, 1.1]))), 9, 'a wide ladder that touches the edge');
+});
+test('a protein gel that is upside down: the ladder fits much better from the other end', () => {
+  const [mid, slope] = Calc.CURVE.protein, pp = { pp: Ladders.pp }, upright = lane(Ladders.pp.sizes.map((s) => [0.08 + 0.85 / (1 + (s / mid) ** slope), 0.4])), empty = lane([], 4);
+  const score = (list) => Calc.which(list, pp, Calc.CURVE.protein).score, over = [upright, empty].map((p) => p.slice().reverse());
+  assert.ok(score([upright, empty]) - score(over) >= Calc.K.upside);
 });

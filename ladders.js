@@ -12,7 +12,7 @@ globalThis.Ladders = {
   neb100: { kind: 'dna', name: 'NEB 100 bp', sizes: [1517, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200, 100], bright: [1000, 500] },
   prplus: { kind: 'protein', name: 'PageRuler Plus Prestained', sizes: [250, 130, 100, 70, 55, 35, 25, 15, 10], bright: [70, 25] },
   pr: { kind: 'protein', name: 'PageRuler Prestained', sizes: [180, 130, 100, 70, 55, 40, 35, 25, 15, 10], bright: [70] },
-  pp: { kind: 'protein', name: 'Precision Plus Protein', sizes: [250, 150, 100, 75, 50, 37, 25, 20, 15, 10], bright: [75, 25] },
+  pp: { kind: 'protein', name: 'Precision Plus Protein', sizes: [250, 150, 100, 75, 50, 37, 25, 20, 15, 10], bright: [] },
   nebc: { kind: 'protein', name: 'NEB Color Prestained (P7719)', sizes: [250, 180, 130, 95, 72, 55, 43, 34, 26, 17, 10], bright: [72, 26] },
   nebu: { kind: 'protein', name: 'NEB Unstained (P7717)', sizes: [200, 150, 100, 85, 70, 60, 50, 40, 30, 25, 20, 15, 10], bright: [] },
 };

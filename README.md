@@ -19,11 +19,12 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 
 ## Wat het kan
 
-- TIFF openen met 8, 16 of 32 bit, en PNG, JPEG, WebP en BMP
-- Rechtzetten, draaien, spiegelen en uitsnijden, en een schuin genomen foto corrigeren via de vier hoeken
+- TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, en PNG, JPEG, WebP en BMP
+- De gel opzoeken in de foto en rechtzetten; draaien, spiegelen en uitsnijden kan ook met de hand, en een schuin genomen foto corrigeer je via de vier hoeken
 - Zwartpunt, witpunt, gamma, omkeren en ongelijke belichting corrigeren; bij een kleurenfoto kiest het de kleur met het meeste contrast
 - Overbelichte plekken laten zien
 - Lanen zoeken, namen geven, weglaten en verplaatsen
+- Zoeken welke lanen de ladder zijn en welke ladder het is; bij twijfel kies jij
 - Dertien DNA- en eiwitladders, of je eigen ladder, en de grootte van een band schatten
 - Pijlen, tekst en kaders
 - Meer gels in één figuur, met A, B, C
@@ -39,15 +40,27 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - **Controleer de ladder altijd.** Welke waarde bij welke band hoort is vaak niet zeker uit de foto af te leiden, zeker als er banden ontbreken of een andere ladder is gekozen. Met twee knoppen schuif je alle waarden een band op.
 - Een grootte is een schatting: een rechte lijn in de logaritme tussen de twee dichtstbijzijnde ladderbanden, afgerond op twee cijfers. Bij SDS-PAGE noemt Bio-Rad een [fout van ongeveer 10%](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf). Buiten de ladder geeft het programma geen getal, alleen groter of kleiner.
-- Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat mis bij scheve rijen met banden die elkaar raken en bij foto's waar tekst op staat. Snijd eerst alleen de gel uit.
+- Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat vaker mis bij gels met twee rijen slots, bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
 - Wil je banden meten (densitometrie), gebruik dan [Blotmeter](https://github.com/svgbml/western-blot-measurer) op de originele foto, niet op dit figuur.
 
 ## Waarop het is getest
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
-- 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 14 nette uitsneden klopte het aantal lanen bij 13. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
-- Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. 16 bit is alleen getest met een verzonnen TIFF.
+- Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van 45 gels zijn de lanen en ladders met de hand nagekeken. Die gels zijn niet gebruikt om het programma af te stellen:
+
+  | | Agarose (30 gels) | SDS-PAGE (15 gels) |
+  |---|---|---|
+  | Alle lanen goed | 19 | 7 |
+  | Ladder bij de juiste naam genoemd | 18 van 45 | 6 van 15 |
+  | Verkeerde ladder genoemd | 1 | 4 |
+  | Ingevulde ladderbanden met de juiste grootte | 141 van 152 | 47 van 82 |
+
+  Deze cijfers zijn van de eerste testversie van 1.2.0. Daarna is alleen het zoeken van lanen nog veranderd.
+
+  Bij SDS-PAGE klopt dus bijna de helft van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder.
+- 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 10, op het oog beoordeeld; de andere 7 hadden vooral een ladder aan de rand, elkaar rakende banden, tekst in beeld of maar een paar banden. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Internet en updates
 
@@ -55,7 +68,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
