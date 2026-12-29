@@ -187,9 +187,10 @@ function findLanes(g, count) {
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
   if (old.length !== xs.length) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
-  g.auto = JSON.stringify(g.lanes);
+  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure;
   return xs.length;
 }
+const foundText = (g) => (g.unsure ? 'lanesUnsure' : 'lanesFound');
 let surelyOver = false; // the last gel that was looked at lies upside down, and turned over the ladder is certain
 const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse than none: if it is not certain, the user chooses first
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
@@ -206,7 +207,7 @@ function guessLadder(g, other = null) { // other: lanes that were possible too
     const q = fit(other.map((x) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(other, x))), [r.kind])[0];
     if (q.key !== r.key || q.others.length) g.others = [...new Set([q.key, ...q.others, r.next])].filter((k) => k && k !== r.key).slice(0, 3);
   }
-  if (!g.picked && !g.others.length && r.kind === 'protein' && r.score < Calc.K.firm) g.others = [r.next]; // a poor fit: that can be a sample, or a ladder that lies upside down
+  if (!g.picked && !g.others.length && r.score < Calc.K.firm[r.kind]) g.others = [r.next]; // a poor fit: that can be a sample, or a ladder that lies upside down
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   r.marks.forEach((m, i) => { if (m) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
@@ -361,7 +362,7 @@ function go(s) {
       if (!over) { Object.assign(g, JSON.parse(asItWas)); n = before; }
     }
     remembered(old);
-    message = n ? [over ? 'lanesTurned' : g.two ? 'twoRows' : 'lanesFound', { n }] : ['lanesNone'];
+    message = n ? [over ? 'lanesTurned' : g.two ? 'twoRows' : foundText(g), { n }] : ['lanesNone'];
   } else message = null;
   render();
 }
@@ -722,7 +723,7 @@ $('channel').onchange = () => change(() => { gel().tone.channel = $('channel').v
 $('polarity').onchange = () => change(() => { gel().tone.dark = $('polarity').value === 'dark'; setTone(gel()); });
 $('showOver').onchange = drawStage;
 
-$('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null); }); say(...(n ? ['lanesFound', { n }] : ['lanesNone'])); };
+$('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null); }); say(...(n ? [foundText(gel()), { n }] : ['lanesNone'])); };
 $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => findLanes(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
 $('ladder').onchange = () => { const g = gel(); remember('ladder-' + g.kind, $('ladder').value); change(() => { g.ladder = $('ladder').value; g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); };

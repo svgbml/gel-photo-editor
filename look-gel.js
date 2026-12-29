@@ -130,6 +130,12 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     assert.equal(has[0][0], 'lanesTurned'); assert.equal(has[0][1], 2); assert.equal(has[0][3], 'prplus'); assert.ok(has[0][4] > 0, 'with sizes');
     assert.deepEqual(has[1], [0, 0], 'undo turns it back'); assert.equal(has[2][0], 'lanesFound'); assert.equal(has[2][1], 0, 'and then it stays'); assert.equal(has[2][4], 0, 'without sizes'); assert.equal(has[3], true, 'but it says so'); assert.deepEqual(has[4], [2, false]);
   }
+  { // a DNA ladder that fits poorly: the user chooses first; one that fits well is certain
+    const marked = await page.evaluate(() => { const real = Calc.which, keep = JSON.stringify(gel()), out = [];
+      for (const score of [4, 5]) { Calc.which = (list, ladders) => ({ key: ladders.neb100 ? 'neb100' : null, score: ladders.neb100 ? score : 0, sure: true, others: [], next: 'neb1k', keys: list.map(() => 'neb100'), marks: list.map(() => [{ y: 0.3, size: 1000 }, { y: 0.5, size: 500 }]) }); const g = gel(); g.chosen = g.picked = false; guessLadder(g); out.push([g.others.length, g.lanes[0].marks.length]); }
+      Calc.which = real; Object.assign(gel(), JSON.parse(keep)); return out; });
+    assert.deepEqual(marked, [[1, 0], [0, 2]]);
+  }
   await page.evaluate(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); g.upside = true; render(); }); assert.ok(await page.locator('#upside').isVisible()); await page.screenshot({ path: dir + 'walk-upside.png' });
   await page.evaluate(() => { const g = gel(); g.upside = false; g.others = ['pp']; for (const l of g.lanes) l.marks = []; render(); }); await go('bands'); assert.match(await page.innerText('#ladderNote'), /niet.*zeker|zeker is het niet/); assert.equal(await page.locator('#marks select').count(), 0, 'no sizes while it is not certain');
   await go('lanes'); await page.click('#findLanes'); assert.ok(await page.evaluate(() => gel().others.length === 1 && gel().lanes.every((l) => !l.marks.length)), 'finding the lanes again does not make it certain'); await go('bands');
