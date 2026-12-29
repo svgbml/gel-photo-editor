@@ -6,11 +6,11 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
-  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, and how close to the side of the photo a line is only the photo's own dark rim
+  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, and how close to the side of the photo a line is only the photo's own dark rim, and from which difference between the red and the blue that bands take away they are Coomassie
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
-  again: 0.2, across: 0.2, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  again: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -225,6 +225,12 @@ const Calc = {
     if (pic.ch === 1) return 'grey';
     return ['r', 'g', 'b'].map((c) => { const s = Calc.sample(Calc.plane(pic, c)), m = Calc.at(s, 0.5); return [dark ? (m - Calc.at(s, 0.01)) / Math.max(m, 0.15) : Calc.at(s, 0.995) - m, c]; }).sort((a, b) => b[0] - a[0])[0][1];
   },
+  // Blue bands on a light gel: Coomassie, so protein. The darkest points lose much more red than blue compared with the background.
+  isBlue(pic) {
+    if (pic.ch === 1) return false;
+    const step = Math.max(1, Math.floor(pic.w * pic.h / 20000)), [r, g, b] = [0, 1, 2].map((c) => { const out = []; for (let i = c; i < pic.data.length; i += 3 * step) out.push(pic.data[i]); return out; }), low = r.map((v, i) => Math.min(v, g[i], b[i])), most = Calc.at(Calc.sort(low), 0.03), loss = (p) => Calc.at(Calc.sort(p), 0.8) - Calc.at(Calc.sort(p.filter((_, i) => low[i] <= most)), 0.5), [R, G, B] = [r, g, b].map(loss);
+    return R - B > K.blue[0] && R - B > K.blue[1] * Math.max(R, G);
+  },
   // The uneven light as a smooth curved surface with six numbers: c0 + c1x + c2y + c3x² + c4xy + c5y².
   // So few numbers cannot follow a band or a smear. Blocks with bands are left out step by step.
   light(plane, w, h, dark) {
@@ -368,6 +374,17 @@ const Calc = {
     });
     const [p, q] = look;
     return Math.abs(p.c - q.c) < H * 0.05 && p.lead + q.lead >= K.again && Math.min(...p.parts.map((v, i) => v + q.parts[i])) >= K.across ? q.c / H - 0.035 : 0;
+  },
+  // The part of the frame with the lanes and all bands: left, top, right, bottom, 0 to 1. Without bands the bottom stays. wells: where the wells lie, if known.
+  tight(base, dark, xs, wells = null) {
+    const all = [...xs].sort((a, b) => a - b), gap = all.length > 1 ? Calc.at(Calc.sort(all.slice(1).map((x, i) => x - all[i])), 0.5) : 0.2, [weak, beside, strong, on] = K.tightly;
+    const beams = new Map(), beam = (x) => { if (!beams.has(x)) beams.set(x, x < 0.01 || x > 0.99 ? null : Calc.fine(Calc.profile(base, dark, [Math.max(0, x - gap * 0.08), Math.min(1, x + gap * 0.08)]), 0)); return beams.get(x); };
+    // A line that goes on at both sides of the lane is the edge of the gel or a stripe, not a band.
+    const lines = (list, x) => { const next = [x - gap / 2, x + gap / 2].map(beam).filter(Boolean); return Calc.fine(Calc.profile(base, dark, Calc.borders(list, x)), K.least).filter((p) => p.y < K.foot && !(next.length && next.every((n) => n.some((q) => Math.abs(q.y - p.y) < 0.008 && q.rise > on * p.rise)))); };
+    const most = Math.max(0, ...all.flatMap((x) => lines(all, x).map((p) => p.rise))), bands = (list, x, part) => lines(list, x).filter((p) => p.rise > part * most).map((p) => p.y);
+    for (const d of [-1, 1]) for (let x; (x = (d < 0 ? all[0] : all.at(-1)) + d * gap) > 0 && x < 1 && bands([...all, x].sort((a, b) => a - b), x, beside).length;) d < 0 ? all.unshift(x) : all.push(x); // bands beside the outer lane: a lane that was not found
+    const ys = all.flatMap((x) => bands(all, x, weak));
+    return [Math.max(0, all[0] - gap * 0.6), wells === null ? 0 : Calc.clamp(Math.min(wells, ...all.flatMap((x) => bands(all, x, strong))) - 1.4 * K.spare, 0, 1), Math.min(1, all.at(-1) + gap * 0.6), ys.length ? Math.min(1, Math.max(...ys) + K.spare) : 1];
   },
   // The lanes, found three times: in the whole frame and with a little cut off at all sides. If the frame lies slightly differently the answer may change; the most common one counts. The result has .unsure if the lanes are uneven, or if a cut at the right gives another answer for two lanes or more.
   steady(base, dark) {
@@ -730,13 +747,13 @@ const Calc = {
   // Returns { key, sure, others, marks: per lane the bands or null }, or key null if no lane looks like a ladder. All ladder lanes of a gel are taken to be the same.
   // sure is false if another ladder fits nearly as well; others are those ladders, the likeliest first.
   // own: a ladder the lab has, or that the user chose before, gets a lead. That can settle a close call, but if it changes the outcome it stays unsure. It says which ladder it is, not that a lane is one.
-  which(profiles, ladders, curve) {
+  which(profiles, ladders, curve, faint = false) { // faint: a clear DNA ladder may be weak next to the samples
     const keys = Object.keys(ladders), found = profiles.map((p) => Calc.fine(p, K.least)), strongest = Math.max(0, ...found.flat().map((p) => p.rise));
     const lanes = found.map((P) => {
       const fits = P.length < 5 ? {} : Object.fromEntries(keys.map((k) => [k, Calc.fit(P, ladders[k].sizes, ladders[k].bright, curve)])), best = Object.values(fits).sort((p, q) => q.score - p.score)[0];
       // The bands of a ladder are not much weaker than the strongest band of the gel. Without this, stripes in the background can pass for a ladder.
       const usual = best ? Calc.at(Calc.sort(best.hits.map((h) => P.find((p) => p.y === h.y).rise)), 0.5) || 0 : 0;
-      return { fits, top: usual > strongest * K.weak ? best.score : 0 };
+      return { fits, top: usual > strongest * K.weak || faint && best?.score >= K.second ? best.score : 0, usual, P };
     });
     const best = Math.max(0, ...lanes.map((l) => l.top)), use = lanes.filter((l) => l.top >= K.lane && l.top >= best * K.half);
     if (!use.length) return { key: null, score: 0, sure: false, others: [], marks: profiles.map(() => null), keys: profiles.map(() => null) };
@@ -745,7 +762,9 @@ const Calc = {
     const main = rank([lead])[0].k, apart = (l) => l.top >= K.second && Math.max(l.top, value(l, rank([l])[0].k)) - value(l, main) >= K.differ, own = use.filter((l) => !apart(l)), list = rank(own), key = main; // the clearest lane names the ladder; if all lanes together say another one, it is not certain
     const plain = keys.reduce((p, k) => (own.reduce((t, l) => t + l.fits[k].score - l.fits[p].score, 0) > 0 ? k : p)), others = list.filter((q) => q.k !== key && (q.v > list.find((p) => p.k === key).v - K.close || q.k === plain)).map((q) => q.k);
     const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; return (l === lead ? value(l, k) : l.fits[k].score) >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
-    return { key, score: best, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest))) };
+    // Without a clear lowest band all sizes can be one band off.
+    const last = lead.fits[key].hits.at(-1), speck = !!last && lead.P.find((p) => p.y === last.y).rise < K.dust * lead.usual;
+    return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest))) };
   },
   // Which lanes hold a ladder in the row of wells above or below the height cut?
   twoRows(profiles, ladders, curve, cut) {
