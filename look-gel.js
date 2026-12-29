@@ -92,13 +92,36 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   for (const [id, x, y] of [['c0', 0.13, 0.13], ['c2', 0.87, 0.88]]) { const b = await page.locator(`[data-h=${id}]`).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(...await at(x / 2 + 0.3, y / 2 + 0.3)); await page.mouse.move(...await at(x, y)); await page.mouse.up(); }
   await page.screenshot({ path: dir + 'walk-crop0.png' });
   await page.click('#straighten'); await page.screenshot({ path: dir + 'walk-crop.png' });
-  const angle = Number((await page.innerText('#angleOut')).replace('°', '').replace(',', '.'));
+  const angle = Number(await page.inputValue('#angleOut'));
   assert.ok(Math.abs(angle + 2.58) < 0.5, `straightened by ${angle}`);
+  // Turning by hand: number, keys and handle. Untouched lanes are found again, own lanes turn along, and every movement is one step back.
+  const turned = async () => Number(await page.inputValue('#angleOut')), lanesNow = () => page.evaluate(() => gel().lanes.map((l) => [l.name, Math.round(l.x * 200)]));
+  await go('lanes'); const own = await lanesNow(); await go('crop');
+  await page.fill('#angleOut', '30'); await page.locator('#angleOut').press('Tab'); assert.equal(await turned(), 30);
+  await page.screenshot({ path: dir + 'walk-turn.png' });
+  await page.fill('#angleOut', '80'); await page.locator('#angleOut').press('Tab'); assert.equal(await turned(), 45, 'not past 45');
+  await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z'); assert.ok(Math.abs(await turned() - angle) < 0.01);
+  assert.deepEqual(await lanesNow(), own);
+  await page.locator('[data-h=turn]').focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight'); assert.ok(Math.abs(await turned() - angle + 0.2) < 0.051);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.h), 'turn', 'the handle keeps the focus');
+  const knob = await page.locator('[data-h=turn]').boundingBox(), frame = await page.locator('polygon.frame').boundingBox(), mid = [frame.x + frame.width / 2, frame.y + frame.height / 2], at0 = [knob.x + knob.width / 2, knob.y + knob.height / 2];
+  await page.mouse.move(...at0); await page.mouse.down(); // a quarter of the way to 40 degrees and then back to where it was
+  for (const d of [10, 40, 0]) { const a = d * Math.PI / 180, [x, y] = [at0[0] - mid[0], at0[1] - mid[1]]; await page.mouse.move(mid[0] + x * Math.cos(a) - y * Math.sin(a), mid[1] + x * Math.sin(a) + y * Math.cos(a)); if (d === 40) assert.ok(Math.abs(await turned() - angle + 40.2) < 0.5, `the handle gives ${await turned()}`); }
+  await page.mouse.up(); assert.equal((await lanesNow()).length, own.length, 'turning there and back loses no lane');
+  await page.evaluate(() => { gel().lanes[2].name = 'eigen'; }); await page.fill('#angleOut', '-2'); await page.locator('#angleOut').press('Tab');
+  assert.equal(await page.evaluate(() => gel().lanes.filter((l) => l.name === 'eigen').length), 1, 'own names stay'); assert.match(await status(), /meegedraaid/);
+  await page.fill('#angleOut', String(angle)); await page.locator('#angleOut').press('Tab'); await page.evaluate(() => { gel().lanes = []; });
   await go('light'); assert.equal(await page.inputValue('#channel'), 'r'); await page.check('#flat');
   await page.locator('#gamma').focus(); for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');
   assert.match(await page.innerText('#warnings'), /gamma/i);
   await page.click('#auto');
   await go('lanes'); assert.equal(await page.inputValue('#laneCount'), '9'); await page.screenshot({ path: dir + 'walk-protein.png' });
+  assert.ok(await page.locator('#upside').isHidden(), 'upright, so no suggestion');
+  await page.evaluate(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); g.upside = true; render(); }); assert.ok(await page.locator('#upside').isVisible()); await page.screenshot({ path: dir + 'walk-upside.png' });
+  await page.evaluate(() => { const g = gel(); g.upside = false; g.others = ['pp']; for (const l of g.lanes) l.marks = []; render(); }); await go('bands'); assert.match(await page.innerText('#ladderNote'), /niet.*zeker|zeker is het niet/); assert.equal(await page.locator('#marks select').count(), 0, 'no sizes while it is not certain');
+  await go('lanes'); await page.click('#findLanes'); assert.ok(await page.evaluate(() => gel().others.length === 1 && gel().lanes.every((l) => !l.marks.length)), 'finding the lanes again does not make it certain'); await go('bands');
+  await page.click('#findLadder'); assert.ok(await page.evaluate(() => gel().lanes.some((l) => l.marks.length) && !gel().others.length), 'one click accepts the ladder'); await page.evaluate(() => { gel().upside = true; }); await go('lanes');
+  await page.click('#turnOver'); assert.ok(await page.locator('#upside').isHidden()); assert.equal(await page.inputValue('#laneCount'), '9');
   await go('bands'); assert.equal(await page.locator('#marks select').count(), 9);
   await page.click('#lang'); await page.screenshot({ path: dir + 'walk-en.png' });
   await browser.close();

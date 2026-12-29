@@ -1,1 +1,7 @@
-- Onder Help staat een knop om een probleem of idee te melden. Je ziet de tekst voordat je iets verstuurt.
+- Het programma zoekt de gel op in de foto en zet hem recht. Ongedaan maken geeft de hele foto terug.
+- Draaien kan tot 45°, met de schuif, een getal of het handvat boven de uitsnede. De lanen draaien mee.
+- Het programma zoekt zelf welke lanen de ladder zijn en welke ladder het is. Twijfelt het, dan noemt het de mogelijke ladders en vult het geen groottes in tot je kiest. Je eigen keuze blijft staan.
+- Elke ladderlaan kan een eigen ladder hebben.
+- Bij een SDS-PAGE-gel die ondersteboven lijkt te staan, stelt het programma voor om hem te draaien.
+- Opent .scn-bestanden van Bio-Rad Image Lab.
+- Getest op echte gelfoto's uit een practicumlab. Controleer de lanen en de ladder altijd zelf; in de README staat hoe vaak het goed gaat.
