@@ -6,10 +6,10 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
-  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, and how different it is around a gel and how small a gel can be
-  sure: 0.5, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.2, twin: 0.4, thin: 0.5, touch: 2, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be, and from which strength a lane is loaded
+  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, and how close to the side of the photo a line is only the photo's own dark rim
+  sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
-  upside: 1.5, firm: 3, twice: 4, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, twice: 4, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -131,8 +131,8 @@ const Calc = {
     };
     // The longest stretch of an edge in one row or column. sign: 1 if it gets lighter to the right or downwards.
     const lines = (e, n, m, step, jump) => {
-      const out = [];
-      for (let i = 2; i < n - 2; i++) for (const sign of [1, -1]) {
+      const out = [], rim = Math.max(2, Math.round(n * K.brink));
+      for (let i = rim; i < n - rim; i++) for (const sign of [1, -1]) {
         let t = 0, from = 0, v = 0, a = 0, b = 0;
         for (let j = 0, k = i * step; j < m; j++, k += jump) { t += sign * e[k] - 0.35; if (t < 0) { t = 0; from = j + 1; } else if (t > v) { v = t; a = from; b = j; } }
         if (v > m * 0.1) out.push({ at: i, sign, v, a, b });
@@ -328,7 +328,7 @@ const Calc = {
     const win = part ?? first, near = found.filter((r) => Math.abs(r.p / win[1].p - 1) < 0.05).sort((a, b) => b.v - a.v);
     return { pitch: Calc.at(Calc.sort(near.slice(0, 5).map((r) => r.p)), 0.5), sure: near[0].v / 2, votes: win[0], row: near[0].row };
   },
-  // The lanes, found three times: in the whole frame and with a little cut off at all sides. If the frame lies slightly differently the answer may change; the most common one counts, and else that of the whole frame.
+  // The lanes, found three times: in the whole frame and with a little cut off at all sides. If the frame lies slightly differently the answer may change; the most common one counts. The result has .unsure if there is none.
   steady(base, dark) {
     const find = (cut) => {
       const l = Math.round(base.w * cut), t = Math.round(base.h * cut), w = base.w - 2 * l, h = base.h - 2 * t, grey = new Float32Array(w * h), whole = (x) => (x * w + l) / base.w;
@@ -340,7 +340,11 @@ const Calc = {
     const [first, second] = [0, 0.012].map(find);
     if (same(first, second)) return first; // two alike: the third cannot change that
     const third = find(0.024);
-    return same(second, third) && !same(first, third) ? second : first;
+    if (same(first, third)) return first;
+    if (same(second, third)) return second;
+    // Three different answers: the one that has all lanes of the others, because lanes with weak bands at the sides are easily missed. It stays unsure.
+    const all = [first, second, third], holds = (a, b) => b.every((x) => a.some((q) => Math.abs(x - q) < 0.4 * Math.min(0.2, ...a.slice(1).map((v, j) => v - a[j]))));
+    return Object.assign(all.find((a) => all.every((b) => holds(a, b))) ?? first, { unsure: true });
   },
   // Returns the middle of every lane. count: the number of lanes, or null to estimate it. If that was a close choice, the result has the other possibility as .other.
   // Every row of the picture is cut into pieces of band. Most pieces are as wide as a lane, and their middles pile up on the lanes.
@@ -402,13 +406,15 @@ const Calc = {
     };
     // With a clear row of wells the spacing is known. Then the lanes are the even row with that spacing that lies best on the pieces of band.
     const comb = runs.length ? Calc.comb(small, W, H) : null;
+    // The clearest row at an end of the gel: those are the wells. Beside light bands they are really seen, and then their spacing is right, also if a few narrow bands would fit a shorter one. A row in a protein gel is made of bands.
+    const wells = comb && Math.min(comb.row, H - comb.row) < H * K.top, seen = wells && !dark;
     let even = null;
-    if (comb && comb.sure > K.sure && !count) {
+    if (comb && comb.sure > (seen ? K.seen : K.sure) && !count) {
       // With few wells in use the bands repeat every second or third well. Then even the wide bands are narrow for that spacing, and their width tells the real one.
       const byWidth = [...runs].sort((p, q) => p.w - q.w), all = runs.reduce((t, r) => t + r.m * r.w, 0);
-      const width = (part) => { let t = 0; return byWidth.find((r) => (t += r.m * r.w) >= all * part).w; }, few = comb.sure < 0.85 && Math.min(width(0.8), comb.sure < K.doubt ? byPlace(runs) : W) < comb.pitch * K.few;
+      const width = (part) => { let t = 0; return byWidth.find((r) => (t += r.m * r.w) >= all * part).w; }, few = !seen && comb.sure < 0.85 && Math.min(width(0.8), comb.sure < K.doubt ? byPlace(runs) : W) < comb.pitch * K.few;
       // Bands in every second or third lane, or two bands per lane, give a multiple of the real spacing. The pieces of band tell which one it is.
-      if (!few) {
+      if (!few && !seen) {
         const all = runs.reduce((t, r) => t + r.m, 0), fit = (n) => { // n: the number of lanes in the spacing that was found
           let best = { v: -1 };
           for (let p = comb.pitch / n * 0.96; p <= comb.pitch / n * 1.04; p *= 1.005) for (let o = 0; o < p; o += p / 24) {
@@ -473,7 +479,6 @@ const Calc = {
       return !count && list.length > 1 ? sides(list, pitch) : list;
     };
     let list = pile(runs), other = null;
-    const wells = comb && Math.min(comb.row, H - comb.row) < H * K.top; // the clearest row lies at an end of the gel: those are the wells, and lanes lie on an even row below them
     if (!count && rim.length) { // Lying on an even row is not needed: if separate lanes explain nearly all pieces of band and the even row does not, or is mostly empty, then those are the lanes.
       const fit = (xs) => {
         const gaps = Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), p = Calc.at(gaps, 0.5) || W / 4, mass = xs.map(() => 0);
@@ -489,6 +494,13 @@ const Calc = {
       const more = (a, b) => b.length === a.length + 1 && a.every((x) => b.some((q) => Math.abs(q - x) < W / a.length * 0.2)); // the same lanes and one at the side
       other = sets.reduce((a, b) => (clear(a, b) ? b : a)).xs;
       list = sets.reduce((a, b) => (clear(a, b) || ((!wells || more(a.xs, b.xs)) && b.v > a.v + K.any) ? b : a)).xs;
+    }
+    // Light marks over the whole height at one side, and closer to the next lane than the lanes are to each other: a printed ruler.
+    if (!count && !dark) for (const end of [0, -1]) {
+      if (list.length < 3) break;
+      const x = list.at(end), gaps = list.slice(1).map((v, i) => v - list[i]), p = Calc.at(Calc.sort(gaps), 0.5), marks = Array.from({ length: 10 }, () => new Set());
+      for (const r of rim) if (Math.abs(r.x - x) < p * 0.4) marks[Calc.clamp(Math.floor((r.y / H - 0.03) / 0.094), 0, 9)].add(r.y);
+      if (gaps.at(end) < p * K.tight && marks.filter((s) => s.size > H * 0.094 * K.ruler).length > 8) list.splice(end, 1);
     }
     // A wide ladder that is darkest at both sides gives two lanes: they have the same bands, and those go on in between, but not towards the next lane.
     if (!count) for (const end of [0, 1]) {

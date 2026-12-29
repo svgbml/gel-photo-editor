@@ -1,6 +1,6 @@
-- Vindt bij SDS-PAGE vaker alle lanen, vooral als de slotjes slecht te zien zijn.
-- Zet lege lanen op de plek van een slotje in plaats van er half tussen.
-- Vult geen groottes meer in als een eiwitladder maar matig past. Je kiest dan zelf.
-- Een onthouden ladder maakt van een monster geen ladderlaan meer.
-- Meldt een gel met twee rijen slots als boven en onder een duidelijke ladder zit.
-- Zoekt de lanen sneller.
+- Zet bij agarose minder lanen op plekken waar geen laan is.
+- Neemt de donkere rand van de foto niet meer voor de zijkant van de gel.
+- Ziet een gedrukte liniaal vlak naast de gel minder vaak voor een laan aan.
+- Telt een brede ladder aan de rand minder vaak als twee lanen.
+- Vult geen groottes meer in als een agaroseladder maar matig past. Je kiest dan zelf.
+- Zegt het als de gevonden lanen niet zeker zijn.

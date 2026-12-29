@@ -168,9 +168,9 @@ test('a ladder chosen before settles a close call, but never overrules a better 
 test('lanes of a clean cut-out: bands in every second lane, two bands per lane, and a lane at the edge', () => {
   const ladder = [0.15, 0.22, 0.3, 0.38, 0.47, 0.56, 0.66, 0.77].map((y) => [y, 0]), W = 900, H = 600;
   let seed = 1, other;
-  const found = (n, edge, bands) => { // bands: per lane [height, shift in lanes, width in lanes]; edge: from the side to the middle of the first lane
+  const found = (n, edge, bands) => { // bands: per lane [height, shift in lanes, width in lanes, strength]; edge: from the side to the middle of the first lane
     const p = W / (n - 1 + 2 * edge), data = new Float32Array(W * H).map(() => 0.12 + 0.01 * ((seed = seed * 48271 % 2147483647) / 2147483647 - 0.5));
-    for (let i = 0; i < n; i++) for (const [y, dx, w = 0.7] of bands(i)) for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) data[(Math.round(y * H) + j) * W + x] += 0.5 * Math.exp(-(j * j) / 18) / (1 + Math.exp((Math.abs(x - (i + edge + dx) * p) - w * p / 2) / 1.2));
+    for (let i = 0; i < n; i++) for (const [y, dx, w = 0.7, a = 0.5] of bands(i)) for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) data[(Math.round(y * H) + j) * W + x] += a * Math.exp(-(j * j) / 18) / (1 + Math.exp((Math.abs(x - (i + edge + dx) * p) - w * p / 2) / 1.2));
     const xs = Calc.lanes(Calc.base({ w: W, h: H, ch: 1, data }, { channel: 'grey', flat: false, dark: false }), false);
     other = xs.other;
     for (let i = 0; i < n; i++) assert.ok(xs.some((x) => Math.abs(x * W - (i + edge) * p) < p * 0.4), `lane ${i + 1} of ${n} not in ${xs}`);
@@ -183,6 +183,7 @@ test('lanes of a clean cut-out: bands in every second lane, two bands per lane, 
   assert.equal(found(10, 0.5, (i) => (i ? [[0.35 + 0.0125 * i, 0, 1]] : ladder.map(([y]) => [y, 0, 1]))), 10, 'the same without any space between the lanes');
   assert.ok(other.length && other.length !== 10, 'that was a close choice, so the other lanes are given too');
   assert.equal(found(9, 1.1, (i) => (i < 8 ? [[0.4, 0], [0.55 + 0.03 * (i % 3), 0]] : ladder.flatMap(([y]) => [[y, 0.2, 1.5], ...[-0.325, -0.325, 0.725, 0.725].map((dx) => [y, dx, 0.42])]))), 9, 'a wide ladder that is darkest at both sides');
+  assert.equal(found(9, 1.4, (i) => (i < 8 ? [[0.4, 0], [0.55 + 0.03 * (i % 3), 0]] : ladder.flatMap(([y]) => [[y, 0.35, 1.2, 0.1], [y, -0.1, 0.3, 0.6], [y, 0.8, 0.3, 0.6]]))), 9, 'the same at the other side, with only little between the two halves');
   assert.equal(found(8, 0.8, (i) => (i < 7 ? [[0.4, 0], [0.6, 0]] : [[0.4, 0.22, 1.25], [0.6, 0.22, 1.25]])), 8, 'a wide last lane, a bit further off');
   for (const n of [8, 14]) assert.equal(found(n, 1.5, (i) => (i ? [[0.3 + 0.02 * i, 0, 0.75]] : ladder.map(([y]) => [y, -0.3, 1.2]))), n, 'a wide ladder, further off, beside bands that go down in steps');
   assert.equal(found(12, 1.1, (i) => (i ? [[0.12, 0, 0.72], [0.16, 0, 0.72], [0.4 + 0.035 * (i % 5), 0, 0.72]] : ladder.flatMap(([y]) => [[y, -0.4, 0.55], [y, 0.2, 0.55]]))), 12, 'a ladder in two halves, beside lanes with the same bands near the top, which look like wells');
@@ -203,7 +204,10 @@ test('lanes in three slightly different frames: the most common answer counts, i
   try {
     near(answers([0.2, 0.8], [0.2, 0.5, 0.8], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]);
     near(answers([0.2, 0.5, 0.8], [0.2, 0.8], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]);
-    near(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.8]), [0.2, 0.8]); // no two alike: the whole frame
+    assert.ok(!answers([0.2, 0.8], [0.2, 0.5, 0.8], [0.2, 0.5, 0.8]).unsure);
+    near(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]); // no two alike: the one that has all the lanes
+    near(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.9]), [0.2, 0.8]); // and else the whole frame
+    assert.ok(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.8]).unsure);
     near(answers([], [], [0.5]), []);
   } finally { Calc.lanes = real; }
 });
@@ -219,6 +223,14 @@ test('a gel full of long lanes on a light box: the frame is the gel, not the pho
   assert.ok(!cut || (cut[0][0] < 6 && cut[0][1] < 6 && cut[2][0] > W - 6 && cut[2][1] > H - 6), `cut-out became ${cut}`);
 });
 
+test('a small gel in a photo with a dark rim of its own and a lamp above it: the frame is the gel', () => {
+  let seed = 1;
+  const W = 600, H = 450, a = 4 * Math.PI / 180, c = Math.cos(a), z = Math.sin(a), noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 / 50;
+  const light = (x, y) => { const u = (x - 300) * c + (y - 250) * z, v = (y - 250) * c - (x - 300) * z; return x < 4 || y < 4 || x >= W - 4 || y >= H - 4 ? 0 : (Math.abs(u) < 90 && Math.abs(v) < 140 ? 0.18 : 0.03) + 0.8 * Math.exp(-((x - 470) ** 2 + y * y) / 8100); };
+  const q = Calc.gel({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => light(i % W, Math.floor(i / W)) + noise()) });
+  [[-90, -140], [90, -140], [90, 140], [-90, 140]].forEach(([u, v], i) => assert.ok(Math.hypot(q[i][0] - 300 - u * c + v * z, q[i][1] - 250 - u * z - v * c) < 8, `corner ${i}: ${q[i]}`));
+});
+
 test('the clearest lane names the ladder; if all lanes together say another one, it is not certain', () => {
   const [mid, slope] = Calc.CURVE.protein, ladders = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'protein'));
   const clear = lane([250, 100, 50, 37, 25, 20, 10].map((s) => [0.08 + 0.85 / (1 + (s / mid) ** slope), 0.4])), messy = lane([0.13, 0.21, 0.29, 0.39, 0.42, 0.45, 0.6, 0.65].map((y) => [y, 0.2]));
@@ -226,7 +238,34 @@ test('the clearest lane names the ladder; if all lanes together say another one,
   assert.equal(r.key, 'pp'); assert.equal(r.sure, false); assert.deepEqual(r.others, ['pr']);
 });
 
-test('bands much narrower than an uncertain row of wells: the row is wrong, and the lanes follow from the bands', () => {
+test('a printed ruler close to the last lane is not a lane, a full lane at the usual distance is', () => {
+  const W = 600, H = 500, p = 60, lanes = (at, half) => {
+    let seed = 9;
+    const grey = new Float32Array(W * H).map(() => 0.12 + 0.01 * ((seed = seed * 48271 % 2147483647) / 2147483647 - 0.5));
+    const band = (x0, y, r, a) => { for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) if (y + j >= 0 && y + j < H) grey[(y + j) * W + x] += a * Math.exp(-(j * j) / 14) / (1 + Math.exp((Math.abs(x - x0) - r) / 1.2)); };
+    for (let i = 0; i < 8; i++) for (const y of [150 + 15 * (i % 4), 320]) band((i + 0.7) * p, y, 0.35 * p, 0.4);
+    for (let y = 15; y < H - 10; y += 25) band(at * p, y, half * p, 0.4);
+    return Calc.lanes({ w: W, h: H, grey }, false).length;
+  };
+  assert.equal(lanes(8.5, 0.28), 8);
+  assert.equal(lanes(8.7, 0.35), 9);
+  for (const h of [123, 210, 487, 499]) { // a piece of band in the very first row that is looked at: that once stopped the program
+    const grey = new Float32Array(W * h).map((_, i) => 0.12 + ((i % W) % p > 12 && (i % W) % p < 48 && (Math.floor(i / W) < 8 || Math.floor(i / W) % 40 < 8) ? 0.4 : 0));
+    assert.ok(Calc.lanes({ w: W, h, grey }, false).length > 2);
+  }
+});
+
+test('wells that are really seen give the spacing, also if narrow bands would fit half of it', () => {
+  const W = 600, H = 500, n = 15, p = W / n;
+  let seed = 5;
+  const grey = new Float32Array(W * H).map(() => 0.3 + 0.01 * ((seed = seed * 48271 % 2147483647) / 2147483647 - 0.5));
+  const box = (at, y, half, a) => { for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) grey[(y + j) * W + x] += a * Math.exp(-(j * j) / 14) / (1 + Math.exp((Math.abs(x - at) - half) / 1.2)); };
+  for (let i = 0; i < n; i++) box((i + 0.5) * p, 40, 0.36 * p, -0.12); // wells are darker than the gel
+  for (const y of [150, 180, 215, 255, 300, 350]) for (const dx of [-0.23, 0.23]) box((2.5 + dx) * p, y, 0.16 * p, 0.4); // one lane, every band in two halves
+  assert.equal(Calc.lanes({ w: W, h: H, grey }, false).length, n);
+});
+
+test('a protein gel with bands much narrower than an uncertain row: the row is wrong, and the lanes follow from the bands', () => {
   const W = 600, H = 500, p = 60, use = [3, 4, 6, 7, 8], wells = Calc.comb, data = new Float32Array(W * H).map((_, i) => 0.12 + 0.005 * Math.sin(i * 12.9898));
   let seed = 3;
   const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647;
@@ -235,7 +274,7 @@ test('bands much narrower than an uncertain row of wells: the row is wrong, and 
   for (let i = 0; i < 30; i++) band(20 + 560 * chance(), 0.06 + 0.88 * chance(), 5 + 6 * chance(), 0.25); // specks
   try {
     Calc.comb = () => ({ pitch: p * 1.6, sure: 0.58, votes: 1, row: H * 0.1 });
-    const xs = Calc.lanes({ w: W, h: H, grey: data }, false).map((x) => x * W / p - 0.5);
+    const xs = Calc.lanes({ w: W, h: H, grey: data.map((v) => 1 - v) }, true).map((x) => x * W / p - 0.5);
     for (const k of use) assert.ok(xs.some((x) => Math.abs(x - k) < 0.2), `lane ${k} not in ${xs}`);
     assert.ok(xs.every((x) => Math.abs(x - Math.round(x)) < 0.2), `every lane at a well: ${xs}`);
   } finally { Calc.comb = wells; }

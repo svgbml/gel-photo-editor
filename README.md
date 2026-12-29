@@ -48,21 +48,21 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 ## Waarop het is getest
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
-- Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van 50 andere gels zijn de lanen en ladders met de hand nagekeken. Die gels zijn niet gebruikt om het programma af te stellen, maar wel om de versies 1.0.0 en 1.2.0 tot en met 1.5.0 te vergelijken:
+- Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van 50 andere gels zijn de lanen en ladders met de hand nagekeken. Die gels zijn niet gebruikt om het programma af te stellen, maar wel om de versies 1.0.0 en 1.2.0 tot en met 1.6.0 te vergelijken:
 
-  | Versie 1.5.0 (tussen haakjes 1.4.0) | Agarose (30 gels) | SDS-PAGE (20 gels) |
+  | Versie 1.6.0 (tussen haakjes 1.5.0) | Agarose (30 gels) | SDS-PAGE (20 gels) |
   |---|---|---|
-  | Alle lanen goed en geen te veel | 20 (20) | 15 (13) |
-  | Gebruikte lanen gevonden | 127 (126) van 139 | 86 (86) van 88 |
-  | Lanen te veel | 21 (20) | 17 (19) |
-  | Ladder bij de juiste naam genoemd | 13 (13) van 26 | 9 (8) van 20 |
-  | Verkeerde ladder genoemd | 2 (2) | 4 (4) |
-  | Ladderbanden met de juiste grootte | niet gemeten | 78 (69) van 166 |
-  | Ladderbanden met een verkeerde grootte | niet gemeten | 31 (31) |
+  | Alle lanen goed en geen te veel | 20 (20) | 14 (15) |
+  | Gebruikte lanen gevonden | 124 (127) van 139 | 85 (86) van 88 |
+  | Lanen te veel | 9 (21) | 17 (17) |
+  | Ladder bij de juiste naam genoemd | 11 (13) van 26 | 9 (9) van 20 |
+  | Verkeerde ladder genoemd | 1 (2) | 3 (4) |
+  | Ladderbanden met de juiste grootte | niet gemeten | 78 (78) van 166 |
+  | Ladderbanden met een verkeerde grootte | niet gemeten | 23 (31) |
 
   Bij de andere ladders twijfelt het programma en kies jij. Het nakijken is door Claude gedaan, niet door een analist. Na de eerste meting zijn 12 ladders van de agarosegels opnieuw nagekeken en verbeterd; beide versies zijn met die verbeterde lijst vergeleken.
 
-  Bij SDS-PAGE klopt dus ruim een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder. Het programma onthoudt je keuze en houdt daar bij de volgende gel rekening mee.
+  Bij SDS-PAGE klopt dus bijna een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder. Het programma onthoudt je keuze en houdt daar bij de volgende gel rekening mee.
 - 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 11, op het oog beoordeeld; de andere 6 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
