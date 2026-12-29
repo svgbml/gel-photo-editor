@@ -263,6 +263,15 @@ test('the clearest lane names the ladder; if all lanes together say another one,
   assert.equal(r.key, 'pp'); assert.equal(r.sure, false); assert.deepEqual(r.others, ['pr']);
 });
 
+test('blue bands on a light gel are Coomassie, grey bands and a tinted gel are not', () => {
+  const gel = (back, band) => ({ w: 200, h: 200, ch: 3, data: Float32Array.from({ length: 120000 }, (_, i) => { const y = Math.floor(i / 600) % 40; return (y < 8 && Math.floor(i / 3) % 25 > 5 ? band : back)[i % 3]; }) });
+  assert.equal(Calc.isBlue(gel([0.9, 0.92, 0.95], [0.15, 0.25, 0.7])), true);
+  assert.equal(Calc.isBlue(gel([0.9, 0.9, 0.9], [0.2, 0.2, 0.2])), false);
+  assert.equal(Calc.isBlue(gel([0.7, 0.75, 0.95], [0.1, 0.1, 0.15])), false);
+  assert.equal(Calc.isBlue(gel([0.95, 0.9, 0.8], [0.1, 0.1, 0.1])), false);
+  assert.equal(Calc.isBlue({ w: 2, h: 2, ch: 1, data: new Float32Array(4) }), false);
+});
+
 test('a printed ruler close to the last lane is not a lane, a full lane at the usual distance is', () => {
   const W = 600, H = 500, p = 60, lanes = (at, half) => {
     let seed = 9;

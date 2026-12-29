@@ -226,10 +226,10 @@ const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) 
 const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: ownLadders(kind).includes(k) }]));
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null) { // other: lanes that were possible too
-  const profiles = g.lanes.map((l) => profileOf(g, l)), kinds = g.chosen || g.picked ? [g.kind] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
+  const profiles = g.lanes.map((l) => profileOf(g, l)), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
   const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : laddersFor(kind), Calc.CURVE[kind]) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
   surelyOver = false;
-  if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - r.score >= Calc.K.upside; surelyOver = g.upside && over.sure; }
+  if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - Math.max(r.score, blue ? fit(profiles, ['dna'])[0].score : 0) >= Calc.K.upside; /* the gel must fit badly this way up, by any ladder */ surelyOver = g.upside && over.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
   g.others = r.others;
   g.two = kinds.includes('dna') && !(r.key && r.kind === 'protein') ? Calc.wellRows(baseOf(g), g.tone.dark) : 0; // a protein gel has one row

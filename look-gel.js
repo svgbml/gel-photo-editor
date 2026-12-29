@@ -169,9 +169,9 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     assert.deepEqual(has.slice(5), [[[false, true], [false, true]], [[true, false], [true, false]], [[true, false], [true, false]]]);
   }
   { // a DNA ladder that fits poorly: the user chooses first; one that fits well is certain
-    const marked = await page.evaluate(() => { const real = Calc.which, keep = JSON.stringify(gel()), out = [];
+    const marked = await page.evaluate(() => { const real = Calc.which, blue = Calc.isBlue, keep = JSON.stringify(gel()), out = []; Calc.isBlue = () => false; // the example on screen is a blue protein gel
       for (const score of [4, 5]) { Calc.which = (list, ladders) => ({ key: ladders.neb100 ? 'neb100' : null, score: ladders.neb100 ? score : 0, sure: true, others: [], next: 'neb1k', keys: list.map(() => 'neb100'), marks: list.map(() => [{ y: 0.3, size: 1000 }, { y: 0.5, size: 500 }]) }); const g = gel(); g.chosen = g.picked = false; guessLadder(g); out.push([g.others.length, g.lanes[0].marks.length]); }
-      Calc.which = real; Object.assign(gel(), JSON.parse(keep)); return out; });
+      Calc.which = real; Calc.isBlue = blue; Object.assign(gel(), JSON.parse(keep)); return out; });
     assert.deepEqual(marked, [[1, 0], [0, 2]]);
   }
   { // My ladders: nothing ticked at first, ticks are kept and used, and what the user changed stays
