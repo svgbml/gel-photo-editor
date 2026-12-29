@@ -133,12 +133,18 @@ test('ladder lanes: found by themselves, two kinds in one gel, and none among sa
   const one = Calc.which([long, ...samples], dna, Calc.CURVE.dna); assert.equal(one.key, 'neb1k'); assert.deepEqual(one.marks.map(Boolean), [true, false, false, false]);
   const two = Calc.which([long, ...samples, short], dna, Calc.CURVE.dna); assert.deepEqual([two.keys[0], two.keys[4]], ['neb1k', 'neb100']);
   assert.deepEqual(two.marks[4].map((m) => m.size), Ladders.neb100.sizes);
+  // The lab has both: each lane keeps its own ladder, also with two bands too faint to see, and also if the other one was on the gel before.
+  const has = (...own) => Object.fromEntries(Object.entries(dna).map(([k, l]) => [k, { ...l, own: own.includes(k) }])), gaps = lane(run('neb100', 0.12, 0.72, 800).filter((_, i) => i !== 0 && Ladders.neb100.sizes[i] !== 900), 2);
+  const both = Calc.which([long, gaps, ...samples], has('neb100', 'neb1k'), Calc.CURVE.dna); assert.deepEqual([both.key, both.sure, both.keys[1]], ['neb1k', true, 'neb100']);
+  for (const own of [['neb100', 'neb1k'], ['neb100'], ['neb1k']]) for (const [l, key] of [[long, 'neb1k'], [short, 'neb100']]) { const r = Calc.which([l, ...samples], has(...own), Calc.CURVE.dna); assert.deepEqual([r.key, r.sure], [key, true]); }
+  assert.equal(Calc.which(samples, has('neb100', 'neb1k'), Calc.CURVE.dna).key, null); // a tick never makes a ladder of a sample
 });
 test('the example protein gel: the ladder lane is a ladder with all its bands, the extracts with many bands are not', () => {
   const { base, lanes: xs } = protein, profiles = xs.map((x) => Calc.profile(base, true, Calc.borders(xs, x)));
   const [r, dna] = ['protein', 'dna'].map((kind) => Calc.which(profiles, Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind)), Calc.CURVE[kind]));
   assert.ok(r.score > dna.score, 'not taken for a DNA gel');
   assert.equal(r.key, 'prplus'); assert.deepEqual(r.marks.map(Boolean), xs.map((x, i) => i === 0)); assert.deepEqual(r.marks[0].map((m) => m.size), Ladders.prplus.sizes);
+  const peaks = Calc.fine(profiles[0]); for (const m of r.marks[0]) assert.ok(peaks.some((p) => Math.abs(p.y - m.y) < 1e-6), `${m.size} kDa lies on a clear band, not on a speck`);
 });
 test('Image Lab files (.scn): the values are those of a TIFF from the same program, damaged files are reported', () => {
   const file = (w, h, values, { endian = 'little', zero = 'white', length = values.length * 2 } = {}) => {
@@ -209,6 +215,23 @@ test('lanes in three slightly different frames: the most common answer counts, i
     near(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.9]), [0.2, 0.8]); // and else the whole frame
     assert.ok(answers([0.2, 0.8], [0.5], [0.2, 0.5, 0.8]).unsure);
     near(answers([], [], [0.5]), []);
+    near(answers([0.2, 0.5, 0.8, 0.97], [0.2, 0.5, 0.8], [0.2, 0.5, 0.8]), [0.2, 0.5, 0.8]); // too close to the last lane to be one
+    near(answers([0.2, 0.45, 0.7, 0.95], [0.2, 0.45, 0.7], [0.2, 0.45, 0.7]), [0.2, 0.45, 0.7, 0.95]); // the smaller frames cut through the last lane
+    near(answers([0.05, 0.3, 0.55, 0.8], [0.3, 0.55, 0.8], [0.3, 0.55, 0.8]), [0.05, 0.3, 0.55, 0.8]);
+    near(answers([0.05, 0.3, 0.55, 0.8], [0.3, 0.55, 0.8], [0.3, 0.55, 0.8]).other, [0.3, 0.55, 0.8]); // the ladder is only certain if these lanes give the same one
+    near(answers([0.2, 0.4, 0.6, 0.8], [0.2, 0.6, 0.8], [0.2, 0.6, 0.8]), [0.2, 0.6, 0.8]); // not at the side
+  } finally { Calc.lanes = real; }
+});
+
+test('a lane against the edge of the frame needs a band; a lane further in does not', () => {
+  const real = Calc.lanes, w = 1000, h = 500, found = (at, last) => { // bands in three lanes, and one with strength last
+    const base = { w, h, grey: new Float32Array(w * h).fill(0.1) }; Calc.lanes = (b) => at.map((x) => (x * w - (w - b.w) / 2) / b.w);
+    at.forEach((x, i) => { for (let y = 240; y < 252; y++) for (let k = -60; k < 60; k++) { const c = Math.round(x * w) + k; if (c >= 0 && c < w) base.grey[y * w + c] += i === at.length - 1 ? last : 0.5; } });
+    return Calc.steady(base, false).length;
+  };
+  try {
+    const edge = [0.32, 0.52, 0.72, 0.92], inside = [0.2, 0.4, 0.6, 0.8];
+    assert.equal(found(edge, 0.03), 3); assert.equal(found(edge, 0.2), 4); assert.equal(found(inside, 0.03), 4);
   } finally { Calc.lanes = real; }
 });
 
@@ -253,6 +276,36 @@ test('a printed ruler close to the last lane is not a lane, a full lane at the u
     const grey = new Float32Array(W * h).map((_, i) => 0.12 + ((i % W) % p > 12 && (i % W) % p < 48 && (Math.floor(i / W) < 8 || Math.floor(i / W) % 40 < 8) ? 0.4 : 0));
     assert.ok(Calc.lanes({ w: W, h, grey }, false).length > 2);
   }
+});
+
+test('a protein gel with ten wells: double bands and specks do not give lanes closer together, and fifteen wells stay fifteen', () => {
+  const W = 600, H = 500, lanes = (n, p, x0, double) => {
+    let seed = 5;
+    const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647, light = new Float32Array(W * H).map(() => 0.12 + 0.01 * (chance() - 0.5));
+    const band = (at, y, r, a) => { for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) if (y + j >= 0 && y + j < H) light[(y + j) * W + x] += a * Math.exp(-(j * j) / 14) / (1 + Math.exp((Math.abs(x - at) - r) / 1.2)); };
+    for (let i = 0; i < n; i++) for (let b = 0; b < 6; b++) {
+      const y = Math.round(40 + 410 * chance()), x = x0 + i * p;
+      if (double && i % 2) for (const s of [-0.2, 0.2]) band(x + s * p, y, 0.24 * p, 0.4); else band(x, y, 0.36 * p, 0.4);
+    }
+    if (double) for (let k = 0; k < 60; k++) band(20 + 560 * chance(), Math.round(30 + 440 * chance()), 5 + 6 * chance(), 0.25);
+    return Calc.lanes({ w: W, h: H, grey: light.map((v) => 1 - v) }, true).map((x) => (x * W - x0) / p);
+  };
+  const ten = lanes(10, 57, 43, true);
+  assert.equal(ten.length, 10); ten.forEach((x, i) => assert.ok(Math.abs(x - i) < 0.3, `lane ${i}: ${x}`));
+  assert.equal(lanes(15, 39, 27, false).length, 15);
+});
+
+test('fifteen uneven lanes with double bands and specks do not become ten wells for a small lead', () => {
+  const W = 600, H = 500, p = 39;
+  let seed = 57121;
+  const chance = () => (seed = seed * 48271 % 2147483647) / 2147483647, light = new Float32Array(W * H).map(() => 0.12 + 0.01 * (chance() - 0.5));
+  const band = (at, y, r, a) => { for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) if (y + j >= 0 && y + j < H) light[(y + j) * W + x] += a * Math.exp(-(j * j) / 14) / (1 + Math.exp((Math.abs(x - at) - r) / 1.2)); };
+  for (let i = 0; i < 15; i++) for (let b = 0; b < 3; b++) {
+    const y = Math.round(40 + 410 * chance()), x = 27 + i * p + (chance() - 0.5) * 0.4 * p, a = 0.05 + 0.2 * chance(), r = (0.2 + 0.25 * chance()) * p;
+    if (chance() < 0.6) for (const s of [-0.24, 0.24]) band(x + s * p, y, 0.18 * p, a * (0.4 + 0.6 * chance())); else band(x, y, r, a);
+  }
+  for (let k = 0; k < 20; k++) band(20 + 560 * chance(), Math.round(30 + 440 * chance()), 3 + 9 * chance(), 0.2 * chance());
+  assert.equal(Calc.lanes({ w: W, h: H, grey: light.map((v) => 1 - v) }, true).length, 15);
 });
 
 test('wells that are really seen give the spacing, also if narrow bands would fit half of it', () => {

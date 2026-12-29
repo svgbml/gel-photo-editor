@@ -193,10 +193,12 @@ function findLanes(g, count) {
 const foundText = (g) => (g.unsure ? 'lanesUnsure' : 'lanesFound');
 let surelyOver = false; // the last gel that was looked at lies upside down, and turned over the ladder is certain
 const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse than none: if it is not certain, the user chooses first
+// Many ladders look alike. Those the lab has settle a close call, and if none are ticked the protein ladder that was chosen last does. Not so for DNA: many labs use a 100 bp and a 1 kb ladder in turn.
+const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein')]; };
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null) { // other: lanes that were possible too
-  const profiles = g.lanes.map((l) => profileOf(g, l)), kinds = g.chosen || g.picked ? [g.kind] : ['protein', 'dna'], used = recall('ladder-protein'); // light bands: nearly always DNA, so a protein ladder must be a clear one; protein ladders look alike, so there an earlier choice counts
-  const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: k === used }])), Calc.CURVE[kind]) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
+  const profiles = g.lanes.map((l) => profileOf(g, l)), kinds = g.chosen || g.picked ? [g.kind] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
+  const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: ownLadders(kind).includes(k) }])), Calc.CURVE[kind]) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
   surelyOver = false;
   if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - r.score >= Calc.K.upside; surelyOver = g.upside && over.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
@@ -441,6 +443,10 @@ function lanesPanel(g) {
 function bandsPanel(g) {
   const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
   options('ladder', ladderKinds(g), g.ladder);
+  $('myLadders').replaceChildren(...['dna', 'protein'].map((kind) => el('fieldset', {}, el('legend', {}, t(kind === 'dna' ? 'kindDna' : 'kindProtein')), ...Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => {
+    const check = el('input', { type: 'checkbox', value: k, checked: recall('my-ladders', []).includes(k) });
+    return el('label', { className: 'check' }, check, el('span', {}, l.name));
+  }))));
   $('laneLadders').replaceChildren(...(ladders.length < 2 ? [] : ladders.map((l) => {
     const s = el('select', {}, ...ladderKinds(g).map(([value, name]) => el('option', { value }, name)));
     s.value = ladderOf(g, l);
@@ -727,6 +733,12 @@ $('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null
 $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => findLanes(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
 $('ladder').onchange = () => { const g = gel(); remember('ladder-' + g.kind, $('ladder').value); change(() => { g.ladder = $('ladder').value; g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); };
+$('myLadders').onchange = (e) => {
+  const at = e.target.value;
+  remember('my-ladders', [...$('myLadders').querySelectorAll('input:checked')].map((c) => c.value));
+  change(() => { const g = gel(); if (!g.picked && JSON.stringify(g.lanes) === g.auto) { guessLadder(g); g.auto = JSON.stringify(g.lanes); } }); // what the user changed stays
+  $('myLadders').querySelector(`[value="${at}"]`).focus();
+};
 $('custom').onchange = () => { const g = gel(); remember('custom-' + g.kind, $('custom').value); change(() => { g.custom = $('custom').value; findLadder(g); }); };
 $('unit').onchange = () => change(() => { gel().unit = $('unit').value; });
 $('findLadder').onclick = () => change(() => { gel().others = []; findLadder(gel()); });

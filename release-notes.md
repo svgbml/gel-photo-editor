@@ -1,6 +1,4 @@
-- Zet bij agarose minder lanen op plekken waar geen laan is.
-- Neemt de donkere rand van de foto niet meer voor de zijkant van de gel.
-- Ziet een gedrukte liniaal vlak naast de gel minder vaak voor een laan aan.
-- Telt een brede ladder aan de rand minder vaak als twee lanen.
-- Vult geen groottes meer in als een agaroseladder maar matig past. Je kiest dan zelf.
-- Zegt het als de gevonden lanen niet zeker zijn.
+- Nieuw bij Ladder en banden: Mijn ladders. Vink aan welke ladders je lab gebruikt. Lijken twee ladders op elkaar, dan kiest het programma eerst uit deze.
+- Mist minder vaak de buitenste laan van een agarosegel.
+- Zet minder lanen op plekken waar geen laan is, vooral bij SDS-PAGE.
+- Zet een ladderband niet meer op een vlekje naast de echte band.

@@ -7,7 +7,7 @@
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
   max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, and how close to the side of the photo a line is only the photo's own dark rim
-  sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
+  sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, twice: 4, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
@@ -330,6 +330,12 @@ const Calc = {
   },
   // The lanes, found three times: in the whole frame and with a little cut off at all sides. If the frame lies slightly differently the answer may change; the most common one counts. The result has .unsure if there is none.
   steady(base, dark) {
+    const xs = Calc.vote(base, dark), usual = Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5), high = xs.map((x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, Calc.borders(xs, x))).map((p) => p.rise))), top = Math.max(...high);
+    // Against the edge of the frame and hardly a band: that is the edge or a ruler, not a lane.
+    const edge = (x, i) => xs.length > 3 && (!i || i === xs.length - 1) && Math.min(x, 1 - x) < K.near * usual && high[i] < K.hush * top;
+    return Object.assign(xs.filter((x, i) => !edge(x, i)), { other: xs.other, unsure: xs.unsure });
+  },
+  vote(base, dark) {
     const find = (cut) => {
       const l = Math.round(base.w * cut), t = Math.round(base.h * cut), w = base.w - 2 * l, h = base.h - 2 * t, grey = new Float32Array(w * h), whole = (x) => (x * w + l) / base.w;
       for (let y = 0; y < h; y++) grey.set(base.grey.subarray((y + t) * base.w + l, (y + t) * base.w + l + w), y * w);
@@ -337,13 +343,18 @@ const Calc = {
       return Object.assign(xs.map(whole), xs.other && { other: xs.other.map(whole) });
     };
     const same = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) < 0.4 * Math.min(0.2, ...a.slice(1).map((v, j) => v - a[j])));
+    const holds = (a, b) => b.every((x) => a.some((q) => Math.abs(x - q) < 0.4 * Math.min(0.2, ...a.slice(1).map((v, j) => v - a[j]))));
     const [first, second] = [0, 0.012].map(find);
     if (same(first, second)) return first; // two alike: the third cannot change that
     const third = find(0.024);
     if (same(first, third)) return first;
-    if (same(second, third)) return second;
+    if (same(second, third)) {
+      // One lane more in the whole frame, at the side and at the usual distance: the smaller frames cut through that lane.
+      const gaps = first.slice(1).map((x, i) => x - first[i]), usual = Calc.at(Calc.sort(gaps), 0.5), at = [0, first.length - 1].find((i) => holds(first.filter((_, j) => j !== i), second));
+      return second.length && first.length === second.length + 1 && at !== undefined && Math.abs(gaps.at(at && -1) / usual - 1) < K.cutoff ? Object.assign(first, { other: second }) : second;
+    }
     // Three different answers: the one that has all lanes of the others, because lanes with weak bands at the sides are easily missed. It stays unsure.
-    const all = [first, second, third], holds = (a, b) => b.every((x) => a.some((q) => Math.abs(x - q) < 0.4 * Math.min(0.2, ...a.slice(1).map((v, j) => v - a[j]))));
+    const all = [first, second, third];
     return Object.assign(all.find((a) => all.every((b) => holds(a, b))) ?? first, { unsure: true });
   },
   // Returns the middle of every lane. count: the number of lanes, or null to estimate it. If that was a close choice, the result has the other possibility as .other.
@@ -490,6 +501,18 @@ const Calc = {
         }
         return { xs, v: v / all, empty: mass.filter((m) => m < Calc.at(Calc.sort(mass), 0.75) * K.fill).length / xs.length };
       };
+      // Most combs for protein gels have ten wells. If the lanes are uneven or closer together, and an even row of ten explains the pieces of band clearly better, then that is the row: wider lanes fit a little better on any gel. It gives no lanes past the outermost ones.
+      const now = even ?? list, gaps = now.slice(1).map((x, i) => x - now[i]), usual = Calc.at(Calc.sort(gaps), 0.5), [from, to] = K.ten.map((v) => v * W);
+      if (dark && now.length > 3 && (Math.min(...gaps) < usual * K.uneven[0] || Math.max(...gaps) > usual * K.uneven[1] || usual < from)) {
+        let best = null;
+        for (let p = from; p <= to; p *= 1.01) for (let o = p * 0.2; o + 9 * p <= W - p * 0.2; o += p / 20) {
+          const v = rim.reduce((t, r) => { const k = Math.round((r.x - o) / p); return t + r.m * (k < 0 || k > 9 || r.w > p * 1.25 ? -0.5 : Math.max(-0.5, 1 - 3.5 * Math.abs((r.x - o) / p - k))); }, 0);
+          if (!best || v > best.v) best = { v, p, o };
+        }
+        const ten = Array.from({ length: 10 }, (_, k) => { const c = best.o + k * best.p, own = rim.filter((r) => Math.abs(r.x - c) < best.p * 0.3), m = own.reduce((t, r) => t + r.m, 0); return m ? own.reduce((t, r) => t + r.m * r.x, 0) / m : c; });
+        const inside = ten.filter((x) => x > now[0] - best.p / 2 && x < now.at(-1) + best.p / 2);
+        if (inside.length > 2 && fit(ten).v > fit(now).v + K.ahead) even = list = inside;
+      }
       const sets = [even ?? list, list, pile(rim)].filter((xs) => xs.length).map(fit), clear = (a, b) => b.v > K.clear && (b.v > a.v + K.lead || (a.empty > K.idle && b.v > a.v - 0.02));
       const more = (a, b) => b.length === a.length + 1 && a.every((x) => b.some((q) => Math.abs(q - x) < W / a.length * 0.2)); // the same lanes and one at the side
       other = sets.reduce((a, b) => (clear(a, b) ? b : a)).xs;
@@ -616,9 +639,11 @@ const Calc = {
     const model = sizes.map((v) => best.top + best.k / (1 + (v / best.c) ** best.slope)), shift = new Map(), from = (best.hits.length >> 1) - 1;
     for (const h of best.hits.slice(from, from + 3)) { const i = sizes.indexOf(h.size); shift.set(i, h.y - model[i]); }
     const line = (p, q, i) => shift.get(p) + (shift.get(q) - shift.get(p)) * (model[i] - model[p]) / (model[q] - model[p]);
+    const usual = Calc.at(Calc.sort(best.hits.map((h) => peaks.find((p) => p.y === h.y)?.rise ?? 0)), 0.5);
     const look = (i, near, gap) => { // near: the bands already known, nearest first. The largest band may lie further off if all others are there.
       const y = model[i] + (near.length < 3 ? line(near[1], near[0], i) : 2 * line(near[1], near[0], i) - line(near[2], near[0], i)), taken = [...shift].map(([k, v]) => model[k] + v);
-      const p = peaks.filter((q) => Math.abs(q.y - y) < gap * (shift.size === sizes.length - 1 && !i ? 1 : i && i < sizes.length - 1 ? best.far : 0.5) && !taken.some((v) => Math.abs(v - q.y) < 1e-6)).sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y))[0];
+      const away = (p) => Math.abs(p.y - y) / gap + K.speck * Math.max(0, 1 - p.rise / usual / 0.5); // a clear band a little further off goes before a speck
+      const p = peaks.filter((q) => Math.abs(q.y - y) < gap * (shift.size === sizes.length - 1 && !i ? 1 : i && i < sizes.length - 1 ? best.far : 0.5) && !taken.some((v) => Math.abs(v - q.y) < 1e-6)).sort((p, q) => away(p) - away(q))[0];
       if (p) shift.set(i, p.y - model[i]);
     };
     const known = () => [...shift.keys()].sort((p, q) => p - q), first = known();
@@ -658,7 +683,7 @@ const Calc = {
   // Which lanes hold a ladder, and which one of the ladders is it? profiles: one per lane, ladders: { key: { sizes, bright } }.
   // Returns { key, sure, others, marks: per lane the bands or null }, or key null if no lane looks like a ladder. All ladder lanes of a gel are taken to be the same.
   // sure is false if another ladder fits nearly as well; others are those ladders, the likeliest first.
-  // own: a ladder the user chose before gets a lead. That can settle a close call, but if it changes the outcome it stays unsure. It says which ladder it is, not that a lane is one.
+  // own: a ladder the lab has, or that the user chose before, gets a lead. That can settle a close call, but if it changes the outcome it stays unsure. It says which ladder it is, not that a lane is one.
   which(profiles, ladders, curve) {
     const keys = Object.keys(ladders), found = profiles.map((p) => Calc.fine(p, K.least)), strongest = Math.max(0, ...found.flat().map((p) => p.rise));
     const lanes = found.map((P) => {
@@ -671,7 +696,7 @@ const Calc = {
     if (!use.length) return { key: null, score: 0, sure: false, others: [], marks: profiles.map(() => null), keys: profiles.map(() => null) };
     const value = (l, k) => Math.max(0, l.fits[k].score + (ladders[k].own ? K.own : 0)), rank = (own) => keys.map((k) => ({ k, v: own.reduce((t, l) => t + value(l, k), 0) / own.length })).sort((p, q) => q.v - p.v), lead = [...use].sort((p, q) => q.top - p.top)[0];
     // Some gels have two kinds of ladder. A lane that clearly fits another one better than the ladder of the best lane gets its own.
-    const main = rank([lead])[0].k, apart = (l) => l.top >= K.second && l.top - value(l, main) >= K.differ, own = use.filter((l) => !apart(l)), list = rank(own), key = main; // the clearest lane names the ladder; if all lanes together say another one, it is not certain
+    const main = rank([lead])[0].k, apart = (l) => l.top >= K.second && Math.max(l.top, value(l, rank([l])[0].k)) - value(l, main) >= K.differ, own = use.filter((l) => !apart(l)), list = rank(own), key = main; // the clearest lane names the ladder; if all lanes together say another one, it is not certain
     const plain = keys.reduce((p, k) => (own.reduce((t, l) => t + l.fits[k].score - l.fits[p].score, 0) > 0 ? k : p)), others = list.filter((q) => q.k !== key && (q.v > list.find((p) => p.k === key).v - K.close || q.k === plain)).map((q) => q.k);
     const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; return (l === lead ? value(l, k) : l.fits[k].score) >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
     return { key, score: best, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest))) };
