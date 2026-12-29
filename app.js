@@ -208,7 +208,7 @@ function findLanes(g, count) {
   const found = count ? Calc.lanes(base, dark, count) : Calc.steady(base, dark), rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise)), high = inside.length ? found.map(rise) : [];
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count.
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (dark || f > inside[0] && f < inside.at(-1))).length;
-  if (loud > (dark ? 0 : 1)) inside.length = 0;
+  if (!found.unsure && loud > (dark ? 0 : 1)) inside.length = 0; // lanes that are not certain themselves prove nothing
   const xs = inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
   if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
