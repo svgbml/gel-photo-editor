@@ -105,6 +105,9 @@ main { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto 
 #laneList b { text-align:right }
 #laneList li.off input[type=text] { opacity:.55; text-decoration:line-through }
 .mini { display:inline-flex; gap:.25rem; align-items:center; font-size:.82rem }
+#roles { list-style:none; padding:0; margin:0; display:grid; gap:.35rem }
+#roles li { display:grid; grid-template-columns:1.4rem 1.25fr 1fr; gap:.4rem; align-items:center }
+#ladderLanes button { width:auto; min-width:32px }
 #noteList li { display:flex; justify-content:space-between; align-items:center; gap:.5rem }
 table { border-collapse:collapse; width:100% }
 th, td { text-align:left; padding:.2rem .4rem .2rem 0; border-bottom:1px solid var(--rule) }

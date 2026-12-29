@@ -1,0 +1,72 @@
+// node look-guide.js    (needs Playwright, which is not part of the tool)
+// The guided route in a real browser: open a photo, check the lanes, say what is in each lane, verify, save. All pictures are invented.
+const { chromium } = require('playwright');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const TOOL = require('./tool.js');
+for (const f of ['tiff', 'ladders', 'calc', 'example']) require(`./${f}.js`);
+execFileSync(process.execPath, [`${__dirname}/build.js`]);
+(async () => {
+  const browser = await chromium.launch(), context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 860 }, acceptDownloads: true }), problems = [];
+  await context.route(/^https?:/, (r) => r.abort());
+  const page = await context.newPage(), dir = `${__dirname}/shots/`;
+  page.on('pageerror', (e) => problems.push(e.message));
+  await page.goto(`file://${__dirname}/dist/${TOOL.file}`);
+  // Two photos at once, made from the examples
+  const png = async (make) => ({ name: make + '.png', mimeType: 'image/png', buffer: Buffer.from((await page.evaluate((m) => { const e = Example[m](), pic = Calc.picture(e), c = document.createElement('canvas'); toCanvas(c, Calc.paint(planesOf(pic), PLAIN), pic.w, pic.h); return c.toDataURL(); }, make)).split(',')[1], 'base64') });
+  const dna = await png('agarose'), protein = await png('protein'), role = (n) => page.locator(`#roles li:nth-child(${n}) select`), name = (n) => page.locator(`#roles li:nth-child(${n}) input`);
+  await page.setInputFiles('#files', [dna, protein]);
+  await page.waitForSelector('#ladderLanes button');
+  // 1. lanes and ladder
+  assert.equal(await page.locator('#steps button').count(), 3);
+  assert.equal(await page.inputValue('#laneCount'), '8');
+  const pressed = () => page.locator('#ladderLanes button[aria-pressed=true]').allInnerTexts();
+  assert.deepEqual(await pressed(), ['1', '8'], 'both ladder lanes');
+  await page.click('#ladderLanes button:nth-child(3)'); assert.deepEqual(await pressed(), ['1', '3', '8']); await page.click('#ladderLanes button:nth-child(3)');
+  await page.screenshot({ path: dir + 'guide-1.png' });
+  const loose = await page.evaluate(() => Calc.frameSize(gel().quad));
+  await page.click('#next');
+  // 2. what is where
+  assert.deepEqual(await Promise.all([1, 2, 8].map((n) => role(n).inputValue())), ['ladder', 'sample', 'ladder']);
+  await role(5).selectOption('neg'); await role(2).selectOption('pos'); await name(3).fill('K7'); await name(3).press('Enter');
+  assert.equal(await page.evaluate(() => document.activeElement.closest('li') === $('roles').children[3]), true, 'Enter goes to the next lane');
+  await role(4).selectOption('own'); await page.click('#next');
+  assert.match(await page.innerText('#status'), /laan 4/, 'a custom lane needs a text'); await name(4).fill('Wild type'); await name(4).press('Tab');
+  await page.fill('#expect', '1480'); await page.press('#expect', 'Tab');
+  await page.screenshot({ path: dir + 'guide-2.png' });
+  await page.click('#next');
+  // the second gel comes first, then the figure of both
+  assert.equal(await page.evaluate(() => [step, now === S.gels[1].id].join()), 'check,true');
+  assert.equal(await page.inputValue('#laneCount'), '9'); await page.click('#next'); await page.click('#next');
+  // 3. verify
+  const size = await page.evaluate(() => Calc.frameSize(S.gels[0].quad)); assert.ok(size[1] <= loose[1] && size[0] <= loose[0], 'cropped');
+  const figure = await page.locator('#figure').innerText(); for (const x of ['PC', 'K7', 'Wild type', 'NC']) assert.ok(figure.includes(x), x);
+  assert.match(await page.inputValue('#caption'), /NC: negatieve controle; PC: positieve controle/);
+  assert.match(await page.inputValue('#report'), /5 \(negatieve controle\)/);
+  console.log(await page.locator('#remarks').innerText());
+  assert.ok(await page.isDisabled('#savePng')); await page.screenshot({ path: dir + 'guide-3.png' });
+  await page.check('#verified'); assert.ok(await page.isEnabled('#savePng'));
+  const files = []; page.on('download', (d) => files.push(d.suggestedFilename())); await page.click('#savePng'); await page.waitForTimeout(3000);
+  assert.deepEqual(files.sort(), ['bewerkingen.txt', 'gelfiguur.png'], 'the figure and the list');
+  // Anything that changes asks for a new look; going back gives the whole gel back, and names stay
+  await page.click('#step-fill'); await page.locator('.thumb').first().click(); await name(3).fill('K8'); await name(3).press('Tab'); await page.click('#next');
+  assert.ok(await page.isDisabled('#savePng')); assert.ok((await page.locator('#figure').innerText()).includes('K8'));
+  await page.click('#step-check'); const back = await page.evaluate(() => Calc.frameSize(gel().quad)); assert.ok(Math.abs(back[1] - loose[1]) < 1 && Math.abs(back[0] - loose[0]) < 1);
+  assert.equal(await page.evaluate(() => gel().lanes[2].name), 'K8'); await page.click('#next'); await page.click('#next');
+  // A band in the negative control and an empty positive control are reported
+  const see = await page.evaluate(() => { const g = S.gels[0], [, a, b, c, n] = g.lanes, keep = [a.role, n.role]; const out = [remarks(g).list.map((r) => r[0])]; a.role = 'neg'; n.role = 'pos'; out.push(remarks(g).list.map((r) => r[0])); [a.role, n.role] = keep; return out; });
+  assert.deepEqual(see, [[], ['negSame', 'posNone']]);
+  // Keeps the choice between route and tabs, and the project file keeps what is in the lanes
+  await page.click('#mode'); assert.equal(await page.locator('#steps button').count(), 6); await page.click('#mode'); assert.equal(await page.evaluate(() => step), 'verify');
+  const [d] = await Promise.all([page.waitForEvent('download'), page.click('#saveProject')]); await d.saveAs(dir + 'guide.gelproject');
+  const report = await page.inputValue('#report'); await page.reload(); await page.setInputFiles('#files', dir + 'guide.gelproject'); await page.waitForSelector('#work:not([hidden])');
+  assert.equal(await page.inputValue('#report'), report); fs.unlinkSync(dir + 'guide.gelproject');
+  // English on a phone
+  const phone = await browser.newContext({ locale: 'en-GB', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), p = await phone.newPage(); p.on('pageerror', (e) => problems.push(e.message));
+  await p.goto(`file://${__dirname}/dist/${TOOL.file}`); await p.setInputFiles('#files', dna); await p.waitForSelector('#ladderLanes button');
+  for (const s of ['1', '2', '3']) { assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'too wide'); await p.screenshot({ path: `${dir}guide-phone-${s}.png`, fullPage: true }); if (s !== '3') await p.click('#next'); }
+  await browser.close();
+  assert.deepEqual(problems, []);
+  console.log('Everything works. Now look at the pictures in shots/.');
+})().catch((e) => { console.error(e); process.exit(1); });
