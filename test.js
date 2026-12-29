@@ -263,6 +263,25 @@ test('a gel full of long lanes on a light box: the frame is the gel, not the pho
   assert.ok(!cut || (cut[0][0] < 6 && cut[0][1] < 6 && cut[2][0] > W - 6 && cut[2][1] > H - 6), `cut-out became ${cut}`);
 });
 
+test('a light gel that fills the photo stays whole', () => {
+  let seed = 7;
+  const W = 500, H = 400, lanes = 10, p = W / (lanes + 1), next = () => (seed = seed * 16807 % 2147483647) / 2147483647, bands = Array.from({ length: lanes }, () => Array.from({ length: 7 }, () => [0.1 + 0.8 * next(), 0.3 * next()]));
+  const q = Calc.gel({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => {
+    const x = i % W, y = Math.floor(i / W) / H, l = Math.min(lanes - 1, Math.max(0, Math.round(x / p) - 1)), light = 0.88 + 0.01 * next();
+    return Math.abs(x - (l + 1) * p) / p < 0.38 ? bands[l].reduce((v, [at, deep]) => v - deep * Math.exp(-(((y - at) / 0.012) ** 2)), light) : light;
+  }) }) ?? [[0, 0], [W, 0], [W, H], [0, H]];
+  assert.ok(Calc.frameSize(q).reduce((a, b) => a * b) > 0.8 * W * H, `${q.map((c) => c.map(Math.round))}`);
+});
+test('a grey gel in a grainy white photo is still found', () => {
+  let seed = 3;
+  const W = 840, H = 640, grain = () => (seed = seed * 16807 % 2147483647) / 2147483647, box = [300, 130, 540, 500];
+  const q = Calc.gel({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => {
+    const x = i % W, y = Math.floor(i / W), gel = x > box[0] && x < box[2] && y > box[1] && y < box[3];
+    return Math.max(0, 0.98 - (gel ? 0.012 : 0) - 0.9 * Math.exp(-((x - 640) ** 2 + (y + 20) ** 2) / 90 ** 2) - 0.12 * grain() ** 4);
+  }) });
+  assert.ok(q);
+  [[300, 130], [540, 130], [540, 500], [300, 500]].forEach(([x, y], k) => assert.ok(Math.hypot(q[k][0] - x, q[k][1] - y) < 20, `corner ${k}: ${q[k].map(Math.round)}`));
+});
 test('a faint gel in a grainy photo with a lamp in the corner is still found', () => {
   let seed = 3;
   const W = 840, H = 640, grain = () => (seed = seed * 16807 % 2147483647) / 2147483647, box = [300, 130, 540, 500];

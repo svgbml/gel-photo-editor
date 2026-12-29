@@ -120,10 +120,11 @@ const Calc = {
   // The sides of a gel are long straight edges. Of all boxes of such edges, the gel is the one with whole sides and no long upright edge inside.
   gel(pic, soft = 0) {
     const all = [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]], N = 420, small = Calc.cut(pic, all, N), { w, h } = small, k = pic.w / w, g = Float32Array.from(Calc.plane(small, 'grey')), rim = [];
-    if (soft) { // the grain in a dim photo away: the mean of a small square around every point
-      for (let y = 0; y < h; y++) g.set(Calc.smooth(g.subarray(y * w, (y + 1) * w), soft), y * w);
-      for (let x = 0; x < w; x++) Calc.smooth(Float64Array.from({ length: h }, (_, y) => g[y * w + x]), soft).forEach((v, y) => { g[y * w + x] = v; });
-    }
+    const soften = (r) => { // the grain away: the mean of a small square around every point
+      for (let y = 0; y < h; y++) g.set(Calc.smooth(g.subarray(y * w, (y + 1) * w), r), y * w);
+      for (let x = 0; x < w; x++) Calc.smooth(Float64Array.from({ length: h }, (_, y) => g[y * w + x]), r).forEach((v, y) => { g[y * w + x] = v; });
+    };
+    if (soft) soften(soft);
     for (let x = 0; x < w; x++) rim.push(g[x], g[(h - 1) * w + x]);
     for (let y = 0; y < h; y++) rim.push(g[y * w], g[y * w + w - 1]);
     // Around the gel it is dark, or white on a light box. In the logarithm a faint gel has as clear an edge as a bright one.
@@ -199,8 +200,16 @@ const Calc = {
     }
     const box = choose(best), { deg } = best, whole = !box || (box.r.at - box.l.at) * (box.b.at - box.t.at) > K.whole * w * h;
     // Nearly the whole photo: the grain can hide a faint gel. Only a clearly smaller frame in the softened picture counts.
+    // In a light photo softened bands look like edges too. There the gel must be darker than the strip right around it; further away the light can differ.
+    const dim = () => { const v = Calc.sort(g); return Calc.at(v, 0.5) < (Calc.at(v, 0.01) + Calc.at(v, 0.99)) / 2; };
+    const apart = (q) => {
+      soften(K.soft);
+      const part = [[], []], [mx, my] = [0, 1].map((i) => q.reduce((t, c) => t + c[i] / 4, 0)), inside = (x, y) => q.every(([a, b], j) => { const [c, d] = q[(j + 1) % 4]; return (c - a) * (y - b) >= (d - b) * (x - a); });
+      g.forEach((v, i) => { const x = i % w * k, y = Math.floor(i / w) * k; if (inside(x, y)) part[1].push(v); else if (inside(mx + (x - mx) / 1.3, my + (y - my) / 1.3)) part[0].push(v); });
+      return Calc.at(Calc.sort(part[1]), 0.9) < Calc.at(Calc.sort(part[0]), 0.25);
+    };
     const again = whole && !soft ? Calc.gel(pic, K.soft) : null;
-    if (again && Calc.frameSize(again).reduce((a, b) => a * b) < K.whole * pic.w * pic.h) return again;
+    if (again && Calc.frameSize(again).reduce((a, b) => a * b) < K.whole * pic.w * pic.h && (dim() || apart(again))) return again;
     if (!box) return null;
     const { l, r, t, b } = box, e = (q) => (q.rim ? 0 : K.edge), q = [[l.at + 1 + e(l), t.at + 1 + e(t)], [r.at - e(r), t.at + 1 + e(t)], [r.at - e(r), b.at - e(b)], [l.at + 1 + e(l), b.at - e(b)]];
     return Calc.turnPoints(q, deg, mid).map(([x, y]) => [Calc.clamp(x * k, 0, pic.w), Calc.clamp(y * k, 0, pic.h)]);

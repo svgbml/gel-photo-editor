@@ -59,7 +59,7 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
 - Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van een deel zijn de lanen en ladders met de hand nagekeken. Dat is door Claude gedaan, niet door een analist.
-- 37 agarosegels, door loting gekozen, en de 5 SDS-PAGE-gels die nog niet waren gebruikt, zijn apart gezet en nagekeken voordat een versie erop is gemeten. Daarna is elke versie er één keer op gemeten:
+- 37 agarosegels, door loting gekozen, en de 5 SDS-PAGE-gels die nog niet waren gebruikt, zijn apart gezet en nagekeken voordat een versie erop is gemeten. Versie 1.8.0 en 1.10.0 zijn er één keer op gemeten. Versie 1.11.0 is na die meting nog aangepast en opnieuw gemeten, met dezelfde uitkomst:
 
   | | Agarose (37), 1.8.0 | 1.10.0 | 1.11.0 | SDS-PAGE (5), 1.8.0 | 1.10.0 | 1.11.0 |
   |---|---|---|---|---|---|---|
@@ -80,6 +80,8 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   | Foute gels met een waarschuwing | 15 van 41 | 3 van 8 | 3 van 6 | 10 van 20 | 9 van 18 | 13 van 17 |
   | Goede gels met een onnodige waarschuwing | 17 | 1 | 1 | 9 | 4 | 6 |
 
+  Bij twee SDS-PAGE-gels die al fout waren, vindt 1.11.0 minder lanen dan 1.10.0. Beide krijgen een waarschuwing.
+
   Bij SDS-PAGE is dus ongeveer 3 op de 10 gels niet helemaal goed. In versie 1.9.0 klopte daar ook ruim een kwart van de ingevulde laddermaten niet (68 van 261), vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt.
 - Een ladderlaan die nog niet als ladder is aangewezen, krijgt soms de melding dat er te veel is geladen. Die verdwijnt als je de laan als ladder aanwijst.
 - Meldingen over wat er mis is: Claude heeft 60 echte gels per laan op het oog beoordeeld. Met 40 daarvan zijn de grenzen ingesteld, de andere 20 zijn één keer getest. Twijfelgevallen telden niet mee.
@@ -95,7 +97,7 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
-- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
