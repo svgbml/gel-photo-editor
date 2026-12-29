@@ -161,6 +161,7 @@ const Calc = {
       for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += isBand(x, y) ? 1 : 0; bands[(y + 1) * W + x + 1] = bands[y * W + x + 1] + t; cuts[(y + 1) * W + x] = cuts[y * W + x] + (isBand(x - K.skirt, y) && isBand(x + K.skirt, y) ? 1 : 0); }
       const count = (x0, y0, x1, y1) => bands[y1 * W + x1] - bands[y0 * W + x1] - bands[y1 * W + x0] + bands[y0 * W + x0];
       const missed = (x0, y0, x1, y1) => { // 0: all bands inside. A side through a lane leaves bands right next to it.
+        if (!light) return 0; // on a dark photo a ruler, a lamp and noise outside the gel look too much like bands
         const few = K.scant * w * h, all = Math.max(few, count(0, y0, w, y1)), some = Math.max(few, count(x0, y0, x1, y1)) / (x1 - x0), cut = (x) => Math.min(1, (cuts[y1 * W + x] - cuts[y0 * W + x]) / some);
         return K.lost * Math.max(0, K.hold - 1 + (count(0, y0, w, y1) - count(x0, y0, x1, y1)) / all) + K.cross * (cut(x0) + cut(x1));
       };
