@@ -21,6 +21,7 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 
 - TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, en PNG, JPEG, WebP en BMP
 - De gel opzoeken in de foto en rechtzetten; draaien, spiegelen en uitsnijden kan ook met de hand, en een schuin genomen foto corrigeer je via de vier hoeken
+- Een SDS-PAGE-gel die ondersteboven ligt vanzelf omdraaien, als de ladder daarna zeker is
 - Zwartpunt, witpunt, gamma, omkeren en ongelijke belichting corrigeren; bij een kleurenfoto kiest het de kleur met het meeste contrast
 - Overbelichte plekken laten zien
 - Lanen zoeken, namen geven, weglaten en verplaatsen
@@ -47,18 +48,21 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 ## Waarop het is getest
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
-- Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van 45 gels zijn de lanen en ladders met de hand nagekeken. Die gels zijn niet gebruikt om het programma af te stellen:
+- Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van 50 andere gels zijn de lanen en ladders met de hand nagekeken. Die gels zijn niet gebruikt om het programma af te stellen:
 
-  | | Agarose (30 gels) | SDS-PAGE (15 gels) |
+  | Versie 1.4.0 (tussen haakjes 1.3.0) | Agarose (30 gels) | SDS-PAGE (20 gels) |
   |---|---|---|
-  | Alle lanen goed | 19 | 7 |
-  | Ladder bij de juiste naam genoemd | 18 van 45 | 7 van 15 |
-  | Verkeerde ladder genoemd | 1 | 4 |
-  | Ingevulde ladderbanden met de juiste grootte | 141 van 152 | 55 van 91 |
+  | Alle lanen goed en geen te veel | 20 (19) | 13 (12) |
+  | Gebruikte lanen gevonden | 126 (126) van 139 | 86 (86) van 88 |
+  | Lanen te veel | 20 (22) | 19 (25) |
+  | Ladder bij de juiste naam genoemd | 13 (13) van 26 | 8 (7) van 20 |
+  | Verkeerde ladder genoemd | 2 (2) | 4 (4) |
+  | Ladderbanden met de juiste grootte | niet gemeten | 69 (60) van 166 |
+  | Ladderbanden met een verkeerde grootte | niet gemeten | 31 (31) |
 
-  Deze cijfers zijn gemeten met de eerste testversie van 1.3.0. Daarna zijn het zoeken van lanen en de regel voor twijfel over de ladder nog veranderd. Dezelfde gels zijn ook gebruikt om 1.2.0 te testen.
+  Bij de andere ladders twijfelt het programma en kies jij. Het nakijken is door Claude gedaan, niet door een analist. Na de eerste meting zijn 12 ladders van de agarosegels opnieuw nagekeken en verbeterd; beide versies zijn met die verbeterde lijst vergeleken.
 
-  Bij SDS-PAGE kloppen dus ongeveer twee van de vijf ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder. Het programma onthoudt je keuze en houdt daar bij de volgende gel rekening mee.
+  Bij SDS-PAGE klopt dus ongeveer een derde van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder. Het programma onthoudt je keuze en houdt daar bij de volgende gel rekening mee.
 - 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 

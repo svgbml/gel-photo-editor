@@ -1,4 +1,4 @@
-- Vindt lanen beter op lastige gels: scheve rijen banden, maar een paar gebruikte lanen, of een brede ladder aan de rand.
-- Bij SDS-PAGE telt de ladder die je de vorige keer koos mee als het programma twijfelt.
-- Twijfelt het programma over de lanen, dan vult het geen groottes in tot je de ladder kiest.
-- Op een telefoon nemen de knoppen minder ruimte in. Schermlezers noemen de naam van elke schuif en elk tekstvak.
+- Een SDS-PAGE-gel die ondersteboven ligt, wordt vanzelf omgedraaid als de ladder daarna zeker is. Met *Ongedaan maken* draai je dat terug.
+- Vindt een gel op een lichtbak vaker, ook als de lanen vol lange banden zitten.
+- Een brede ladder verstoort het zoeken naar de andere lanen minder.
+- Vindt lanen vaker als het kader net niet precies goed ligt.

@@ -183,19 +183,21 @@ const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? t('customLadder') : 
 const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind === g.kind).map(([k, l]) => [k, l.name]), ['custom', t('customLadder')]];
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 function findLanes(g, count) {
-  const xs = Calc.lanes(baseOf(g), g.tone.dark, count), old = natural(g);
+  const xs = count ? Calc.lanes(baseOf(g), g.tone.dark, count) : Calc.steady(baseOf(g), g.tone.dark), old = natural(g);
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
   if (old.length !== xs.length) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
   g.auto = JSON.stringify(g.lanes);
   return xs.length;
 }
+let surelyOver = false; // the last gel that was looked at lies upside down, and turned over the ladder is certain
 const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse than none: if it is not certain, the user chooses first
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null) { // other: lanes that were possible too
   const profiles = g.lanes.map((l) => profileOf(g, l)), kinds = g.chosen || g.picked ? [g.kind] : ['protein', 'dna'], used = recall('ladder-protein'); // light bands: nearly always DNA, so a protein ladder must be a clear one; protein ladders look alike, so there an earlier choice counts
   const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: k === used }])), Calc.CURVE[kind]) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
-  if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - r.score >= Calc.K.upside; }
+  surelyOver = false;
+  if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - r.score >= Calc.K.upside; surelyOver = g.upside && over.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
   g.others = r.others;
   if (!r.key) return;
@@ -342,10 +344,23 @@ function render() {
   ({ crop: cropPanel, light: lightPanel, lanes: lanesPanel, bands: bandsPanel, notes: notesPanel, figure: figurePanel })[step](g);
   drawStage();
 }
+const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function go(s) {
   step = s; before = false; zoom = 1;
   const g = gel();
-  if ((s === 'lanes' || s === 'bands') && g && !g.lanes.length) { const old = snapshot(), n = findLanes(g, null); remembered(old); message = n ? ['lanesFound', { n }] : ['lanesNone']; } else message = null;
+  if ((s === 'lanes' || s === 'bands') && g && !g.lanes.length) {
+    const old = snapshot();
+    let n = findLanes(g, null);
+    let over = surelyOver && !g.turn && !turnedOver.has(g.id);
+    if (over) { // it stays turned only if there really is a protein ladder then
+      const asItWas = JSON.stringify(g), before = n;
+      turnedOver.add(g.id); quarter(g, 1); quarter(g, 1); n = findLanes(g, null);
+      over = g.kind === 'protein' && certain(g) && g.lanes.some((l) => l.ladder);
+      if (!over) { Object.assign(g, JSON.parse(asItWas)); n = before; }
+    }
+    remembered(old);
+    message = n ? [over ? 'lanesTurned' : 'lanesFound', { n }] : ['lanesNone'];
+  } else message = null;
   render();
 }
 function renderRack() {
