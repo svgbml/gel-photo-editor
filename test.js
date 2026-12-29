@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'figure', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'example', 'text']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -71,8 +71,9 @@ test('lanes left out or moved always give separate pieces', () => {
   assert.deepEqual(Calc.pieces([]).map((p) => [p.a, p.b]), [[0, 1]]);
 });
 test('the figure draws a line at every cut and escapes text', () => {
-  const lanes = (xs) => xs.map((x) => ({ x, text: '<b>', sizes: [] })), gel = { id: 'g', image: 'data:,', ratio: 0.7, pieces: [{ a: 0, b: 0.4, lanes: lanes([0.2]) }, { a: 0.6, b: 1, lanes: lanes([0.8]) }], notes: [{ kind: 'arrow', x: 0.5, y: 0.5, x2: 0.7, y2: 0.5 }, { kind: 'arrow', x: 0.7, y: 0.5, x2: 0.5, y2: 0.5 }], ladder: { side: 'left', marks: [{ y: 0.1, text: '10' }, { y: 0.11, text: '9' }] }, unit: 'kDa', title: 'A&B', colour: '#000', light: false };
+  const lanes = (xs) => xs.map((x) => ({ x, text: '<b>', sizes: [] })), gel = { id: 'g', image: 'data:,', ratio: 0.7, pieces: [{ a: 0, b: 0.4, lanes: lanes([0.2]) }, { a: 0.6, b: 1, lanes: lanes([0.8]) }], notes: [{ kind: 'arrow', x: 0.5, y: 0.5, x2: 0.7, y2: 0.5 }, { kind: 'arrow', x: 0.7, y: 0.5, x2: 0.5, y2: 0.5 }], ladders: [{ side: 'left', name: 'Some 1 kb', marks: [{ y: 0.1, text: '10' }, { y: 0.11, text: '9' }] }, { side: 'right', name: 'Other', marks: [{ y: 0.2, text: '77' }] }, { side: 'right', name: 'Third', marks: [{ y: 0.2, text: '66' }] }], unit: 'kDa', title: 'A&B', colour: '#000', light: false };
   const { svg, w } = Figure.build([gel], { width: 85, cols: 1, font: 8, angle: 'auto', letters: false, frame: true, sizes: true }, (s, size) => s.length * size * 0.55);
+  for (const x of ['Some', '1 kb', 'Other', 'Third', '77', '66']) assert.ok(svg.includes(`>${x}</text>`), x); const at = (x) => Number(svg.match(new RegExp(`x="([\\d.]+)"[^>]*>${x}</text>`))[1]); assert.ok(at('Third') > at('Other') && at('Other') > 60 && at('Third') < 85, 'the third stands outside the second');
   assert.equal(w, 85); assert.equal(svg.match(/class="cut"/g).length, 1); assert.ok(!svg.includes('<b>')); assert.ok(svg.includes('A&amp;B'));
   assert.equal(svg.match(/<polygon/g).length, 1, 'an arrow to a lane that is left out disappears');
 });
@@ -412,4 +413,27 @@ test('blue bands on a light gel are Coomassie, grey bands and a tinted gel are n
 test('a faint DNA ladder next to a very strong sample is still a ladder, if that is asked for', () => {
   const sizes = Ladders.neb1k.sizes, h = 1000, lane = Float64Array.from({ length: h }, (_, k) => sizes.reduce((n, s) => n + 0.05 * Math.exp(-(((k - 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8))) / 3) ** 2)), 0)), sample = Float64Array.from({ length: h }, (_, k) => Math.exp(-(((k - 400) / 3) ** 2))), key = (faint) => Calc.which([lane, sample], { neb1k: Ladders.neb1k }, Calc.CURVE.dna, faint).key;
   assert.ok(!key(false)); assert.equal(key(true), 'neb1k');
+});
+
+const wrongGel = require('./wrong-gel.js');
+test('what went wrong: overloaded and smear are told apart, and other lanes get no remark', () => {
+  for (const dark of [false, true]) {
+    const { base, xs, top } = wrongGel(dark), names = Trouble.measure(base, dark, xs, Calc.borders, top).map((m) => Trouble.name(m).join());
+    assert.deepEqual(names, ['', '', 'overload', 'smear', '', '', '', ''], `dark ${dark}`);
+  }
+});
+test('a ruler beside the gel and the dye front are not bands', () => {
+  const at = (...ys) => ys.map((y) => ({ y, rise: 0.1 })), ruler = at(0.1, 0.2, 0.299, 0.4, 0.502, 0.6, 0.7), front = () => at(0.88);
+  assert.deepEqual(Trouble.bands([ruler, at(0.3), at(0.3, 0.5)], false).map((l) => l.length), [0, 1, 2]);
+  assert.deepEqual(Trouble.bands([ruler, at(0.3), ruler], false).map((l) => l.length), [0, 1, 0]);
+  assert.equal(Trouble.bands([ruler, at(0.3)], false, [true])[0].length, 7); // a ladder keeps its bands
+  const band = [...ruler.map((p) => ({ ...p, rise: 0.01 })), { y: 0.45, rise: 0.5 }];
+  assert.equal(Trouble.bands([band, at(0.3)], false)[0].length, 8); // small ripples beside a real band are no ruler
+  const gel = () => [front(), at(0.4, 0.87), front(), at(0.5), at(0.89)];
+  assert.deepEqual(Trouble.bands(gel(), true).map((l) => l.length), [0, 1, 0, 1, 0]);
+  assert.deepEqual(Trouble.bands(gel(), false).map((l) => l.length), [1, 2, 1, 1, 1]); // with DNA those are primers, worth a remark
+});
+test('every explanation of a problem has a cause, a remedy and a known source, in both languages', () => {
+  assert.deepEqual(Object.keys(TEXT.nl.advice), Object.keys(TEXT.en.advice));
+  for (const T of [TEXT.nl, TEXT.en]) for (const [k, [why, how, ...from]] of Object.entries(T.advice)) { assert.ok(why && how && from.length, k); for (const f of from) assert.ok(ADVICE_SOURCES[f], f); }
 });

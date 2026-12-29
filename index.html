@@ -41,6 +41,7 @@
     <section id="table">
       <div id="steps" role="tablist"></div>
       <div class="row tools">
+        <button type="button" id="mode"></button>
         <span id="tip"></span>
         <button type="button" id="before" aria-pressed="false" data-t="before"></button>
         <button type="button" id="zoomOut">−</button><button type="button" id="zoomFit" data-t="zoomFit"></button><button type="button" id="zoomIn">+</button>
@@ -71,26 +72,31 @@
         <label class="check"><input type="checkbox" id="showOver"><span data-t="showOver"></span></label>
         <ul id="warnings"></ul>
       </div>
-      <div data-step="lanes" hidden>
-        <h2 data-t="lanes"></h2>
+      <div data-step="lanes check" hidden>
+        <h2 data-step="lanes" data-t="lanes"></h2>
+        <h2 data-step="check" data-t="check"></h2>
+        <p data-step="check" data-t="checkHint"></p>
         <div class="row"><button type="button" id="findLanes" class="act" data-t="findLanes"></button><label class="inline"><span data-t="laneCount"></span><input type="number" id="laneCount" min="1" max="60"></label></div>
         <div id="upside" class="row" hidden><span class="warn" data-t="upside"></span><button type="button" id="turnOver" data-t="turnOver"></button></div>
         <div id="rows" class="row" hidden><span class="warn" data-t="rows"></span><button type="button" id="splitRows" data-t="splitRows"></button></div>
-        <p class="dim" data-t="lanesHint"></p>
-        <ol id="laneList"></ol>
-        <div class="row"><button type="button" id="allLanes" data-t="allLanes"></button></div>
+        <p class="dim" data-step="lanes" data-t="lanesHint"></p>
+        <ol id="laneList" data-step="lanes"></ol>
+        <div class="row" data-step="lanes"><button type="button" id="allLanes" data-t="allLanes"></button></div>
+        <div data-step="check"><button type="button" id="fixFrame" data-t="fixFrame"></button></div>
+        <fieldset data-step="check"><legend data-t="ladderLanesTitle"></legend><div class="row" id="ladderLanes"></div></fieldset>
       </div>
-      <div data-step="bands" hidden>
-        <h2 data-t="bands"></h2>
+      <div data-step="check" hidden><div><h3 data-t="troubleTitle"></h3><p class="dim" data-t="troubleHint"></p><ul id="troubles" class="seen"></ul></div></div>
+      <div data-step="bands check" hidden>
+        <h2 data-step="bands" data-t="bands"></h2>
         <label class="field"><span data-t="ladder"></span><select id="ladder"></select></label>
         <div id="laneLadders"></div>
         <label class="field" id="customRow"><span data-t="custom"></span><input type="text" id="custom" inputmode="decimal"></label>
-        <label class="field"><span data-t="unit"></span><select id="unit"></select></label>
+        <label class="field" data-step="bands"><span data-t="unit"></span><select id="unit"></select></label>
         <div class="row"><button type="button" id="findLadder" class="act" data-t="findLadder"></button><button type="button" id="shiftUp" data-t="shiftUp"></button><button type="button" id="shiftDown" data-t="shiftDown"></button></div>
         <p id="ladderNote" class="warn"></p>
         <details><summary data-t="myLadders"></summary><p class="dim" data-t="myLaddersHint"></p><div id="myLadders"></div></details>
-        <div class="scroll"><table id="marks"></table></div>
-        <button type="button" id="saveSizes" data-t="saveSizes"></button>
+        <div class="scroll" data-step="bands"><table id="marks"></table></div>
+        <button type="button" id="saveSizes" data-step="bands" data-t="saveSizes"></button>
       </div>
       <div data-step="notes" hidden>
         <h2 data-t="notes"></h2>
@@ -99,8 +105,22 @@
         <label class="field"><span data-t="noteColour"></span><select id="noteColour"></select></label>
         <ul id="noteList"></ul>
       </div>
-      <div data-step="figure" hidden>
-        <h2 data-t="figure"></h2>
+      <div data-step="fill" hidden>
+        <h2 data-t="fill"></h2>
+        <p data-t="fillHint"></p>
+        <ol id="roles"></ol>
+        <label class="field"><span><span data-t="expect"></span> (<span id="expectUnit"></span>)</span><input type="text" id="expect" inputmode="decimal"></label>
+        <p class="dim" data-t="expectHint"></p>
+      </div>
+      <div data-step="verify" hidden>
+        <h2 data-t="verify"></h2>
+        <p data-t="verifyHint"></p>
+        <h3 data-t="remarksTitle"></h3>
+        <ul id="remarks" class="seen"></ul>
+        <label class="check"><input type="checkbox" id="verified"><span data-t="verified"></span></label>
+      </div>
+      <div data-step="figure verify" hidden>
+        <h2 data-step="figure" data-t="figure"></h2>
         <label class="field"><span data-t="gelTitle"></span><input type="text" id="gelTitle"></label>
         <label class="field"><span data-t="detail"></span><input type="text" id="detail"></label>
         <div class="pair"><label class="field"><span data-t="width"></span><select id="width"></select></label><label class="field"><span data-t="cols"></span><select id="cols"></select></label>
@@ -142,6 +162,7 @@
 <script src="ladders.js"></script>
 <script src="calc.js"></script>
 <script src="wells.js"></script>
+<script src="trouble.js"></script>
 <script src="figure.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>

@@ -1,6 +1,6 @@
 'use strict';
 // Draws the figure as SVG text, in millimetres. The screen, the PNG, the TIFF and the SVG file all come from here.
-// gel: { image (data address), ratio (height / width of the whole cut-out picture), pieces, lanes, notes, ladder: { marks, side } | null, unit, head, title, colour, light }
+// gel: { image (data address), ratio (height / width of the whole cut-out picture), pieces, lanes, notes, ladders: [{ marks, side, name }], unit, head, title, colour, light }
 //   The image holds the pieces next to each other, without gaps.
 // opt: { width, cols, font (points), angle: 'auto' | '0' | '45' | '90', letters, frame, sizes }
 const Figure = {
@@ -24,8 +24,14 @@ const Figure = {
   },
   panel(gel, width, letter, opt, measure) {
     const f = opt.font * 0.3528, { esc } = Figure, text = (s, x, y, o = '') => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${f.toFixed(3)}" ${o}>${esc(s)}</text>`, w = (s, bold) => measure(String(s), f, bold);
-    const marks = gel.ladder ? gel.ladder.marks.map((m) => ({ y: m.y, text: m.text })) : [], side = gel.ladder?.side;
-    const room = marks.length ? Math.max(...marks.map((m) => w(m.text)), w(gel.unit)) + 3 : 0, left = side === 'left' ? room : 0, right = side === 'right' ? room : 0;
+    // One column of sizes per kind of ladder, under the name of that ladder. The first on a side stands against the gel, the next one outside it.
+    const columns = gel.ladders.filter((c) => c.marks.length).map((c) => {
+      const words = String(c.name ?? '').split(' ').filter(Boolean), wide = Math.max(...c.marks.map((m) => w(m.text)), w(gel.unit), ...words.map((x) => w(x))), head = [];
+      for (const x of words) if (head.length && w(`${head.at(-1)} ${x}`) <= wide) head[head.length - 1] += ` ${x}`; else head.push(x);
+      return { ...c, head: [...head, gel.unit], room: wide + 3 };
+    });
+    let left = 0, right = 0;
+    for (const c of columns) if (c.side === 'right') { c.away = right; right += c.room; } else { c.away = left; left += c.room; }
     const share = gel.pieces.reduce((t, p) => t + p.b - p.a, 0), gaps = (gel.pieces.length - 1) * Figure.GAP;
     const shown = gel.pieces.flatMap((p) => p.lanes);
     let slack = 0, picW, scale, angle, up = 0, xs;
@@ -33,8 +39,9 @@ const Figure = {
       picW = Math.max(5, width - left - Math.max(right, slack, 0.2)); scale = (picW - gaps) / share;
       xs = shown.map((l) => Figure.across(gel.pieces, scale, l.x));
       const long = Math.max(0, ...shown.map((l) => w(l.text))), room = shown.map((l, i) => Math.min(i ? xs[i] - xs[i - 1] : 99, i < xs.length - 1 ? xs[i + 1] - xs[i] : 99)), tight = shown.some((l, i) => w(l.text) + f * 0.3 > room[i]);
-      angle = opt.angle !== 'auto' ? Number(opt.angle) : !tight ? 0 : Math.min(...room) > f * 1.5 ? 45 : 90;
+      angle = opt.angle !== 'auto' ? Number(opt.angle) : !tight ? 0 : Math.min(...room) > f * 1.5 && !right ? 45 : 90; // slanted names would run into a column on the right
       up = !shown.length ? 0 : angle === 0 ? f * 1.5 : angle === 45 ? (long + f) * 0.72 + f * 0.4 : long + f * 0.6;
+      up = Math.max(up, ...columns.map((c) => f * (0.45 + 1.15 * c.head.length)));
       slack = angle === 45 ? Math.max(0, ...shown.map((l, i) => xs[i] + (w(l.text) + f * 0.5) * 0.72 - picW)) : 0;
     }
     const picH = scale * gel.ratio, title = letter || gel.title ? f * 1.9 : 0, top = title + up + (shown.length ? 0 : f * 0.4), out = [], ink = gel.colour;
@@ -53,9 +60,9 @@ const Figure = {
       const x = left + xs[i], y = top - f * 0.45;
       out.push(angle === 0 ? text(l.text, x, y, 'text-anchor="middle"') : `<g transform="translate(${(x + f * (angle === 90 ? 0.35 : 0.15)).toFixed(2)} ${y.toFixed(2)}) rotate(${-angle})">${text(l.text, 0, 0)}</g>`);
     });
-    if (marks.length) {
-      const ys = marks.map((m) => top + m.y * picH), small = Math.min(1, Math.max(0.6, (picH - f * 0.9) / Math.max(1, marks.length - 1) / (f * 1.05))), put = Figure.spread(ys, f * 1.05 * small, top + f * 0.9, top + picH), edge = side === 'left' ? left : left + picW, d = side === 'left' ? -1 : 1, anchor = side === 'left' ? 'end' : 'start';
-      out.push(text(gel.unit, edge + d * 2.2, Math.min(top - f * 0.45, put[0] - f * 1.2), `text-anchor="${anchor}"`));
+    for (const { marks, side, away, head } of columns) {
+      const ys = marks.map((m) => top + m.y * picH), small = Math.min(1, Math.max(0.6, (picH - f * 0.9) / Math.max(1, marks.length - 1) / (f * 1.05))), put = Figure.spread(ys, f * 1.05 * small, top + f * 0.9, top + picH), d = side === 'right' ? 1 : -1, edge = d < 0 ? left - away : left + picW + away, anchor = d < 0 ? 'end' : 'start';
+      head.forEach((line, i) => out.push(text(line, edge + d * 2.2, top - f * (0.45 + 1.15 * (head.length - 1 - i)), `text-anchor="${anchor}"`)));
       marks.forEach((m, i) => {
         out.push(`<polyline points="${edge + d * 0.3},${ys[i].toFixed(2)} ${edge + d * 0.8},${ys[i].toFixed(2)} ${edge + d * 1.8},${put[i].toFixed(2)}" fill="none" stroke="#000" stroke-width="0.2"/>`);
         out.push(text(m.text, edge + d * 2.2, put[i] + f * 0.35 * small, `text-anchor="${anchor}"${small < 1 ? ` style="font-size:${(f * small).toFixed(3)}px"` : ''}`));

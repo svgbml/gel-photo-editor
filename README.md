@@ -13,7 +13,11 @@ Maakt van een gelfoto een figuur voor je labjournaal of verslag, voor agarosegel
 1. Download `Gel-Photo-Editor.html` bij [Releases](../../releases/latest).
 2. Dubbelklik op het bestand. Het opent in je browser.
 3. Sleep een of meer gelfoto's in het venster. Neem liefst de originele TIFF van je imager.
-4. Loop de zes tabbladen af, van *Uitsnede* tot *Figuur*, en sla het figuur op.
+4. Kijk na of het kader, de lanen en de ladderlaan kloppen. Het programma heeft de gel dan al rechtgezet.
+5. Kies per laan wat erin zit: monster, negatieve controle, positieve controle, leeg, of iets wat je zelf invult.
+6. Het programma zet de namen en de ladder erbij en snijdt de foto bij. Kijk het figuur en de meldingen na en sla het op.
+
+Wil je alles met de hand instellen, klik dan op *Alles zelf instellen*. Je krijgt dan zes tabbladen, van *Uitsnede* tot *Figuur*.
 
 Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 
@@ -28,6 +32,8 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Met één knop strak bijsnijden tot de lanen en banden
 - Een agarosegel met twee rijen slots herkennen en met één knop in twee gels splitsen
 - Zoeken welke lanen de ladder zijn en welke ladder het is; bij twijfel kies jij
+- De naam van de ladder boven de maten zetten, en meer dan één soort ladder in een gel aan
+- Per laan melden wat er mis lijkt: te veel geladen, een smeer (alleen DNA), een band in een lege laan of negatieve controle, of geen band in een positieve controle. Bij de meeste meldingen staan een mogelijke oorzaak, hoe je het voorkomt en de bron
 - Dertien DNA- en eiwitladders, of je eigen ladder, en de grootte van een band schatten
 - Aanvinken welke ladders je lab gebruikt; lijken twee ladders op elkaar, dan kiest het programma eerst uit deze
 - Pijlen, tekst en kaders
@@ -80,9 +86,21 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   | Ladderbanden met een verkeerde grootte | 11 | 6 | 68 | 68 |
 
   Bij SDS-PAGE klopt dus ruim een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt.
+- Een ladderlaan die nog niet als ladder is aangewezen, krijgt soms de melding dat er te veel is geladen. Die verdwijnt als je de laan als ladder aanwijst.
+- Meldingen over wat er mis is: Claude heeft 60 echte gels per laan op het oog beoordeeld. Met 40 daarvan zijn de grenzen ingesteld, de andere 20 zijn één keer getest. Twijfelgevallen telden niet mee.
+
+  | 20 testgels | Gevonden | Onterecht gemeld |
+  |---|---|---|
+  | Te veel geladen, agarose | 3 van 6 lanen | 0 |
+  | Smeer, agarose | 4 van 12 lanen | 0 |
+  | Te veel geladen, SDS-PAGE | 1 van 2 lanen | 1 |
+  | Band gezien in een lege laan, agarose | | 8 van 51 lanen |
+  | Band gezien in een lege laan, SDS-PAGE | | 2 van 21 lanen |
+
+  Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
-- 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
@@ -104,6 +122,7 @@ node --test        # tests
 node build.js      # maakt dist/Gel-Photo-Editor.html
 node look.js       # schermafbeeldingen in beide talen (heeft Playwright nodig)
 node look-gel.js   # werkt het programma door in een echte browser (heeft Playwright nodig)
+node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opslaan
 ```
 
 Nieuwe versie uitbrengen: verhoog `version` in `tool.js`, schrijf in `release-notes.md` wat er nieuw is en start bij *Actions* de workflow *Release*.

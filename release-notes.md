@@ -1,7 +1,4 @@
-- Vindt de lanen van agarosegels vaker goed: op 51 gels die niet zijn gebruikt om het programma te maken, klopten alle lanen bij 48 (versie 1.8.0: 41). Een klein getraind netwerk zoekt de slots op en zet daar de lanen op, ook bij lege slots.
-- Nieuwe knop Strak bijsnijden bij Uitsnede: het kader gaat tot net buiten de lanen en banden. Kijk daarna of er geen zwakke band is weggevallen. Met Ongedaan maken krijg je het oude kader terug.
-- Herkent vaker dat een agarosegel twee rijen slots heeft.
-- Vult minder vaak verkeerde laddermaten in. Is de onderste band te zwak om zeker te zijn, dan kies jij de ladder.
-- Herkent zwakke DNA-ladders beter als de monsters veel sterker zijn.
-- Ziet blauwe banden op een lichte gel altijd als eiwit.
-- Een foto openen duurt iets langer, omdat het programma ook de slots zoekt.
+- Nieuwe route in drie stappen: gel, lanen en ladder nakijken, per laan kiezen wat erin zit (monster, negatieve of positieve controle, leeg, of zelf invullen), en het figuur nakijken en opslaan. De zes tabbladen vind je onder Alles zelf instellen.
+- Meldt wat er mis lijkt met een gel, met een mogelijke oorzaak, hoe je het voorkomt en de bron: te veel geladen, een smeer, een band in een negatieve controle of geen band in een positieve controle. Veel gevallen worden gemist, dus kijk zelf ook.
+- De naam van de ladder staat boven de maten.
+- Werkt met meer dan één soort ladder in dezelfde gel; elke soort krijgt een eigen kolom met maten.

@@ -25,6 +25,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   const draw = async (x, y, x2, y2) => { await page.mouse.move(...await at(x, y)); await page.mouse.down(); await page.mouse.move(...await at((x + x2) / 2, (y + y2) / 2)); await page.mouse.move(...await at(x2, y2)); await page.mouse.up(); };
   const save = async (button, name) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click(button)]); await d.saveAs(dir + name); return fs.readFileSync(dir + name); };
 
+  await page.evaluate(() => remember('guide', false)); // this walk goes through the tabs; look-guide.js does the guided route
   await page.setInputFiles('#files', { name: 'gel.tif', mimeType: 'image/tiff', buffer: tiff(Example.agarose()) });
   await page.waitForSelector('#work:not([hidden])');
   assert.ok(await page.isChecked('#kindDna'), 'light bands on dark are taken for agarose');
