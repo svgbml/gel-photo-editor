@@ -49,7 +49,9 @@ input[type=checkbox], input[type=radio] { width:18px; height:18px; flex:none; ma
 #bar { display:flex; flex-wrap:wrap; gap:.5rem .9rem; align-items:center; padding:.5rem .9rem; background:var(--paper); border-bottom:1px solid var(--rule) }
 #bar .end { margin-left:auto }
 #bar select { width:auto }
-#status { flex:1 1 10rem; color:var(--dim); font-size:.92rem; overflow-wrap:anywhere }
+/* A long message hangs over the gel instead of pushing the page down. */
+.say { flex:1 1 10rem; position:relative; height:2.7rem }
+#status { position:absolute; inset:0 0 auto; min-height:100%; z-index:6; display:flex; align-items:center; max-width:none; color:var(--dim); background:var(--paper); font-size:.92rem; line-height:1.35; overflow-wrap:anywhere; border-radius:0 0 6px 6px }
 #update { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; padding:.6rem .9rem; background:var(--wash) }
 main { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto }
 
@@ -76,7 +78,18 @@ main { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto 
 #sheet { position:relative; margin:auto; flex:none }
 #photo { width:100%; height:100%; display:block }
 #overlay { position:absolute; inset:0; width:100%; height:100%; overflow:visible; cursor:crosshair }
-#overlay.grab, #overlay .handle { touch-action:none }
+#stage, #overlay { touch-action:pan-x pan-y }
+#overlay.grab, #overlay .handle, #overlay .grip { touch-action:none }
+.grip { stroke:transparent; stroke-width:14; fill:none; pointer-events:stroke; vector-effect:non-scaling-stroke; cursor:ns-resize } .grip.any { cursor:move }
+text.grip { fill:transparent; stroke:none; pointer-events:all }
+.grip:focus-visible { outline:none; stroke:var(--lamp); stroke-opacity:.45 }
+.picked.band { stroke:#fff; stroke-width:3 } .lane.picked rect:first-child { fill-opacity:.3; stroke-width:2.5; stroke-opacity:1 }
+#lens { position:fixed; z-index:8; pointer-events:none; border:2px solid var(--lamp); border-radius:50%; width:150px; height:150px }
+#split { flex:1 1 8rem; max-width:14rem }
+#table:fullscreen { background:var(--wall) }
+.last { text-align:left; font-size:.88rem }
+.thumbRow[draggable=true] { cursor:grab } .thumbRow.over { outline:2px dashed var(--act); outline-offset:2px }
+#noteList input { flex:1 }
 #figure { margin:auto; background:#fff }
 #figure svg { display:block }
 .shade { fill:#0e0d11; fill-opacity:.62; pointer-events:none }

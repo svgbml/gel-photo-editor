@@ -63,7 +63,7 @@ function setTone(g, fresh) { // chooses the settings that suit the photo; the co
 async function addPhoto(name, raw, bytes, quad = null) {
   const id = nextId++, pic = Calc.picture(raw), sha = crypto.subtle && bytes ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('') : '';
   photos.set(id, { name, bytes, pic, sha });
-  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], noteColour: 'auto', title: '', detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, capture: '' };
+  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, capture: '' };
   g.quad = quad ?? whole(g);
   setTone(g, true);
   setKind(g, g.tone.dark ? 'protein' : 'dna');
@@ -74,7 +74,7 @@ function setKind(g, kind) {
   g.unit = kind === 'dna' ? 'bp' : 'kDa';
   for (const l of g.lanes) l.key = '';
   g.ladder = recall('ladder-' + kind, kind === 'dna' ? 'gr1k' : 'prplus');
-  g.custom = recall('custom-' + kind, '');
+  g.custom = recall('custom-' + kind, ''); g.customName = recall('customName-' + kind, '');
   for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
 // The gel in the photo, turned along with it. Undo gives the whole photo back.
@@ -107,7 +107,7 @@ async function decode(name, bytes) {
 }
 async function open(files) {
   say('busy');
-  const old = snapshot(), problems = [], done = [], fresh = [];
+  const old = snapshot(), problems = [], done = [], fresh = [], first = !S.gels.length;
   for (const file of files) {
     try {
       if (/\.gelproject$/i.test(file.name)) { await openProject(await file.text(), file.name); return; }
@@ -120,6 +120,7 @@ async function open(files) {
   if (done.length) {
     step = 'crop'; zoom = 1; remembered(old);
     const flat = snapshot(), turned = fresh.map(findGel).at(-1);
+    if (first) S.fig = { ...S.fig, ...pick(recall('fig-' + fresh[0].kind), S.fig) };
     remembered(flat);
     if (turned !== null) done.push(Math.abs(turned) < 0.05 ? ['framed'] : ['framedTurned', { deg: num(turned, 1) }]);
     if (recall('guide', true)) { now = fresh[0].id; go('check'); if (problems.length) say(...problems[0]); return; }
@@ -132,8 +133,9 @@ async function open(files) {
 const base64 = (bytes) => { let s = ''; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 // Files are named after the gel: its title, or else the name of the photo.
+const safeName = (s) => s.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).trim();
 function fileName(what, ending) {
-  const g = S.gels[0], own = (g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, ''))).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).trim();
+  const g = S.gels[0], own = safeName(g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, '')));
   return `${[own, S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
 }
 function saveProject() {
@@ -226,8 +228,8 @@ const natural = (g) => [...g.lanes].sort((a, b) => a.x - b.x);
 const numberOf = (g, l) => natural(g).indexOf(l) + 1;
 const ladderOf = (g, l) => l?.key || g.ladder; // a lane can have another ladder than the rest of the gel
 const sizesOf = (g, l) => (ladderOf(g, l) === 'custom' ? [...new Set(sizeList(g.custom))].sort((a, b) => b - a) : Ladders[ladderOf(g, l)]?.sizes ?? []);
-const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? t('customLadder') : Ladders[ladderOf(g, l)]?.name ?? '');
-const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind === g.kind).map(([k, l]) => [k, l.name]), ['custom', t('customLadder')]];
+const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? g.customName || t('customLadder') : Ladders[ladderOf(g, l)]?.name ?? '');
+const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind === g.kind).map(([k, l]) => [k, l.name]), ...ownList().filter((o) => o.kind === g.kind).map((o) => [`own:${o.name}`, o.name]), ['custom', t('customLadder')]];
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder
@@ -410,8 +412,8 @@ function columnsOf(g, shown, withMarks) {
   const side = (s, i) => (sets.length === 1 ? at(s) === 1 && shown.length > 1 : sets.length === 2 ? at(s) > at(sets[1 - i]) : at(s) > 0.5) ? 'right' : 'left';
   return sets.map((s, i) => ({ side: side(s, i), name: (s.mark === 'M' ? '' : s.mark + ' ') + s.name, marks: s.lane.marks.filter((m) => m.size).sort((a, b) => a.y - b.y).map((m) => ({ y: m.y, text: show(g, m.size) })) }));
 }
-function figureOf(most) {
-  const gels = S.gels.map((g) => {
+function figureOf(most, list = S.gels) {
+  const gels = list.map((g) => {
     const image = composed(g, most), pieces = Calc.pieces(g.lanes), shown = pieces.flatMap((p) => p.lanes), withMarks = laddersOf(g), light = lightOnDark(g);
     const lanes = new Map(shown.map((l) => [l, { x: l.x, text: labelOf(g, l), sizes: l.ladder ? [] : l.marks.map((m) => ({ y: m.y, half: 0.008, text: sizeText(g, l, m) })) }]));
     return {
@@ -427,8 +429,8 @@ function photoDpi() { // the lowest resolution of the photos at the size they ha
   const cols = Math.min(S.fig.cols, S.gels.length), each = (S.fig.width - (cols - 1) * 6) / cols;
   return Math.round(Math.min(...S.gels.map((g) => Calc.frameSize(g.quad)[0] * Calc.pieces(g.lanes).reduce((s, p) => s + p.b - p.a, 0) / (each * 0.9 / 25.4))));
 }
-async function drawn() { // the figure as pixels
-  const f = figureOf(6000), k = S.fig.dpi / 25.4;
+async function drawn(list) { // the figure as pixels
+  const f = figureOf(6000, list), k = S.fig.dpi / 25.4;
   return raster(f.svg, Math.round(f.w * k), Math.round(f.h * k));
 }
 const pngOf = async (c) => Calc.pngWithDpi(fromBase64(c.toDataURL('image/png').split(',')[1]), S.fig.dpi);
@@ -446,10 +448,10 @@ async function saveFigure(kind) {
   safe = snapshot();
   say('saved', { name });
 }
-function captionText() {
-  const parts = S.gels.map((g, i) => {
+function captionText(list = S.gels) {
+  const parts = list.map((g, i) => {
     const pieces = Calc.pieces(g.lanes), bits = [], tone = g.tone;
-    const head = [S.gels.length > 1 && S.fig.letters ? `(${String.fromCharCode(65 + i)})` : '', [g.title, g.detail].filter(Boolean).join(', ')].filter(Boolean).join(' ');
+    const head = [list.length > 1 && S.fig.letters ? `(${String.fromCharCode(65 + i)})` : '', [g.title, g.detail].filter(Boolean).join(', ')].filter(Boolean).join(' ');
     if (head) bits.push(head + '.');
     const sets = ladderSets(g).filter((s) => s.lanes.some((l) => laddersOf(g).includes(l)));
     if (sets.length) bits.push(sets.map((s) => t('cap_ladder', { mark: s.mark, name: s.name, unit: g.unit })).join('; ') + '.');
@@ -509,6 +511,9 @@ function render() {
   $('tip').textContent = t('tip_' + step);
   $('before').hidden = step === 'crop' || view() === 'figure';
   $('before').setAttribute('aria-pressed', before);
+  $('full').title = t('full'); $('full').setAttribute('aria-label', t('full'));
+  $('split').hidden = !before || $('before').hidden; $('split').setAttribute('aria-label', t('split')); $('split').title = t('split');
+  $('shortcuts').replaceChildren(...TEXT[lang].shortcuts.map(([k, what]) => el('tr', {}, el('td', {}, el('b', {}, k)), el('td', {}, what))));
   $('zoomIn').hidden = $('zoomOut').hidden = $('zoomFit').hidden = view() === 'figure';
   const list = guided() ? GUIDE : STEPS, i = list.indexOf(step), other = step === 'fill' && S.gels.find((k) => k !== g && !k.done);
   $('next').hidden = i === list.length - 1;
@@ -518,7 +523,7 @@ function render() {
 }
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function go(s) {
-  step = s; before = false; zoom = 1; aim = null;
+  step = s; before = false; zoom = 1; aim = null; chosen = null; many.clear(); hideLens();
   const g = gel();
   if (g && s !== 'crop' && g.loose && String(g.tightened) === String(g.quad) && s === 'check') { const old = snapshot(); moveFrame(g, g.loose); setTone(g); g.loose = null; remembered(old); } // the wells back in sight
   if (['lanes', 'bands', ...GUIDE].includes(s) && g && !g.lanes.length) {
@@ -536,12 +541,21 @@ function go(s) {
   } else message = null;
   render();
 }
+let carried = null; // the gel that is being dragged to another place in the figure
 function renderRack() {
   $('thumbs').replaceChildren(...S.gels.map((g, i) => {
     const small = kept(`thumb ${JSON.stringify(g.tone)} ${flatKey(g, 160)}`, () => { const b = baseOf(g, 160); return toCanvas(document.createElement('canvas'), Calc.paint(b, g.tone), b.w, b.h).toDataURL(); });
     const b = el('button', { type: 'button', className: 'thumb', onclick: () => { now = g.id; zoom = 1; if (guided()) go(g.done ? step : 'check'); else render(); } }, el('img', { src: small, alt: '' }), el('span', {}, `${String.fromCharCode(65 + i)}  ${g.title || g.name}`));
     b.setAttribute('aria-current', g.id === now);
     const row = el('div', { className: 'thumbRow' }, b);
+    if (S.gels.length > 1) {
+      row.draggable = true; row.title = t('gelDrag');
+      row.ondragstart = (e) => { carried = g.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); };
+      row.ondragend = () => { carried = null; };
+      row.ondragover = (e) => { if (carried === null || carried === g.id) return; e.preventDefault(); row.classList.add('over'); };
+      row.ondragleave = () => row.classList.remove('over');
+      row.ondrop = (e) => { if (carried === null) return; e.preventDefault(); row.classList.remove('over'); const from = S.gels.findIndex((k) => k.id === carried); change(() => { S.gels.splice(i, 0, S.gels.splice(from, 1)[0]); }); };
+    }
     const tools = el('div', { className: 'row' });
     if (i) tools.append(button('↑', t('gelEarlier', { name: g.name }), () => change(() => { S.gels.splice(i - 1, 0, S.gels.splice(i, 1)[0]); })));
     tools.append(button('×', t('removeGel', { name: g.name }), () => change(() => { S.gels = S.gels.filter((x) => x.id !== g.id); if (now === g.id) now = S.gels[0]?.id ?? null; })));
@@ -601,7 +615,8 @@ function lanesPanel(g) {
     up.disabled = !i; down.disabled = i === g.lanes.length - 1;
     return el('li', { className: l.show ? '' : 'off' }, check, el('b', {}, String(n)), name, el('label', { className: 'mini' }, lad, t('laneLadder')), up, down, button('×', t('laneRemove', { n }), () => change(() => { g.lanes.splice(i, 1); })));
   }));
-  if (step === 'lanes') perLanePanel(g);
+  if (step === 'lanes') { perLanePanel(g); bulkPanel(g); }
+  $('evenLanes').disabled = g.lanes.length < 3;
   $('allLanes').disabled = !g.lanes.length || (g.lanes.every((l) => l.show) && natural(g).every((l, i) => l === g.lanes[i]));
 }
 function checkPanel(g) {
@@ -611,7 +626,7 @@ function checkPanel(g) {
   $('ladderLanes').replaceChildren(...natural(g).map((l, i) => { const b = button(String(i + 1), t('ladderLane', { n: i + 1 }), () => { change(() => setRole(g, l, l.ladder ? '' : 'ladder')); $('ladderLanes').children[i]?.focus(); }); b.setAttribute('aria-pressed', l.ladder); return b; }));
 }
 function fillPanel(g) {
-  perLanePanel(g);
+  perLanePanel(g); bulkPanel(g);
   $('expect').value = g.expect; $('expectUnit').textContent = g.unit;
   $('roles').replaceChildren(...natural(g).map((l, i) => {
     const n = i + 1, role = roleOf(l), pick = el('select', {}, ...['sample', 'neg', 'pos', 'own', 'empty', 'ladder'].map((r) => el('option', { value: r }, t('role_' + r)))), name = el('input', { type: 'text', value: l.name, placeholder: role === 'own' ? t('ownHint') : labelOf(g, l) });
@@ -632,7 +647,7 @@ function verifyPanel(g) {
   $('verified').checked = verified === snapshot();
   allowSave();
 }
-function allowSave() { for (const id of ['savePng', 'saveTiff', 'saveSvg', 'copy']) $(id).disabled = step === 'verify' && !$('verified').checked; }
+function allowSave() { for (const id of ['savePng', 'saveTiff', 'saveSvg', 'copy', 'saveEach']) $(id).disabled = step === 'verify' && !$('verified').checked; }
 function pasteNames(e, g, lanes, i) { // a list, one name per lane
   const list = (e.clipboardData?.getData('text') ?? '').replace(/\r/g, '').replace(/\n+$/, '').split(/[\n\t]/);
   if (list.length < 2) return;
@@ -642,18 +657,19 @@ function pasteNames(e, g, lanes, i) { // a list, one name per lane
 function bandsPanel(g) {
   curvePanel(g);
   const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
-  options('ladder', ladderKinds(g), g.ladder);
+  options('ladder', ladderKinds(g), ladderValue(g, g.ladder));
   $('myLadders').replaceChildren(...['dna', 'protein'].map((kind) => el('fieldset', {}, el('legend', {}, t(kind === 'dna' ? 'kindDna' : 'kindProtein')), ...Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => {
     const check = el('input', { type: 'checkbox', value: k, checked: recall('my-ladders', []).includes(k) });
     return el('label', { className: 'check' }, check, el('span', {}, l.name));
   }))));
   $('laneLadders').replaceChildren(...(ladders.length < 2 ? [] : ladders.map((l) => {
     const s = el('select', {}, ...ladderKinds(g).map(([value, name]) => el('option', { value }, name)));
-    s.value = ladderOf(g, l);
-    s.onchange = () => change(() => { l.key = s.value === g.ladder ? '' : s.value; findLadder(g, l); });
+    s.value = ladderValue(g, ladderOf(g, l));
+    s.onchange = () => change(() => { const key = takeOwn(g, s.value); l.key = key === g.ladder ? '' : key; findLadder(g, l); });
     return el('label', { className: 'field' }, el('span', {}, t('ladderOfLane', { n: numberOf(g, l) })), s);
   })));
   $('customRow').hidden = g.ladder !== 'custom' && !ladders.some((l) => l.key === 'custom'); $('custom').value = g.custom;
+  $('ownRow').hidden = $('customRow').hidden; $('customName').value = g.customName; $('customForget').hidden = !ownOf(g);
   options('unit', (g.kind === 'dna' ? ['bp', 'kb'] : ['kDa']).map((u) => [u, u]), g.unit);
   $('findLadder').disabled = !ladders.length || sizes.length < 2;
   const found = ladders[0]?.marks.filter((m) => m.size).length ?? 0;
@@ -678,7 +694,7 @@ function notesPanel(g) {
   $('pens').replaceChildren(...['arrow', 'text', 'box'].map((p) => { const b = el('button', { type: 'button', onclick: () => { pen = p; render(); if (p === 'text') $('noteText').focus(); } }, t('pen_' + p)); b.setAttribute('aria-pressed', pen === p); return b; }));
   $('noteText').parentElement.hidden = pen !== 'text';
   options('noteColour', ['auto', ...Object.keys(COLOURS)].map((c) => [c, t('colour_' + c)]), g.noteColour);
-  $('noteList').replaceChildren(...g.notes.map((n, i) => { const name = t('pen_' + n.kind) + (n.text ? ` “${n.text}”` : ` ${i + 1}`); return el('li', {}, el('span', {}, name), button('×', t('noteRemove', { name }), () => change(() => { g.notes.splice(i, 1); }))); }));
+  $('noteList').replaceChildren(...g.notes.map((n, i) => { const name = t('pen_' + n.kind) + (n.text ? ` “${n.text}”` : ` ${i + 1}`); const words = n.kind === 'text' ? el('input', { type: 'text', value: n.text }) : el('span', {}, name); if (n.kind === 'text') { words.setAttribute('aria-label', t('noteEdit', { n: i + 1 })); words.onchange = () => change(() => { if (words.value.trim()) n.text = words.value.trim(); }); } return el('li', {}, words, button('×', t('noteRemove', { name }), () => change(() => { g.notes.splice(i, 1); }))); }));
 }
 function figurePanel(g) {
   allowSave();
@@ -690,6 +706,7 @@ function figurePanel(g) {
   $('letters').checked = f.letters; $('frame').checked = f.frame; $('sizes').checked = f.sizes;
   if (!captionEdited) $('caption').value = captionText();
   $('report').value = reportText();
+  $('saveEach').hidden = S.gels.length < 2; lastPanel(g);
 }
 
 // ---------- the stage ----------
@@ -711,10 +728,15 @@ function drawStage() {
   if (step === 'crop') {
     const v = viewOf(g), small = kept(`whole ${g.id} ${g.turn} ${g.flip}`, () => Calc.cut(v, whole(g), PREVIEW)), tone = photos.get(g.id).pic.bits > 8 ? { ...PLAIN, ...Calc.autoLevels(planesOf(small), g.tone.dark) } : PLAIN; // 16 bits looks black without contrast
     toCanvas(c, Calc.paint(planesOf(small), tone), small.w, small.h);
-  } else if (before) { const f = flatOf(g); toCanvas(c, Calc.paint(planesOf(f), PLAIN), f.w, f.h); } else {
+  } else {
     const b = baseOf(g), rgba = Calc.paint(b, g.tone);
     if (step === 'light' && $('showOver').checked) { const m = overOf(g).mask; for (let i = 0; i < m.length; i++) if (m[i]) { rgba[i * 4] = 255; rgba[i * 4 + 1] = 40; rgba[i * 4 + 2] = 90; } }
     toCanvas(c, rgba, b.w, b.h);
+    if (before) { // the photo without edits, up to the line
+      const f = flatOf(g), p = c.getContext('2d'), x = Math.round(Number($('split').value) / 100 * f.w);
+      if (x) p.drawImage(toCanvas(document.createElement('canvas'), Calc.paint(planesOf(f), PLAIN), f.w, f.h), 0, 0, x, f.h, 0, 0, x, f.h);
+      p.fillStyle = '#fff'; p.fillRect(x - scale(), 0, 2 * scale(), f.h);
+    }
   }
   const box = $('stage'), k = Math.min((box.clientWidth - 24) / c.width, (box.clientHeight - 24) / c.height) * zoom;
   $('sheet').style.width = `${Math.max(40, c.width * k)}px`; $('sheet').style.height = `${Math.max(40, c.height * k)}px`;
@@ -740,7 +762,7 @@ function drawOverlay() {
   } else if (!before) {
     const xs = g.lanes.map((l) => l.x), wide = (text) => measure(text, 12.5, true), names = view() === 'names' ? new Map(g.lanes.map((l) => { const [a, b] = Calc.borders(xs, l.x); return [l, Figure.lines(labelOf(g, l), (b - a) * W / s - 6, wide)]; })) : null, upright = names && [...names.values()].includes(null);
     if (['lanes', 'bands', 'names'].includes(view())) for (const l of g.lanes) {
-      const [a, b] = Calc.borders(xs, l.x), n = numberOf(g, l), i = g.lanes.indexOf(l), group = svg('g', { class: `lane${l.show ? '' : ' off'}${l.ladder ? ' ladder' : ''}` });
+      const [a, b] = Calc.borders(xs, l.x), n = numberOf(g, l), i = g.lanes.indexOf(l), group = svg('g', { class: `lane${l.show ? '' : ' off'}${l.ladder ? ' ladder' : ''}${view() === 'lanes' && isChosen(l) ? ' picked' : ''}` });
       group.append(svg('rect', { x: a * W + 1.5 * s, y: 0, width: Math.max(1, (b - a) * W - 3 * s), height: H }));
       if (view() === 'lanes') { group.append(svg('line', { x1: l.x * W, x2: l.x * W, y1: 0, y2: H })); const h = svg('rect', { x: l.x * W - 11 * s, y: 4 * s, width: 22 * s, height: 22 * s, rx: 3 * s, class: 'handle', 'data-h': 'l' + i, tabindex: 0, role: 'button', 'aria-label': t('laneAt', { n }) }); group.append(h); }
       group.append(svg('text', { x: l.x * W, y: 20 * s, 'font-size': 13 * s, 'text-anchor': 'middle', class: 'number' }, String(n)));
@@ -749,12 +771,17 @@ function drawOverlay() {
       kids.push(group);
       if (view() === 'bands') for (const m of l.marks) {
         const r = Math.min((b - a) * W * 0.42, 40 * s);
-        kids.push(svg('line', { x1: l.x * W - r, x2: l.x * W + r, y1: m.y * H, y2: m.y * H, class: l.ladder ? 'band known' : 'band' }));
+        kids.push(svg('line', { x1: l.x * W - r, x2: l.x * W + r, y1: m.y * H, y2: m.y * H, class: `band${l.ladder ? ' known' : ''}${chosen === m ? ' picked' : ''}` }), svg('line', { x1: l.x * W - r, x2: l.x * W + r, y1: m.y * H, y2: m.y * H, class: 'grip', 'data-h': `b${i},${l.marks.indexOf(m)}`, tabindex: 0, role: 'button', 'aria-label': t('bandAt', { n: l.marks.indexOf(m) + 1, lane: n }) }));
         kids.push(svg('text', { x: l.x * W, y: m.y * H - 4 * s, 'font-size': 12 * s, 'text-anchor': 'middle', class: 'size' }, l.ladder ? (m.size ? show(g, m.size) : '?') : sizeText(g, l, m)));
       }
     }
     if (['lanes', 'bands'].includes(view())) for (const k of ['top', 'front']) if (g[k] !== null) kids.push(svg('line', { x1: 0, x2: W, y1: g[k] * H, y2: g[k] * H, class: 'aim' }), svg('text', { x: 4 * s, y: g[k] * H - 4 * s, 'font-size': 12 * s, class: 'size' }, t('line_' + k)));
-    if (view() === 'notes') for (const n of g.notes) kids.push(...noteShape(n, W, H, s, COLOURS[g.noteColour] ?? (lightOnDark(g) ? '#fff' : '#000')));
+    if (view() === 'notes') g.notes.forEach((n, i) => {
+      const name = t('pen_' + n.kind) + (n.text ? ` “${n.text}”` : ` ${i + 1}`), grip = { class: 'grip any', 'data-h': 'n' + i, tabindex: 0, role: 'button', 'aria-label': t('noteAt', { name }) }, [x1, y1, x2, y2] = [n.x * W, n.y * H, n.x2 * W, n.y2 * H];
+      kids.push(...noteShape(n, W, H, s, COLOURS[g.noteColour] ?? (lightOnDark(g) ? '#fff' : '#000')));
+      kids.push(n.kind === 'text' ? svg('text', { x: x1, y: y1, 'font-size': 16 * s, 'dominant-baseline': 'middle', ...grip }, n.text) : n.kind === 'box' ? svg('rect', { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), ...grip }) : svg('line', { x1, y1, x2, y2, ...grip }));
+      if (chosen === n) { if (n.kind === 'text') kids.push(svg('rect', { x: x1 - 4 * s, y: y1 - 12 * s, width: measure(n.text, 16) * s + 8 * s, height: 24 * s, class: 'guide', fill: 'none' })); else kids.push(handle(`n${i}a`, x1, y1, t('noteStart', { name })), handle(`n${i}b`, x2, y2, t('noteEnd', { name }))); }
+    });
   }
   o.replaceChildren(...kids);
 }
@@ -782,7 +809,8 @@ let drag = null;
 $('overlay').addEventListener('pointerdown', (e) => {
   const g = gel();
   if (!g || before || e.button) return;
-  const [x, y] = place(e), id = e.target.dataset?.h;
+  const [x, y] = place(e), id = e.target.dataset?.h, thing = id && step !== 'crop' ? thingAt(g, id) : null;
+  chosen = thing;
   if (step === 'crop') {
     const v = viewOf(g), p = [x * v.w, y * v.h];
     hold();
@@ -790,7 +818,14 @@ $('overlay').addEventListener('pointerdown', (e) => {
   } else if (view() === 'lanes') {
     if (!id) return;
     hold();
-    drag = { id, lane: g.lanes[Number(id.slice(1))] };
+    drag = { id, lane: thing, pick: e.shiftKey || $('several').checked, x, was: g.lanes.map((l) => l.x) };
+  } else if (view() === 'bands') {
+    if (!id) return;
+    hold();
+    drag = { id, mark: thing };
+  } else if (view() === 'notes' && thing) {
+    hold();
+    drag = { id, old: { ...thing }, x, y };
   } else if (view() === 'notes' && pen !== 'text') {
     hold();
     const n = { kind: pen, x, y, x2: x, y2: y, text: '' };
@@ -799,6 +834,7 @@ $('overlay').addEventListener('pointerdown', (e) => {
   } else return;
   e.preventDefault();
   $('overlay').setPointerCapture(e.pointerId);
+  if (step !== 'crop') drawOverlay();
 });
 $('overlay').addEventListener('pointermove', (e) => {
   if (!drag) return;
@@ -809,7 +845,16 @@ $('overlay').addEventListener('pointermove', (e) => {
     cropPanel(g); drawOverlay();
     return;
   }
-  if (drag.lane) drag.lane.x = Calc.clamp(x, 0.002, 0.998);
+  if (drag.lane) {
+    if (!drag.moved && drag.pick && Math.abs(x - drag.x) * $('overlay').clientWidth < 4) return; // still a click
+    drag.moved = true; g.lanes.forEach((l, i) => { l.x = drag.was[i]; });
+    shiftLanes(chosenLanes(g, drag.lane), x - drag.x);
+  } else if (drag.mark) drag.mark.y = y;
+  else if (drag.old) {
+    const o = drag.old, dx = x - drag.x, dy = y - drag.y, end = drag.id.at(-1);
+    if (end !== 'b') { chosen.x = o.x + dx; chosen.y = o.y + dy; }
+    if (end !== 'a') { chosen.x2 = o.x2 + dx; chosen.y2 = o.y2 + dy; }
+  }
   else if (drag.note) { drag.note.x2 = x; drag.note.y2 = y; } else {
     const v = viewOf(g), p = [x * v.w, y * v.h], d = [p[0] - drag.from[0], p[1] - drag.from[1]];
     if (drag.id === 'move') g.quad = drag.quad.map(([a, b]) => [a + d[0], b + d[1]]);
@@ -820,28 +865,31 @@ $('overlay').addEventListener('pointermove', (e) => {
       g.quad = [at(l, top), at(r, top), at(r, b), at(l, b)];
     } else g.quad = pulled(g, drag.quad, drag.id, p);
   }
+  if (drag.id !== 'move' && !drag.lane) showLens(e, drag.mark ? 'y' : '');
   drawOverlay();
 });
 const stop = () => {
   if (!drag) return;
   const g = gel(), d = drag;
-  drag = null;
+  drag = null; hideLens();
   if (d.id === 'turn') return turned(g);
   if (d.quad) {
     const q = g.quad;
     if (!Calc.convex(q) || Math.min(...Calc.frameSize(q)) < 12) g.quad = d.quad; else { g.quad = d.quad; moveFrame(g, q, d.quad); setTone(g); }
   }
   if (d.note && Math.hypot(d.note.x2 - d.note.x, d.note.y2 - d.note.y) < 0.012) g.notes.pop();
+  if (d.lane && d.pick && !d.moved) { if (!many.delete(d.lane)) many.add(d.lane); chosen = null; }
   if (d.lane) g.lanes = order(g);
-  letGo();
+  if (d.note && g.notes.includes(d.note)) chosen = d.note;
+  letGo(); refocus();
 };
 // A lane that is dragged past its neighbour changes place in the list too, unless the person chose an order.
 function order(g) { const before = JSON.parse(held).gels.find((k) => k.id === g.id).lanes.map((l) => l.x), sorted = before.every((x, i) => !i || x >= before[i - 1]); return sorted ? natural(g) : g.lanes; }
 // A single click adds something. A finger that scrolls the page does not count as a click.
 $('overlay').addEventListener('click', (e) => {
   const g = gel(), [x, y] = place(e);
-  if (g && aim && !before) { const what = aim; aim = null; say(null); change(() => { g[what] = Calc.clamp(y, 0, 1); }); return; }
-  if (!g || before || e.target.dataset?.h) return;
+  if (g && aim && !before && !panned) { const what = aim; aim = null; hideLens(); say(null); change(() => { g[what] = Calc.clamp(y, 0, 1); }); return; }
+  if (!g || before || panned || e.target.dataset?.h) return;
   if (view() === 'bands') addBand(g, x, y);
   else if (step === 'fill') { const xs = g.lanes.map((l) => l.x), at = natural(g).findIndex((l) => { const [a, b] = Calc.borders(xs, l.x); return x >= a && x < b; }); $('roles').children[at]?.querySelector('select').focus(); }
   else if (view() === 'lanes') change(() => { const at = g.lanes.findIndex((k) => k.x > x); g.lanes.splice(at < 0 ? g.lanes.length : at, 0, { x, name: '', show: true, ladder: false, marks: [] }); });
@@ -858,7 +906,10 @@ $('overlay').addEventListener('keydown', (e) => {
   e.preventDefault();
   const far = e.shiftKey ? 10 : 1;
   if (id === 'turn') { hold(); turnTo(g, -slope(g.quad) + (move[0] + move[1]) * -far / 10); cropPanel(g); drawOverlay(); $('overlay').querySelector('[data-h="turn"]').focus(); return; } // the end of the movement is when the key comes up
-  if (view() === 'lanes') { const l = g.lanes[Number(id.slice(1))]; change(() => { l.x = Calc.clamp(l.x + move[0] * far * 0.001, 0.002, 0.998); }); } else {
+  if (view() === 'lanes') { const l = thingAt(g, id); change(() => shiftLanes(chosenLanes(g, l), move[0] * far * 0.001)); }
+  else if (view() === 'bands') { const m = thingAt(g, id); chosen = m; change(() => { m.y = Calc.clamp(m.y + move[1] * far * 0.001, 0, 1); }); }
+  else if (view() === 'notes') { const n = thingAt(g, id), end = id.at(-1), [dx, dy] = move.map((v) => v * far * 0.001); change(() => { if (end !== 'b') { n.x += dx; n.y += dy; } if (end !== 'a') { n.x2 += dx; n.y2 += dy; } }); }
+  else {
     const v = viewOf(g), unit = v.w / 1000 * far, q = g.quad, i = Number(id.slice(1)), p = id[0] === 'c' ? q[i] : [(q[i][0] + q[(i + 1) % 4][0]) / 2, (q[i][1] + q[(i + 1) % 4][1]) / 2], next = pulled(g, q, id, [p[0] + move[0] * unit, p[1] + move[1] * unit]);
     if (Calc.convex(next)) change(() => { moveFrame(g, next); setTone(g); });
   }
@@ -908,8 +959,9 @@ $('fixFrame').onclick = () => go('crop');
 $('verified').onchange = () => { verified = $('verified').checked ? snapshot() : ''; allowSave(); };
 $('expect').onchange = () => change(() => { gel().expect = $('expect').value.trim(); });
 $('before').onclick = () => { before = !before; render(); };
-$('zoomIn').onclick = () => { zoom = Math.min(8, zoom * 1.4); drawStage(); };
-$('zoomOut').onclick = () => { zoom = Math.max(1, zoom / 1.4); drawStage(); };
+$('split').oninput = drawStage;
+$('zoomIn').onclick = () => zoomMiddle(zoom * 1.4);
+$('zoomOut').onclick = () => zoomMiddle(zoom / 1.4);
 $('zoomFit').onclick = () => { zoom = 1; drawStage(); };
 addEventListener('resize', () => { if (gel()) drawStage(); });
 
@@ -961,14 +1013,14 @@ $('showOver').onchange = drawStage;
 $('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null); }); say(...(n ? [foundText(gel()), { n }] : ['lanesNone'])); };
 $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => findLanes(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
-$('ladder').onchange = () => { const g = gel(); remember('ladder-' + g.kind, $('ladder').value); change(() => { g.ladder = $('ladder').value; g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); };
+$('ladder').onchange = () => { const g = gel(); change(() => { g.ladder = takeOwn(g, $('ladder').value); remember('ladder-' + g.kind, g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); };
 $('myLadders').onchange = (e) => {
   const at = e.target.value;
   remember('my-ladders', [...$('myLadders').querySelectorAll('input:checked')].map((c) => c.value));
   change(() => { const g = gel(); if (!g.picked && JSON.stringify(g.lanes) === g.auto) { guessLadder(g); g.auto = JSON.stringify(g.lanes); } }); // what the user changed stays
   $('myLadders').querySelector(`[value="${at}"]`).focus();
 };
-$('custom').onchange = () => { const g = gel(); remember('custom-' + g.kind, $('custom').value); change(() => { g.custom = $('custom').value; findLadder(g); }); };
+$('custom').onchange = () => { const g = gel(); change(() => { g.custom = $('custom').value; keepOwn(g); findLadder(g); }); };
 $('unit').onchange = () => change(() => { gel().unit = $('unit').value; });
 $('findLadder').onclick = () => change(() => { gel().others = []; findLadder(gel()); });
 $('shiftUp').onclick = () => change(() => shift(gel(), 1));
@@ -985,7 +1037,7 @@ $('detail').onchange = () => change(() => { gel().detail = $('detail').value; })
 for (const id of ['width', 'cols', 'font', 'labelAngle', 'dpi', 'letters', 'frame', 'sizes']) $(id).onchange = () => {
   const e = $(id);
   change(() => { S.fig[id] = e.type === 'checkbox' ? e.checked : id === 'labelAngle' ? e.value : Number(e.value); });
-  remember('fig', S.fig);
+  remember('fig', S.fig); for (const k of new Set(S.gels.map((g) => g.kind))) remember('fig-' + k, S.fig);
 };
 $('savePng').onclick = () => saveFigure('png');
 $('saveTiff').onclick = () => saveFigure('tiff');

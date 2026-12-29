@@ -1,6 +1,27 @@
 'use strict';
 // Calculations and drawings around the figure: the calibration curve and the appendix sheet. No screen in here.
 const Extras = {
+  // ---------- ZIP ----------
+  // files: [{ name, data }]. Stored without compressing: pictures are already compressed.
+  zip(files, when = new Date()) {
+    const enc = new TextEncoder(), parts = [], list = [], num16 = (v) => [v & 255, v >>> 8 & 255], num32 = (v) => [...num16(v), ...num16(v >>> 16)]; let at = 0;
+    const put = (to, x) => { const b = x instanceof Uint8Array ? x : Uint8Array.from(x); to.push(b); return b.length; }, day = (when.getFullYear() - 1980) << 9 | (when.getMonth() + 1) << 5 | when.getDate(), time = when.getHours() << 11 | when.getMinutes() << 5 | when.getSeconds() >> 1, used = new Set();
+    for (const f of files) {
+      let title = f.name; for (let k = 2; used.has(title.toLowerCase()); k++) title = f.name.replace(/(\.[^.]*)?$/, (e) => ` ${k}${e}`);
+      used.add(title.toLowerCase());
+      const name = enc.encode(title), data = new Uint8Array(f.data), head = [...num16(20), ...num16(0x800), ...num16(0), ...num16(time), ...num16(day), ...num32(Extras.crc(data)), ...num32(data.length), ...num32(data.length), ...num16(name.length), 0, 0], from = at;
+      at += put(parts, [80, 75, 3, 4, ...head]) + put(parts, name) + put(parts, data);
+      put(list, [80, 75, 1, 2, 20, 0, ...head, ...Array(8).fill(0), 0, 0, ...num32(from)]); put(list, name);
+    }
+    const long = list.reduce((s, b) => s + b.length, 0), out = new Uint8Array(at + long + 22);
+    let pos = 0; for (const b of [...parts, ...list, Uint8Array.from([80, 75, 5, 6, 0, 0, 0, 0, ...num16(files.length), ...num16(files.length), ...num32(long), ...num32(at), 0, 0])]) { out.set(b, pos); pos += b.length; }
+    return out;
+  },
+  crc(data) {
+    Extras.table ??= Uint32Array.from({ length: 256 }, (_, i) => { for (let k = 0; k < 8; k++) i = i & 1 ? i >>> 1 ^ 0xedb88320 : i >>> 1; return i; });
+    let c = 0xffffffff; for (const b of data) c = Extras.table[(c ^ b) & 255] ^ c >>> 8; return (c ^ 0xffffffff) >>> 0;
+  },
+
   // ---------- calibration curve ----------
   // A straight line through log10(size) against the place on the gel. points: [{ x, size }]. Null with fewer than three.
   line(points) {

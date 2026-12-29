@@ -42,7 +42,11 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Rijen boven de lanen, bijvoorbeeld met + en −, en groepsnamen over meer lanen; plakken uit Excel kan
 - Een ijklijn met vergelijking en R², tegen Rf als je de slots en het kleurstoffront aanwijst, op te slaan als PNG, SVG of CSV
 - Een bijlage als PDF met de hele, onbijgesneden foto, de laannamen, de laddermaten en de SHA-256 van het bestand, zoals [PLOS ONE](https://journals.plos.org/plosone/s/figures) vraagt
-- Meer gels in één figuur, met A, B, C
+- Meer gels in één figuur, met A, B, C, of elke gel als los figuur in één ZIP
+- Banden, lanen, pijlen en teksten verslepen of met de pijltjes schuiven, met een vergrootglas; Delete haalt weg
+- Meer lanen tegelijk invullen, verplaatsen of gelijk verdelen, en namen naar een andere gel kopiëren
+- Zoomen met het muiswiel of twee vingers, volledig scherm, en een schuif tussen de foto met en zonder bewerking
+- Eigen ladders met een naam, en de gegevens van de vorige gel met één klik
 - Opslaan als PNG, TIFF of SVG met de juiste maat in mm en dpi, of kopiëren naar Word
 - Een bijschrift en een verslag van alle bewerkingen
 - Het werk opslaan als project en later verdergaan; de originele foto zit erin en verandert nooit
@@ -121,7 +125,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `words.js` heeft de teksten bij de nieuwe onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
@@ -129,6 +133,7 @@ node build.js      # maakt dist/Gel-Photo-Editor.html
 node look.js       # schermafbeeldingen in beide talen (heeft Playwright nodig)
 node look-gel.js   # werkt het programma door in een echte browser (heeft Playwright nodig)
 node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opslaan
+node look-handy.js # hetzelfde voor kiezen, verslepen, zoomen en sneltoetsen
 node look-extras.js # hetzelfde voor rijen, verwachte groottes, ijklijn en bijlage
 ```
 

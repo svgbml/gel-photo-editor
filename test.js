@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text', 'words']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -119,13 +119,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('more.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('more.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('every field has a name for a screen reader', () => {
@@ -512,4 +512,13 @@ test('the appendix PDF points to every object, and lanes and bands get their pla
   [...text.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].forEach((r, i) => assert.ok(text.slice(Number(r[1])).startsWith(`${i + 1} 0 obj`), `object ${i + 1}`));
   assert.ok(text.includes('/Title <feff00dc006e0061006c>')); assert.ok(text.includes('/Count 2'));
   const to = Calc.project([[20, 10], [80, 10], [80, 90], [20, 90]]); assert.ok(Math.abs(Extras.laneTop(to, 0.5, 100) - 0.5) < 1e-9 && Math.abs(Extras.bandSide(to, 0.5, true, 100, 100) - 0.5) < 1e-9);
+});
+
+test('a ZIP file opens in another program, with accents and double names', () => {
+  const dir = fs.mkdtempSync(`${require('node:os').tmpdir()}/gel-`), text = Buffer.from('één gel'), zip = Extras.zip([{ name: 'A gél.txt', data: text }, { name: 'A gél.txt', data: Buffer.alloc(3000, 7) }]);
+  assert.equal(Extras.crc(Buffer.from('123456789')), 0xcbf43926);
+  fs.writeFileSync(`${dir}/x.zip`, zip);
+  const out = execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist())); print(z.read(z.namelist()[0]).decode())', `${dir}/x.zip`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+  fs.rmSync(dir, { recursive: true });
+  assert.equal(out, 'A gél.txt|A gél 2.txt\néén gel\n');
 });
