@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -119,13 +119,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('more.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('more.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('every field has a name for a screen reader', () => {
@@ -489,4 +489,27 @@ test('a lane name on the screen: one line, two lines, or not at all', () => {
   assert.deepEqual(Figure.lines('a bb ccc dd', 7, m), ['a bb', 'ccc dd']);
   assert.equal(Figure.lines('Overexpression', 8, m), null);
   assert.equal(Figure.lines('Sample number 10', 8, m), null);
+});
+test('the calibration curve is a straight line through log10(size)', () => {
+  const at = (size) => (4 - Math.log10(size)) / 2.5, points = [10000, 3000, 1000, 500].map((size) => ({ x: at(size), size })), l = Extras.line(points);
+  assert.ok(Math.abs(l.slope + 2.5) < 1e-9 && Math.abs(l.start - 4) < 1e-9 && Math.abs(l.r2 - 1) < 1e-9 && Math.abs(l.size(at(1500)) - 1500) < 1e-6);
+  assert.equal(Extras.line(points.slice(0, 2)), null, 'two points say nothing about a line');
+  const bent = Extras.line([{ x: 0, size: 1000 }, { x: 1, size: 100 }, { x: 2, size: 90 }]); assert.ok(bent.r2 < 0.9); // by hand: log 3, 2, 1.9542; 1.0458² / (2 · 0.6983) = 0.7831
+  assert.ok(Math.abs(bent.r2 - 0.7831) < 0.001);
+  const { svg } = Extras.curve(points.map((p, i) => ({ ...p, used: i > 0 })), [{ x: at(800) }, { x: 3 }], l, { x: 'Rf', y: '<size>', equation: 'e', r2: 'r' }, String);
+  assert.equal(svg.match(/<circle/g).length, 4); assert.equal(svg.match(/fill="#fff" stroke/g).length, 1, 'one point outside the line'); assert.equal(svg.match(/class="sample"/g).length, 1, 'no sample outside the ladder'); assert.ok(svg.includes('&lt;size&gt;'));
+});
+test('rows and groups stand above the lane names, and a group stops where a lane without it stands', () => {
+  const lanes = [1, 2, 3, 4].map((n) => ({ x: n / 5, text: `L${n}`, sizes: [] })), gel = { id: 'g', image: '', ratio: 0.8, pieces: [{ a: 0, b: 1, lanes }], unit: 'bp', title: '', notes: [], ladders: [], colour: '#000', light: false, rows: [{ name: 'IPTG', values: ['+', '−', '+', ''] }], groups: ['wt', 'wt', '', 'wt'] };
+  const opt = { font: 8, angle: 'auto', letters: false, frame: true, sizes: true }, m = (s, size) => s.length * size * 0.55, p = Figure.panel(gel, 85, '', opt, m), y = (s) => Number(p.svg.match(new RegExp(`y="([\\d.]+)"[^>]*>${s}</text>`))[1]);
+  assert.ok(y('wt') < y('IPTG') && y('IPTG') < y('L1') && y('L1') < p.pic[1]); assert.equal(p.svg.match(/class="group"/g).length, 2); assert.equal(p.svg.match(/>\+<\/text>/g).length, 2);
+  const long = Figure.panel({ ...gel, groups: ['a long name for one lane', '', '', ''] }, 85, '', opt, m).svg; for (const x of ['a long', 'name for', 'one lane']) assert.ok(long.includes(`>${x}</text>`), 'a long name is broken, not shrunk');
+  const plain = Figure.panel({ ...gel, rows: [], groups: [] }, 85, '', opt, m); assert.ok(plain.pic[1] < p.pic[1] && plain.pic[0] === 0);
+});
+test('the appendix PDF points to every object, and lanes and bands get their place at the edge of the photo', () => {
+  const z = (n) => require('node:zlib').deflateSync(Buffer.alloc(n)), pages = [1, 2].map(() => ({ back: { w: 4, h: 4, ch: 1, data: z(16) }, photo: { w: 2, h: 3, ch: 3, data: z(18) }, at: [15, 40, 100, 80], lines: [[1, 2, 3, 4]] })), pdf = Buffer.from(Extras.pdf(pages, 'Ünal')), text = pdf.toString('latin1');
+  const start = Number(text.match(/startxref\n(\d+)/)[1]); assert.equal(text.slice(start, start + 4), 'xref');
+  [...text.slice(start).matchAll(/^(\d{10}) 00000 n/gm)].forEach((r, i) => assert.ok(text.slice(Number(r[1])).startsWith(`${i + 1} 0 obj`), `object ${i + 1}`));
+  assert.ok(text.includes('/Title <feff00dc006e0061006c>')); assert.ok(text.includes('/Count 2'));
+  const to = Calc.project([[20, 10], [80, 10], [80, 90], [20, 90]]); assert.ok(Math.abs(Extras.laneTop(to, 0.5, 100) - 0.5) < 1e-9 && Math.abs(Extras.bandSide(to, 0.5, true, 100, 100) - 0.5) < 1e-9);
 });

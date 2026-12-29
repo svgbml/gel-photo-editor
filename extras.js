@@ -20,7 +20,7 @@ const Extras = {
     const X = (x) => L + (x - a) / (b - a) * (W - L - R), Y = (size) => T + (hi - Math.log10(size)) / (hi - lo) * (H - T - B), out = [], text = (s, x, y, o = '') => out.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${f.toFixed(3)}" ${o}>${esc(s)}</text>`), rule = (x1, y1, x2, y2, o = '') => out.push(`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="#000" stroke-width="0.25" ${o}/>`);
     rule(L, T, L, H - B); rule(L, H - B, W - R, H - B);
     const step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5].find((s) => (b - a) / s <= 7) ?? 1;
-    for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) { rule(X(v), H - B, X(v), H - B + 1.2); text(num(v, 2), X(v), H - B + 4.6, 'text-anchor="middle"'); }
+    for (let i = Math.ceil(a / step); i * step <= b + 1e-9; i++) { const v = i * step || 0; rule(X(v), H - B, X(v), H - B + 1.2); text(num(v, 2), X(v), H - B + 4.6, 'text-anchor="middle"'); }
     let last = -99; // the sizes of the ladder stand along the axis, as far as they fit
     for (const p of [...points].sort((p, q) => q.size - p.size)) { const y = Y(p.size); rule(L - 1.2, y, L, y); if (y - last >= f * 1.05) { text(num(p.size, 1), L - 2, y + f * 0.35, 'text-anchor="end"'); last = y; } }
     text(words.x, (L + W - R) / 2, H - 2, 'text-anchor="middle"');

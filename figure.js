@@ -55,7 +55,7 @@ const Figure = {
       slack = angle === 45 ? Math.max(0, ...shown.map((l, i) => xs[i] + (w(l.text) + f * 0.5) * 0.72 - picW)) : 0;
     }
     const picH = scale * gel.ratio, title = letter || gel.title ? f * 1.9 : 0, near = Math.min(99, ...xs.slice(1).map((x, i) => Math.abs(x - xs[i]))), half = (near === 99 ? picW * 0.5 : near) * 0.42;
-    for (const g of groups) { g.a = xs[g.from] - half; g.b = xs[g.to] + half; g.lines = Figure.lines(g.text, g.b - g.a, w) ?? [g.text]; g.small = Math.min(1, (g.b - g.a) / Math.max(...g.lines.map((s) => w(s)))); }
+    for (const g of groups) { g.a = xs[g.from] - half; g.b = xs[g.to] + half; g.lines = []; for (const s of g.text.split(/ +/)) if (g.lines.length && w(`${g.lines.at(-1)} ${s}`) <= g.b - g.a) g.lines[g.lines.length - 1] += ` ${s}`; else g.lines.push(s); g.small = Math.min(1, (g.b - g.a) / Math.max(...g.lines.map((s) => w(s)))); }
     const above = rows.length * rowH + (groups.length ? f * (0.75 + 1.15 * Math.max(...groups.map((g) => g.lines.length))) : 0), top = title + above + up + (shown.length ? 0 : f * 0.4), out = [], ink = gel.colour;
     if (letter) out.push(text(letter, 0, f * 1.05, `font-weight="bold" style="font-size:${(f * 1.25).toFixed(3)}px"`));
     if (gel.title) out.push(text(gel.title, letter ? f * 1.8 : 0, f * 1.05, 'font-weight="bold"'));
