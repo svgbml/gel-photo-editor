@@ -136,6 +136,21 @@ function tiff({ w, h, data }) { // 16 bits, one strip
       Calc.which = real; Object.assign(gel(), JSON.parse(keep)); return out; });
     assert.deepEqual(marked, [[1, 0], [0, 2]]);
   }
+  { // My ladders: nothing ticked at first, ticks are kept and used, and what the user changed stays
+    const was = await page.evaluate(() => [step, recall('ladder-dna'), recall('ladder-protein')]);
+    await go('bands'); await page.click('summary[data-t=myLadders]');
+    const ticked = () => page.locator('#myLadders input:checked').count(), box = (k) => page.locator(`#myLadders input[value=${k}]`);
+    assert.equal(await ticked(), 0); assert.equal(await page.locator('#myLadders input').count(), await page.evaluate(() => Object.keys(Ladders).length));
+    const own = () => page.evaluate(() => { const real = Calc.which, seen = {}; Calc.which = (list, ladders, c) => { for (const k in ladders) if (ladders[k].own) seen[k] = 1; return real(list, ladders, c); }; const keep = JSON.stringify(gel()), g = gel(); g.chosen = g.picked = false; guessLadder(g); Calc.which = real; Object.assign(g, JSON.parse(keep)); return Object.keys(seen).sort(); });
+    await page.evaluate(() => { remember('ladder-dna', 'neb100'); remember('ladder-protein', 'pp'); }); assert.deepEqual(await own(), ['pp'], 'one DNA ladder chosen before gives no lead');
+    const lanes = () => page.evaluate(() => { const g = gel(); return JSON.stringify([g.ladder, g.lanes]); });
+    await page.evaluate(() => { gel().picked = true; }); const before = await lanes();
+    await box('neb100').check(); await box('neb1k').check(); assert.equal(await lanes(), before, 'the own choice stays');
+    assert.equal(await page.evaluate(() => document.activeElement.value), 'neb1k', 'the tick box keeps the focus');
+    assert.deepEqual(await own(), ['neb100', 'neb1k', 'pp']); await box('pr').check(); assert.deepEqual(await own(), ['neb100', 'neb1k', 'pr'], 'ticks go before the last choice');
+    await page.locator('#myLadders').scrollIntoViewIfNeeded(); await page.screenshot({ path: dir + 'walk-my-ladders.png' });
+    for (const k of ['neb100', 'neb1k', 'pr']) await box(k).uncheck(); assert.equal(await ticked(), 0); await page.evaluate(([, dna, protein]) => { gel().picked = false; remember('ladder-dna', dna); remember('ladder-protein', protein); }, was); await go(was[0]);
+  }
   await page.evaluate(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); g.upside = true; render(); }); assert.ok(await page.locator('#upside').isVisible()); await page.screenshot({ path: dir + 'walk-upside.png' });
   await page.evaluate(() => { const g = gel(); g.upside = false; g.others = ['pp']; for (const l of g.lanes) l.marks = []; render(); }); await go('bands'); assert.match(await page.innerText('#ladderNote'), /niet.*zeker|zeker is het niet/); assert.equal(await page.locator('#marks select').count(), 0, 'no sizes while it is not certain');
   await go('lanes'); await page.click('#findLanes'); assert.ok(await page.evaluate(() => gel().others.length === 1 && gel().lanes.every((l) => !l.marks.length)), 'finding the lanes again does not make it certain'); await go('bands');
