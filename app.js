@@ -12,6 +12,12 @@ let now = null, step = 'crop', zoom = 1, pen = 'arrow', message = null, before =
 const gel = () => S.gels.find((g) => g.id === now);
 const say = (...m) => { message = m; $('status').textContent = m[0] ? t(...m) : ''; };
 
+// ---------- unsaved work ----------
+// The browser asks before the page closes or empties while there is work that is not in a file yet. The example does not count.
+let safe = ''; // the work as it was when it was last saved
+const unsaved = () => S.gels.some((g) => !photos.get(g.id)?.example) && snapshot() !== safe;
+addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
+
 // ---------- undo ----------
 const snapshot = () => JSON.stringify(S);
 function remembered(old) { if (old !== snapshot()) { past.push(old); if (past.length > 100) past.shift(); future = []; } }
@@ -118,10 +124,17 @@ async function open(files) {
 // ---------- project ----------
 const base64 = (bytes) => { let s = ''; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+// Files are named after the gel: its title, or else the name of the photo.
+function fileName(what, ending) {
+  const g = S.gels[0], own = (g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, ''))).replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).trim();
+  return `${[own, S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
+}
 function saveProject() {
   const used = S.gels.map((g) => { const p = photos.get(g.id); return { id: g.id, name: p.name, bytes: p.bytes ? base64(p.bytes) : null, example: p.example }; });
-  download(t('projectFile'), JSON.stringify({ kind: 'gel-photo-editor', version: 1, state: S, photos: used }), 'application/json');
-  say('saved', { name: t('projectFile') });
+  const name = fileName(t('projectFile'), 'gelproject');
+  download(name, JSON.stringify({ kind: 'gel-photo-editor', version: 1, state: S, photos: used }), 'application/json');
+  safe = snapshot();
+  say('saved', { name });
 }
 async function openProject(text, name) {
   try {
@@ -135,7 +148,7 @@ async function openProject(text, name) {
     }
     for (const g of p.state.gels) fresh.push(tidy(g, ids.get(g.id)));
     S = { gels: fresh, fig: { ...S.fig, ...pick(p.state.fig, S.fig) } };
-    past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'figure' : 'crop';
+    past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'figure' : 'crop'; safe = snapshot();
     render();
     say('opened', { name });
   } catch { render(); say('badProject', { name }); }
@@ -418,7 +431,7 @@ const pngOf = async (c) => Calc.pngWithDpi(fromBase64(c.toDataURL('image/png').s
 async function saveFigure(kind) {
   say('busy');
   await new Promise((r) => setTimeout(r, 20));
-  const name = `${t('figureFile')}.${kind === 'tiff' ? 'tif' : kind}`;
+  const name = fileName(t('figureFile'), kind === 'tiff' ? 'tif' : kind);
   if (kind === 'svg') download(name, figureOf(6000).svg, 'image/svg+xml');
   else {
     const c = await drawn();
@@ -426,6 +439,7 @@ async function saveFigure(kind) {
     else download(name, Tiff.write(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height, S.fig.dpi), 'image/tiff');
   }
   if (step === 'verify') $('saveReport').onclick(); // the list of edits belongs with the figure
+  safe = snapshot();
   say('saved', { name });
 }
 function captionText() {
@@ -716,13 +730,14 @@ function drawOverlay() {
       kids.push(svg('line', { x1: m[0], y1: m[1], x2: p[0], y2: p[1], class: 'guide' }), handle('turn', ...p, t('turnHandle', { deg: num(-slope(q) || 0, 1) }), 9));
     }
   } else if (!before) {
-    const xs = g.lanes.map((l) => l.x);
+    const xs = g.lanes.map((l) => l.x), wide = (text) => measure(text, 12.5, true), names = view() === 'names' ? new Map(g.lanes.map((l) => { const [a, b] = Calc.borders(xs, l.x); return [l, Figure.lines(labelOf(g, l), (b - a) * W / s - 6, wide)]; })) : null, upright = names && [...names.values()].includes(null);
     if (['lanes', 'bands', 'names'].includes(view())) for (const l of g.lanes) {
       const [a, b] = Calc.borders(xs, l.x), n = numberOf(g, l), i = g.lanes.indexOf(l), group = svg('g', { class: `lane${l.show ? '' : ' off'}${l.ladder ? ' ladder' : ''}` });
       group.append(svg('rect', { x: a * W + 1.5 * s, y: 0, width: Math.max(1, (b - a) * W - 3 * s), height: H }));
       if (view() === 'lanes') { group.append(svg('line', { x1: l.x * W, x2: l.x * W, y1: 0, y2: H })); const h = svg('rect', { x: l.x * W - 11 * s, y: 4 * s, width: 22 * s, height: 22 * s, rx: 3 * s, class: 'handle', 'data-h': 'l' + i, tabindex: 0, role: 'button', 'aria-label': t('laneAt', { n }) }); group.append(h); }
       group.append(svg('text', { x: l.x * W, y: 20 * s, 'font-size': 13 * s, 'text-anchor': 'middle', class: 'number' }, String(n)));
-      if (view() === 'names') group.append(svg('text', { x: l.x * W, y: 38 * s, 'font-size': 12 * s, 'text-anchor': 'middle', class: 'size' }, labelOf(g, l)));
+      if (upright) group.append(svg('text', { transform: `translate(${l.x * W + 4 * s} ${30 * s}) rotate(-90)`, 'font-size': 12 * s, 'text-anchor': 'end', class: 'size' }, labelOf(g, l))); // one name does not fit: then all stand upright
+      else if (names) names.get(l).forEach((line, k) => group.append(svg('text', { x: l.x * W, y: (38 + 14 * k) * s, 'font-size': 12 * s, 'text-anchor': 'middle', class: 'size' }, line)));
       kids.push(group);
       if (view() === 'bands') for (const m of l.marks) {
         const r = Math.min((b - a) * W * 0.42, 40 * s);
@@ -951,7 +966,7 @@ $('shiftDown').onclick = () => change(() => shift(gel(), -1));
 $('saveSizes').onclick = () => {
   const g = gel(), rows = [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colSize')} (${g.unit === 'kb' ? 'bp' : g.unit})`, '', t('heightPercent')]];
   for (const l of natural(g)) if (!l.ladder) for (const m of [...l.marks].sort((a, b) => a.y - b.y)) { const s = Calc.sizeIn(laddersOf(g), l.x, m.y); rows.push([numberOf(g, l), l.name, s ? (s.limit ? s.size : Calc.round(s.size)) : '', s?.limit ? t(s.limit === '>' ? 'larger' : 'smaller') : '', Math.round(m.y * 1000) / 10]); }
-  download(t('sizesFile'), Kit.toCsv(rows, lang));
+  download(fileName(t('sizesFile'), 'csv'), Kit.toCsv(rows, lang));
 };
 $('noteColour').onchange = () => change(() => { gel().noteColour = $('noteColour').value; });
 
@@ -967,7 +982,7 @@ $('saveTiff').onclick = () => saveFigure('tiff');
 $('saveSvg').onclick = () => saveFigure('svg');
 $('copy').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': drawn().then(pngOf).then((b) => new Blob([b], { type: 'image/png' })) })]); say('copied'); } catch { say('copyFail'); } };
 $('caption').oninput = () => { captionEdited = true; };
-$('saveReport').onclick = () => download(t('reportFile'), `${$('caption').value}\n\n${$('report').value}\n`, 'text/plain');
+$('saveReport').onclick = () => download(fileName(t('reportFile'), 'txt'), `${$('caption').value}\n\n${$('report').value}\n`, 'text/plain');
 
 $('example').onclick = async () => {
   for (const [make, kind, name] of [['agarose', 'dna', 'exampleDna'], ['protein', 'protein', 'exampleProtein']]) {
@@ -988,4 +1003,10 @@ $('example').onclick = async () => {
 };
 const all = (key) => TEXT[lang][key];
 onFiles(open);
+// A photo from the clipboard, such as a screenshot. Text keeps going to the field it is pasted in.
+addEventListener('paste', async (e) => {
+  const files = [...e.clipboardData?.files ?? []].filter((f) => f.type.startsWith('image/'));
+  if (!files.length || e.defaultPrevented) return;
+  e.preventDefault(); seal(); await open(files);
+});
 start();
