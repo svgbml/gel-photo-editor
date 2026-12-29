@@ -6,7 +6,7 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
-  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, and how close to the side of the photo a line is only the photo's own dark rim
+  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, tiny: 0.05, lost: 8, hold: 0.95, cross: 1, grain: 4, thick: 6, scant: 0.015, skirt: 2, // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim. Bands beside the box: from which height and how far above the noise a point is part of a band, how thick a band is, what missing them counts for, which part must be inside, what cutting through bands counts for, how far at both sides a cut band goes on, and how many bands (a part of the picture) are too few to go by
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, across: 0.2, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width
@@ -151,6 +151,19 @@ const Calc = {
       const V = T.map((v) => (Number.isNaN(v) ? 0 : Math.exp(v) - K.eps)), total = new Float64Array((w + 1) * (h + 1)), W = w + 1;
       for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += V[y * w + x]; total[(y + 1) * W + x + 1] = total[y * W + x + 1] + t; }
       const mean = (x0, y0, x1, y1) => (x0 = Math.max(0, x0), y0 = Math.max(0, y0), x1 = Math.min(w, x1), y1 = Math.min(h, y1), x1 > x0 && y1 > y0 ? (total[y1 * W + x1] - total[y0 * W + x1] - total[y1 * W + x0] + total[y0 * W + x0]) / ((x1 - x0) * (y1 - y0)) : 0);
+      // The edges of bands, in running totals: a box that leaves many bands beside it holds only some of the lanes.
+      const bands = new Float64Array((w + 1) * (h + 1));
+      const top = new Float32Array(w * h); // how far a point rises above what is just above and below it: large for a band, not for the glow of a lamp or the edge of the gel
+      for (let i = K.thick * w; i < top.length - K.thick * w; i++) top[i] = V[i] - Math.max(V[i - K.thick * w], V[i + K.thick * w]);
+      const grain = Calc.at(Calc.sample(V.map((v, i) => (V[i + 1] === undefined ? 0 : Math.abs(v - V[i + 1])))), 0.5); // bands lie flat, so a difference sideways is mostly noise
+      const least = Math.max(Calc.at(Calc.sample(top), 0.98) * K.tiny, grain * K.grain);
+      const cuts = new Float64Array((w + 1) * (h + 1)), isBand = (x, y) => x >= 0 && x < w && top[y * w + x] > least; // cuts: per column, the bands that go on at both sides of it
+      for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += isBand(x, y) ? 1 : 0; bands[(y + 1) * W + x + 1] = bands[y * W + x + 1] + t; cuts[(y + 1) * W + x] = cuts[y * W + x] + (isBand(x - K.skirt, y) && isBand(x + K.skirt, y) ? 1 : 0); }
+      const count = (x0, y0, x1, y1) => bands[y1 * W + x1] - bands[y0 * W + x1] - bands[y1 * W + x0] + bands[y0 * W + x0];
+      const missed = (x0, y0, x1, y1) => { // 0: all bands inside. A side through a lane leaves bands right next to it.
+        const few = K.scant * w * h, all = Math.max(few, count(0, y0, w, y1)), some = Math.max(few, count(x0, y0, x1, y1)) / (x1 - x0), cut = (x) => Math.min(1, (cuts[y1 * W + x] - cuts[y0 * W + x]) / some);
+        return K.lost * Math.max(0, K.hold - 1 + (count(0, y0, w, y1) - count(x0, y0, x1, y1)) / all) + K.cross * (cut(x0) + cut(x1));
+      };
       // Next to a lane or a band there is as much as inside the box: then that is not the edge of the gel.
       const full = (x0, y0, x1, y1, level) => Calc.clamp((mean(x0, y0, x1, y1) / level - K.gap) / (1 - K.gap), 0, 1);
       let box = null;
@@ -160,7 +173,7 @@ const Calc = {
         const side = (q, a, z) => (q.rim ? K.rim : over(q, a, z) ** 2), inside = up.reduce((n, q) => n + (q.at > l.at + 4 && q.at < r.at - 4 ? over(q, t.at, b.at) ** K.p : 0), 0);
         const v = side(l, t.at, b.at) + side(r, t.at, b.at) + side(t, l.at, r.at) + side(b, l.at, r.at) - (real ? 0 : K.in) * inside + K.area * (r.at - l.at) * (b.at - t.at) / (w * h);
         if (box && v <= box.v) continue;
-        const X = l.at, Y = t.at, Z = r.at, B = b.at, level = mean(X, Y, Z, B) || 1, most = v - K.beside * ((l.rim ? 0 : full(X - 6, Y, X - 3, B, level)) + (r.rim ? 0 : full(Z + 3, Y, Z + 6, B, level)) + (t.rim ? 0 : full(X, Y - 6, Z, Y - 3, level)) + (b.rim ? 0 : full(X, B + 3, Z, B + 6, level)));
+        const X = l.at, Y = t.at, Z = r.at, B = b.at, level = mean(X, Y, Z, B) || 1, most = v - K.beside * ((l.rim ? 0 : full(X - 6, Y, X - 3, B, level)) + (r.rim ? 0 : full(Z + 3, Y, Z + 6, B, level)) + (t.rim ? 0 : full(X, Y - 6, Z, Y - 3, level)) + (b.rim ? 0 : full(X, B + 3, Z, B + 6, level))) - missed(X, Y, Z, B);
         if (!box || most > box.v) box = { v: most, l, r, t, b };
       }
       return box;
