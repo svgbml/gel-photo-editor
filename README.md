@@ -47,14 +47,33 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Meer lanen tegelijk invullen, verplaatsen of gelijk verdelen, en namen naar een andere gel kopiëren
 - Zoomen met het muiswiel of twee vingers, volledig scherm, en een schuif tussen de foto met en zonder bewerking
 - Eigen ladders met een naam, en de gegevens van de vorige gel met één klik
-- Opslaan als PNG, TIFF of SVG met de juiste maat in mm en dpi, of kopiëren naar Word
-- Een bijschrift en een verslag van alle bewerkingen
+- Opslaan als PNG, TIFF, SVG of PDF met de juiste maat in mm en dpi, als Word-bestand met bijschrift, tabel en bewerkingen, of als PowerPoint-dia waarin elke naam een eigen tekstvak is; kopiëren naar Word kan ook
+- Alles in één ZIP: de originele foto's, het figuur, het project, de bewerkingen en de bandgroottes
+- Instellingen van een tijdschrift (zie *Maten van tijdschriften*), vier lettertypen, en eigen stijlen die je als bestand kunt delen
+- Alleen stroken van een gel tonen, zoals bij western blots gebruikelijk is, met een naam links; het bijschrift zegt dat de rest is weggelaten
+- Een deel van de gel vergroot ernaast zetten, met de factor erin
+- Tekens zoals \* en † bij een band, met de betekenis in het bijschrift; accolades, polen, slots, kleurstoffront en een pijl op de verwachte grootte naast de gel
+- Griekse letters, cursief, en hoger of lager geplaatste tekens
+- Op een naam of titel in het figuur klikken om hem te wijzigen
+- Witte letters zonder achtergrond, voor donkere dia's
+- Laddermaten weglaten uit het figuur, en een melding als er geen enkele maat bij staat
+- Een bijschrift, een zin voor de methode en een verslag van alle bewerkingen, in het Nederlands, Engels of allebei
 - Het werk opslaan als project en later verdergaan; de originele foto zit erin en verandert nooit
 - Vragen of je zeker weet dat je weggaat, als er werk is dat nog niet is opgeslagen
 
 ## Wat het met opzet niet kan
 
 Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de foto. Elke aanpassing geldt voor de hele gel. Laat je een laan weg of verplaats je er een, dan komt er altijd een lijn op die plek. Dat volgt de regels uit [Rossner en Yamada 2004](https://doi.org/10.1083/jcb.200406019) en van [Nature](https://www.nature.com/authors/policies/image.html).
+
+## Maten van tijdschriften
+
+Gelezen op 29 december 2026. Kijk altijd zelf na wat jouw tijdschrift vraagt.
+
+| Keuze | Breedte | Letters | Resolutie | Bron |
+|---|---|---|---|---|
+| Nature, 1 of 2 kolommen | 89 of 183 mm | 5 tot 7 pt, Arial of Helvetica | minstens 300 dpi | [Nature](https://www.nature.com/nature/for-authors/final-submission) |
+| JCB, volle breedte | hoogstens 175 mm | 8 pt | 600 dpi bij foto met tekst | [JCB](https://rupress.org/jcb/pages/fig-vid-guidelines) |
+| PLOS, tekstkolom of volle breedte | 132 of 190 mm | 8 tot 12 pt, Arial, Times of Symbol | 300 tot 600 dpi, TIFF of EPS | [PLOS Medicine](https://journals.plos.org/plosmedicine/s/figures) |
 
 ## Waar je op moet letten
 
@@ -108,6 +127,7 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
 - Alle banden meten, de tabel, de ijklijn en de bijlage zijn alleen op de twee verzonnen gels getest. De pixels in de bijlage zijn daar gelijk aan die van het bestand.
+- De Word- en PowerPoint-bestanden zijn geopend in LibreOffice en niet in Microsoft Office.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
 - 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
@@ -125,7 +145,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `words.js` heeft de teksten bij de nieuwe onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `office.js` schrijft Word en PowerPoint, `words.js` heeft de teksten bij de nieuwe onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
@@ -134,6 +154,7 @@ node look.js       # schermafbeeldingen in beide talen (heeft Playwright nodig)
 node look-gel.js   # werkt het programma door in een echte browser (heeft Playwright nodig)
 node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opslaan
 node look-handy.js # hetzelfde voor kiezen, verslepen, zoomen en sneltoetsen
+node look-finish.js # hetzelfde voor stijlen, stroken, tekens, Word, PowerPoint en PDF
 node look-extras.js # hetzelfde voor rijen, verwachte groottes, ijklijn en bijlage
 ```
 

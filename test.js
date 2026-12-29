@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text', 'words']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text', 'words', 'office']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -119,13 +119,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('every field has a name for a screen reader', () => {
@@ -521,4 +521,29 @@ test('a ZIP file opens in another program, with accents and double names', () =>
   const out = execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist())); print(z.read(z.namelist()[0]).decode())', `${dir}/x.zip`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
   fs.rmSync(dir, { recursive: true });
   assert.equal(out, 'A gél.txt|A gél 2.txt\néén gel\n');
+});
+
+test('signs in a text: italic, above and below the line, and nothing else', () => {
+  assert.deepEqual(Figure.parts('*lacZ*^+^ H~2~O').map((p) => [p.text, p.kind]), [['lacZ', 'i'], ['+', 'up'], [' H', ''], ['2', 'down'], ['O', '']]);
+  for (const s of ['5 * 3', 'a*b', '~', '* p < 0,05', '**']) assert.equal(Figure.plain(s), s);
+  assert.equal(Figure.plain('*lacZ*^+^'), 'lacZ+');
+});
+
+const small = (more) => ({ id: 'g1', image: 'data:,', ratio: 1, pieces: [{ a: 0, b: 1, lanes: [{ i: 0, x: 0.5, text: 'A' }] }], lanes: [], notes: [], ladders: [{ marks: [{ y: 0.2, text: '100' }, { y: 0.8, text: '10' }], side: 'left', name: 'L' }], unit: 'kDa', title: '', colour: '#000', light: false, ...more });
+const plainOpt = { width: 100, cols: 1, font: 8, angle: '0', letters: false, frame: true, sizes: true, face: 'arial' }, wide = (s, size) => s.length * size * 0.55;
+test('strips: only those heights are drawn, at the scale of the whole gel, and sizes outside them are left out', () => {
+  const all = Figure.build([small()], plainOpt, wide), some = Figure.build([small({ strips: [{ a: 0.7, b: 0.9, name: 'actine', i: 0 }] })], plainOpt, wide);
+  assert.ok(some.h < all.h * 0.5); assert.match(some.svg, />actine</); assert.match(some.svg, />10</); assert.doesNotMatch(some.svg, />100</);
+  const view = some.svg.match(/viewBox="0\.000 ([\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number); assert.deepEqual(view, [700, 1000, 200]);
+});
+test('an enlarged area is as much larger in width as in height, and the factor stands in it', () => {
+  const f = Figure.build([small({ notes: [{ kind: 'zoom', x: 0.4, y: 0.4, x2: 0.6, y2: 0.5, text: '' }] })], plainOpt, wide), z = f.svg.match(/class="zoom" x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)" viewBox="\S+ \S+ (\S+) (\S+)"/).slice(1).map(Number);
+  assert.ok(Math.abs(z[0] / z[2] - z[1] / z[3]) < 1e-3 * z[0] / z[2] + 1e-3); assert.equal(f.info[0].big.length, 1); assert.match(f.svg, new RegExp(`>${f.info[0].big[0].toFixed(1).replace(/\.0$/, '')}×<`));
+});
+test('Word and PowerPoint files hold the texts, with special characters made safe', () => {
+  const read = (b) => new TextDecoder().decode(b);
+  const word = read(Office.docx([{ heading: 'A & B' }, { text: '*lacZ* <1>\nx' }, { rows: [['a', 'b'], ['1', '2']] }]));
+  assert.match(word, /A &amp; B/); assert.match(word, /<w:i\/><\/w:rPr><w:t xml:space="preserve">lacZ/); assert.match(word, /&lt;1&gt;/); assert.equal(word.match(/<w:tr>/g).length, 2);
+  const slide = read(Office.pptx({ w: 100, h: 50, images: {}, shapes: [{ kind: 'text', x: 10, y: 10, turn: -90, size: 3, anchor: 'middle', colour: '#000', runs: [{ text: 'P&Q' }] }] }, wide, {}));
+  assert.match(slide, /<a:t>P&amp;Q<\/a:t>/); assert.match(slide, /rot="16200000"/);
 });

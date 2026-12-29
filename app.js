@@ -5,9 +5,10 @@ const STEPS = ['crop', 'light', 'lanes', 'bands', 'notes', 'figure'], PREVIEW = 
 // The guided route: three screens over the same gel. Everything it does can also be done in the six tabs.
 const GUIDE = ['check', 'fill', 'verify'], guided = () => GUIDE.includes(step), view = () => ({ check: 'lanes', fill: 'names', verify: 'figure' })[step] ?? step;
 const ROLES = ['sample', 'neg', 'pos', 'own', 'empty'], roleOf = (l) => (l.ladder ? 'ladder' : l.role || 'sample');
+const PENS = ['arrow', 'text', 'box', 'mark', 'bracket', 'strip', 'zoom'], CLICKED = ['text', 'mark'];
 let verified = ''; // what the figure was when the user said that it is right
 const photos = new Map(); // id: { name, bytes, pic, hash, w, h, note }
-let S = { gels: [], fig: recall('fig', { width: 120, cols: 1, font: 8, labelAngle: 'auto', letters: true, frame: true, sizes: true, dpi: 300 }) };
+let S = { gels: [], fig: cleanFig(recall('fig')) };
 let now = null, step = 'crop', zoom = 1, pen = 'arrow', message = null, before = false, past = [], future = [], held = null, nextId = 1, captionEdited = false;
 const gel = () => S.gels.find((g) => g.id === now);
 const say = (...m) => { message = m; $('status').textContent = m[0] ? t(...m) : ''; };
@@ -63,7 +64,7 @@ function setTone(g, fresh) { // chooses the settings that suit the photo; the co
 async function addPhoto(name, raw, bytes, quad = null) {
   const id = nextId++, pic = Calc.picture(raw), sha = crypto.subtle && bytes ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('') : '';
   photos.set(id, { name, bytes, pic, sha });
-  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, capture: '' };
+  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', side: '', hide: [], detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, capture: '' };
   g.quad = quad ?? whole(g);
   setTone(g, true);
   setKind(g, g.tone.dark ? 'protein' : 'dna');
@@ -111,6 +112,7 @@ async function open(files) {
   for (const file of files) {
     try {
       if (/\.gelproject$/i.test(file.name)) { await openProject(await file.text(), file.name); return; }
+      if (/\.gelstyle$/i.test(file.name)) { takeStyle(await file.text(), file.name); if (files.length === 1) return; continue; }
       const bytes = await file.arrayBuffer(), raw = await decode(file.name, bytes), g = await addPhoto(file.name, raw, bytes);
       S.gels.push(g); fresh.push(g);
       now = g.id;
@@ -120,7 +122,7 @@ async function open(files) {
   if (done.length) {
     step = 'crop'; zoom = 1; remembered(old);
     const flat = snapshot(), turned = fresh.map(findGel).at(-1);
-    if (first) S.fig = { ...S.fig, ...pick(recall('fig-' + fresh[0].kind), S.fig) };
+    if (first) S.fig = cleanFig(recall('fig-' + fresh[0].kind), S.fig);
     remembered(flat);
     if (turned !== null) done.push(Math.abs(turned) < 0.05 ? ['framed'] : ['framedTurned', { deg: num(turned, 1) }]);
     if (recall('guide', true)) { now = fresh[0].id; go('check'); if (problems.length) say(...problems[0]); return; }
@@ -138,10 +140,13 @@ function fileName(what, ending) {
   const g = S.gels[0], own = safeName(g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, '')));
   return `${[own, S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
 }
-function saveProject() {
+function projectText() {
   const used = S.gels.map((g) => { const p = photos.get(g.id); return { id: g.id, name: p.name, bytes: p.bytes ? base64(p.bytes) : null, example: p.example }; });
+  return JSON.stringify({ kind: 'gel-photo-editor', version: 1, state: S, photos: used });
+}
+function saveProject() {
   const name = fileName(t('projectFile'), 'gelproject');
-  download(name, JSON.stringify({ kind: 'gel-photo-editor', version: 1, state: S, photos: used }), 'application/json');
+  download(name, projectText(), 'application/json');
   safe = snapshot();
   say('saved', { name });
 }
@@ -156,7 +161,7 @@ async function openProject(text, name) {
       ids.set(f.id, g);
     }
     for (const g of p.state.gels) fresh.push(tidy(g, ids.get(g.id)));
-    S = { gels: fresh, fig: { ...S.fig, ...pick(p.state.fig, S.fig) } };
+    S = { gels: fresh, fig: cleanFig(p.state.fig, S.fig) };
     past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'figure' : 'crop'; safe = snapshot();
     render();
     say('opened', { name });
@@ -165,19 +170,20 @@ async function openProject(text, name) {
 // A project file can come from someone else: only known fields of the right type are taken over.
 const pick = (from, like) => Object.fromEntries(Object.entries(like).filter(([k, v]) => from?.[k] !== undefined && typeof from[k] === typeof v && (typeof v !== 'number' || Number.isFinite(from[k]))).map(([k]) => [k, from[k]]));
 function tidy(g, own) {
-  const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined, others: undefined, rows: undefined, top: undefined, front: undefined }), id: own.id };
+  const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined, others: undefined, rows: undefined, top: undefined, front: undefined, hide: undefined }), id: own.id };
   out.kind = g.kind === 'protein' ? 'protein' : 'dna';
   out.turn = ((Math.round(nr(g.turn)) % 4) + 4) % 4;
   out.tone = { ...own.tone, ...pick(g.tone, own.tone) };
   out.tone.gamma = Calc.clamp(out.tone.gamma, 0.2, 5);
   if (!['colour', 'grey', 'r', 'g', 'b'].includes(out.tone.channel)) out.tone.channel = 'grey';
   out.others = (Array.isArray(g.others) ? g.others : []).filter((k) => typeof k === 'string' && Object.hasOwn(Ladders, k));
+  out.hide = (Array.isArray(g.hide) ? g.hide : []).filter((v) => Number.isFinite(v)).slice(0, 60);
   out.rows = (Array.isArray(g.rows) ? g.rows : []).slice(0, 8).map((r) => String(r ?? ''));
   for (const k of ['top', 'front']) out[k] = Number.isFinite(g[k]) ? g[k] : null;
   const q = Array.isArray(g.quad) && g.quad.length === 4 ? g.quad.map((p) => [nr(p?.[0]), nr(p?.[1])]) : null;
   out.quad = q && Calc.convex(q) ? q : whole(out);
   out.lanes = (Array.isArray(g.lanes) ? g.lanes : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), 0, 1), name: String(l.name ?? ''), show: l.show !== false, role: ROLES.includes(l.role) ? l.role : '', expect: String(l.expect ?? ''), group: String(l.group ?? ''), vals: out.rows.map((_, i) => String(l.vals?.[i] ?? '')), ladder: !!l.ladder, key: typeof l.key === 'string' && (l.key === 'custom' || Object.hasOwn(Ladders, l.key)) ? l.key : '', marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => ({ y: Calc.clamp(nr(m.y), 0, 1), ...(m.size > 0 ? { size: Number(m.size) } : {}) })) }));
-  out.notes = (Array.isArray(g.notes) ? g.notes : []).slice(0, 100).filter((n) => ['arrow', 'text', 'box'].includes(n.kind)).map((n) => ({ kind: n.kind, x: nr(n.x), y: nr(n.y), x2: nr(n.x2, n.x), y2: nr(n.y2, n.y), text: String(n.text ?? '') }));
+  out.notes = (Array.isArray(g.notes) ? g.notes : []).slice(0, 100).filter((n) => PENS.includes(n.kind)).map((n) => ({ kind: n.kind, ...(n.about ? { about: String(n.about) } : {}), x: nr(n.x), y: nr(n.y), x2: nr(n.x2, n.x), y2: nr(n.y2, n.y), text: String(n.text ?? '') }));
   if (!COLOURS[out.noteColour] && out.noteColour !== 'auto') out.noteColour = 'auto';
   return out;
 }
@@ -394,7 +400,7 @@ function remarkList(g, known, before = '') {
 const COLOURS = { black: '#000', white: '#fff', red: '#e0202b', blue: '#1b5fd0' };
 const lightOnDark = (g) => { const { gamma, invert } = g.tone; return !g.tone.dark !== invert && gamma > 0; };
 const probe = document.createElement('canvas').getContext('2d');
-const measure = (s, size, bold) => { probe.font = `${bold ? 'bold ' : ''}100px Arial, Helvetica, "Liberation Sans", sans-serif`; return probe.measureText(s).width * size / 100; };
+const measure = (s, size, bold) => { probe.font = `${bold ? 'bold ' : ''}100px ${Figure.FACES[S.fig.face][0]}`; return probe.measureText(s).width * size / 100; };
 function composed(g, most) { // the shown pieces next to each other in one image
   const pieces = Calc.pieces(g.lanes);
   return kept(`image ${JSON.stringify([g.tone, pieces.map((p) => [p.a, p.b])])} ${flatKey(g, most)}`, () => {
@@ -407,31 +413,31 @@ function composed(g, most) { // the shown pieces next to each other in one image
   });
 }
 // The sizes beside the picture: every kind of ladder once, on the side where its lane is.
-function columnsOf(g, shown, withMarks) {
+function columnsOf(g, shown, withMarks, all = false) {
   const sets = ladderSets(g).map((s) => ({ ...s, lane: shown.find((l) => s.lanes.includes(l) && withMarks.includes(l)) ?? s.lanes.find((l) => withMarks.includes(l)) })).filter((s) => s.lane), at = (s) => (shown.includes(s.lane) ? shown.indexOf(s.lane) / Math.max(1, shown.length - 1) : 0);
   const side = (s, i) => (sets.length === 1 ? at(s) === 1 && shown.length > 1 : sets.length === 2 ? at(s) > at(sets[1 - i]) : at(s) > 0.5) ? 'right' : 'left';
-  return sets.map((s, i) => ({ side: side(s, i), name: (s.mark === 'M' ? '' : s.mark + ' ') + s.name, marks: s.lane.marks.filter((m) => m.size).sort((a, b) => a.y - b.y).map((m) => ({ y: m.y, text: show(g, m.size) })) }));
+  return sets.map((s, i) => ({ side: side(s, i), name: (s.mark === 'M' ? '' : s.mark + ' ') + s.name, marks: s.lane.marks.filter((m) => m.size && (all || !g.hide.includes(m.size))).sort((a, b) => a.y - b.y).map((m) => ({ y: m.y, text: show(g, m.size) })) }));
 }
-function figureOf(most, list = S.gels) {
+function figureOf(most, list = S.gels, special = {}) {
   const gels = list.map((g) => {
     const image = composed(g, most), pieces = Calc.pieces(g.lanes), shown = pieces.flatMap((p) => p.lanes), withMarks = laddersOf(g), light = lightOnDark(g);
-    const lanes = new Map(shown.map((l) => [l, { x: l.x, text: labelOf(g, l), sizes: l.ladder ? [] : l.marks.map((m) => ({ y: m.y, half: 0.008, text: sizeText(g, l, m) })) }]));
+    const lanes = new Map(shown.map((l) => [l, { i: g.lanes.indexOf(l), x: l.x, text: labelOf(g, l), sizes: l.ladder ? [] : l.marks.map((m) => ({ y: m.y, half: 0.008, text: sizeText(g, l, m) })) }]));
     return {
-      id: `gel${g.id}`, image: image.url, ratio: image.ratio, pieces: pieces.map((p) => ({ a: p.a, b: p.b, lanes: p.lanes.map((l) => lanes.get(l)) })), unit: g.unit, title: g.title, notes: g.notes, light,
+      id: `gel${g.id}`, image: image.url, ratio: image.ratio, pieces: pieces.map((p) => ({ a: p.a, b: p.b, lanes: p.lanes.map((l) => lanes.get(l)) })), unit: g.unit, title: g.title, notes: g.notes, light, aside: asideOf(g), strips: stripsOf(g), label: g.side,
       colour: COLOURS[g.noteColour] ?? (light ? '#fff' : '#000'),
       ladders: columnsOf(g, shown, withMarks), ...rowsOf(g, shown),
     };
   });
-  const { width, cols, font, labelAngle, letters, frame, sizes } = S.fig;
-  return Figure.build(gels, { width, cols, font, angle: labelAngle, letters: letters && gels.length > 1, frame, sizes }, measure);
+  const { width, cols, font, labelAngle, letters, frame, sizes, face, glass: clear } = S.fig;
+  return Figure.build(gels, { width, cols, font, angle: labelAngle, letters: letters && gels.length > 1, frame, sizes, face, clear, ...special }, measure);
 }
 function photoDpi() { // the lowest resolution of the photos at the size they have in the figure
   const cols = Math.min(S.fig.cols, S.gels.length), each = (S.fig.width - (cols - 1) * 6) / cols;
   return Math.round(Math.min(...S.gels.map((g) => Calc.frameSize(g.quad)[0] * Calc.pieces(g.lanes).reduce((s, p) => s + p.b - p.a, 0) / (each * 0.9 / 25.4))));
 }
-async function drawn(list) { // the figure as pixels
-  const f = figureOf(6000, list), k = S.fig.dpi / 25.4;
-  return raster(f.svg, Math.round(f.w * k), Math.round(f.h * k));
+async function drawn(list, clear = S.fig.glass) { // the figure as pixels
+  const f = figureOf(6000, list, { clear }), k = S.fig.dpi / 25.4;
+  return raster(f.svg, Math.round(f.w * k), Math.round(f.h * k), clear);
 }
 const pngOf = async (c) => Calc.pngWithDpi(fromBase64(c.toDataURL('image/png').split(',')[1]), S.fig.dpi);
 async function saveFigure(kind) {
@@ -439,8 +445,11 @@ async function saveFigure(kind) {
   await new Promise((r) => setTimeout(r, 20));
   const name = fileName(t('figureFile'), kind === 'tiff' ? 'tif' : kind);
   if (kind === 'svg') download(name, figureOf(6000).svg, 'image/svg+xml');
+  else if (kind === 'pdf') download(name, await figurePdf(), 'application/pdf');
+  else if (kind === 'docx') download(name, await figureDocx(), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  else if (kind === 'pptx') download(name, figurePptx(), 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
   else {
-    const c = await drawn();
+    const c = await drawn(S.gels, S.fig.glass && kind === 'png');
     if (kind === 'png') download(name, await pngOf(c), 'image/png');
     else download(name, Tiff.write(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height, S.fig.dpi), 'image/tiff');
   }
@@ -450,14 +459,17 @@ async function saveFigure(kind) {
 }
 function captionText(list = S.gels) {
   const parts = list.map((g, i) => {
-    const pieces = Calc.pieces(g.lanes), bits = [], tone = g.tone;
-    const head = [list.length > 1 && S.fig.letters ? `(${String.fromCharCode(65 + i)})` : '', [g.title, g.detail].filter(Boolean).join(', ')].filter(Boolean).join(' ');
+    const signs = new Map(g.notes.filter((n) => n.kind === 'mark' && n.about).map((n) => [n.text, n.about])), pieces = Calc.pieces(g.lanes), bits = [], tone = g.tone;
+    const head = [list.length > 1 && S.fig.letters ? `(${String.fromCharCode(65 + i)})` : '', Figure.plain([g.title, g.side, g.detail].filter(Boolean).join(', '))].filter(Boolean).join(' ');
     if (head) bits.push(head + '.');
     const sets = ladderSets(g).filter((s) => s.lanes.some((l) => laddersOf(g).includes(l)));
     if (sets.length) bits.push(sets.map((s) => t('cap_ladder', { mark: s.mark, name: s.name, unit: g.unit })).join('; ') + '.');
     const kinds = ['neg', 'pos'].filter((r) => pieces.some((p) => p.lanes.some((l) => roleOf(l) === r && !l.name)));
     if (kinds.length) bits.push(kinds.map((r) => `${t('short_' + r)}: ${t('role_' + r).toLowerCase()}`).join('; ') + '.');
     if (pieces.length > 1 || pieces[0].b - pieces[0].a < 1) bits.push(t('cap_cut'));
+    if (signs.size) bits.push([...signs].map(([s, about]) => `${s}: ${Figure.plain(about)}`).join('; ') + '.');
+    if (stripsOf(g).length) bits.push(t('cap_strips'));
+    if (g.notes.some((n) => n.kind === 'zoom')) bits.push(t('cap_zoom'));
     if (tone.flat) bits.push(t('cap_flat'));
     if (tone.gamma !== 1) bits.push(t('cap_gamma', { v: num(tone.gamma, 2) })); else if (tone.black > 0 || tone.white < 1) bits.push(t('cap_linear'));
     if (tone.invert) bits.push(t('cap_invert'));
@@ -466,10 +478,10 @@ function captionText(list = S.gels) {
   return parts.join('\n');
 }
 const percent = (x) => num(x * 100, x < 0.01 ? 2 : 1);
-function reportText() {
-  const out = [];
+function reportText(l = lang) {
+  const t = (key, vars) => textIn(l, key, vars), num = (v, d) => numIn(l, v, d), percent = (x) => num(x * 100, x < 0.01 ? 2 : 1), out = [];
   for (const g of S.gels) {
-    const p = photos.get(g.id), { pic } = p, tone = g.tone, lost = Calc.lost(baseOf(g), tone), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), list = (l) => numberOf(g, l) + (l.name || l.role && l.role !== 'sample' ? ` (${[l.name, ['neg', 'pos', 'empty'].includes(l.role) && !l.ladder ? t('role_' + l.role).toLowerCase() : ''].filter(Boolean).join(', ')})` : '').replace(' ()', '');
+    const p = photos.get(g.id), { pic } = p, tone = g.tone, lost = Calc.lost(baseOf(g), tone), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), list = (l) => numberOf(g, l) + (l.name || l.role && l.role !== 'sample' ? ` (${[Figure.plain(l.name), ['neg', 'pos', 'empty'].includes(l.role) && !l.ladder ? t('role_' + l.role).toLowerCase() : ''].filter(Boolean).join(', ')})` : '').replace(' ()', '');
     out.push(t('rep_file', { name: p.name, w: pic.w, h: pic.h, bits: pic.bits }));
     if (p.sha) out.push(t('rep_hash', { hash: p.sha }));
     if (g.turn) out.push(t('rep_turn', { n: g.turn }));
@@ -481,13 +493,15 @@ function reportText() {
     if (tone.black > 0 || tone.white < 1) out.push(t('rep_levels', { black: raw(tone.black), white: raw(tone.white), lo: raw(0), hi: raw(1) }));
     if (tone.gamma !== 1) out.push(t('rep_gamma', { v: num(tone.gamma, 2) }));
     if (tone.invert) out.push(t('rep_invert'));
+    for (const n of g.notes.filter((k) => k.kind === 'zoom')) out.push(t('rep_zoom', { x: num(Math.abs(n.x2 - n.x) * 100, 0), y: num(Math.abs(n.y2 - n.y) * 100, 0) }));
+    if (stripsOf(g).length) out.push(t('rep_strips', { list: stripsOf(g).map((s) => `${num(s.a * 100, 0)}–${num(s.b * 100, 0)}${s.name ? ` (${Figure.plain(s.name)})` : ''}`).join(', ') }));
     out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
     const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = natural(g).filter((l) => !l.show);
     if (g.lanes.length) out.push(t('rep_lanes', { list: shown.map(list).join(', ') }));
     if (hidden.length) out.push(t('rep_hidden', { list: hidden.map(list).join(', ') }));
     out.push('');
   }
-  out.push(t('rep_none'), t('rep_program', { v: TOOL.version, date: new Date().toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB') }));
+  out.push(t('rep_none'), t('rep_program', { v: TOOL.version, date: new Date().toLocaleDateString(l === 'nl' ? 'nl-NL' : 'en-GB') }));
   return out.join('\n');
 }
 
@@ -519,6 +533,7 @@ function render() {
   $('next').hidden = i === list.length - 1;
   if (i < list.length - 1) $('next').textContent = step === 'check' ? t('checkRight') : other ? t('nextGel', { name: String.fromCharCode(65 + S.gels.indexOf(other)) }) : t('nextStep', { step: t(list[i + 1]).toLowerCase() });
   ({ crop: cropPanel, light: lightPanel, lanes: lanesPanel, bands: bandsPanel, notes: notesPanel, figure: figurePanel, check: checkPanel, fill: fillPanel, verify: verifyPanel })[step](g);
+  if (['lanes', 'fill', 'notes', 'figure', 'verify'].includes(step)) signPanel();
   drawStage();
 }
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
@@ -545,7 +560,7 @@ let carried = null; // the gel that is being dragged to another place in the fig
 function renderRack() {
   $('thumbs').replaceChildren(...S.gels.map((g, i) => {
     const small = kept(`thumb ${JSON.stringify(g.tone)} ${flatKey(g, 160)}`, () => { const b = baseOf(g, 160); return toCanvas(document.createElement('canvas'), Calc.paint(b, g.tone), b.w, b.h).toDataURL(); });
-    const b = el('button', { type: 'button', className: 'thumb', onclick: () => { now = g.id; zoom = 1; if (guided()) go(g.done ? step : 'check'); else render(); } }, el('img', { src: small, alt: '' }), el('span', {}, `${String.fromCharCode(65 + i)}  ${g.title || g.name}`));
+    const b = el('button', { type: 'button', className: 'thumb', onclick: () => { now = g.id; zoom = 1; if (guided()) go(g.done ? step : 'check'); else render(); } }, el('img', { src: small, alt: '' }), el('span', {}, `${String.fromCharCode(65 + i)}  ${Figure.plain(g.title) || g.name}`));
     b.setAttribute('aria-current', g.id === now);
     const row = el('div', { className: 'thumbRow' }, b);
     if (S.gels.length > 1) {
@@ -647,7 +662,7 @@ function verifyPanel(g) {
   $('verified').checked = verified === snapshot();
   allowSave();
 }
-function allowSave() { for (const id of ['savePng', 'saveTiff', 'saveSvg', 'copy', 'saveEach']) $(id).disabled = step === 'verify' && !$('verified').checked; }
+function allowSave() { for (const id of ['savePng', 'saveTiff', 'saveSvg', 'savePdf', 'saveDocx', 'savePptx', 'copy', 'saveEach', 'saveAll']) $(id).disabled = step === 'verify' && !$('verified').checked; }
 function pasteNames(e, g, lanes, i) { // a list, one name per lane
   const list = (e.clipboardData?.getData('text') ?? '').replace(/\r/g, '').replace(/\n+$/, '').split(/[\n\t]/);
   if (list.length < 2) return;
@@ -691,21 +706,26 @@ function bandsPanel(g) {
   $('saveSizes').disabled = !g.lanes.some((l) => !l.ladder && l.marks.length);
 }
 function notesPanel(g) {
-  $('pens').replaceChildren(...['arrow', 'text', 'box'].map((p) => { const b = el('button', { type: 'button', onclick: () => { pen = p; render(); if (p === 'text') $('noteText').focus(); } }, t('pen_' + p)); b.setAttribute('aria-pressed', pen === p); return b; }));
-  $('noteText').parentElement.hidden = pen !== 'text';
+  $('pens').replaceChildren(...PENS.map((p) => { const b = el('button', { type: 'button', onclick: () => { pen = p; render(); if (['text', 'bracket', 'strip'].includes(p)) $('noteText').focus(); } }, t('pen_' + p)); b.setAttribute('aria-pressed', pen === p); return b; }));
+  $('noteText').parentElement.hidden = !['text', 'bracket', 'strip'].includes(pen); $('noteSign').parentElement.hidden = pen !== 'mark';
+  $('penHint').textContent = TEXT[lang]['pensHint_' + pen] ?? '';
+  options('noteSign', ['*', '**', '***', '†', '‡', '#', '§'].map((s) => [s, s]), $('noteSign').value || '*');
   options('noteColour', ['auto', ...Object.keys(COLOURS)].map((c) => [c, t('colour_' + c)]), g.noteColour);
-  $('noteList').replaceChildren(...g.notes.map((n, i) => { const name = t('pen_' + n.kind) + (n.text ? ` “${n.text}”` : ` ${i + 1}`); const words = n.kind === 'text' ? el('input', { type: 'text', value: n.text }) : el('span', {}, name); if (n.kind === 'text') { words.setAttribute('aria-label', t('noteEdit', { n: i + 1 })); words.onchange = () => change(() => { if (words.value.trim()) n.text = words.value.trim(); }); } return el('li', {}, words, button('×', t('noteRemove', { name }), () => change(() => { g.notes.splice(i, 1); }))); }));
+  $('noteList').replaceChildren(...g.notes.map((n, i) => { const name = t('pen_' + n.kind) + (n.text ? ` “${n.text}”` : ` ${i + 1}`); const typed = ['text', 'bracket', 'strip', 'mark'].includes(n.kind), sign = n.kind === 'mark', words = typed ? el('input', { type: 'text', value: sign ? n.about ?? '' : n.text, placeholder: sign ? t('signMeaning', { sign: n.text }) : '' }) : el('span', {}, name);
+    if (typed) { words.setAttribute('aria-label', sign ? t('signMeaning', { sign: n.text }) : t('noteEdit', { n: i + 1 })); words.onchange = () => change(() => { const v = words.value.trim(); if (sign) { for (const k of g.notes) if (k.kind === 'mark' && k.text === n.text) k.about = v; } else if (v || n.kind !== 'text') n.text = v; }); }
+     return el('li', {}, ...(typed && n.kind !== 'text' ? [el('b', {}, sign ? n.text : t('pen_' + n.kind))] : []), words, button('×', t('noteRemove', { name }), () => change(() => { g.notes.splice(i, 1); }))); }));
 }
 function figurePanel(g) {
   allowSave();
   const f = S.fig;
   $('gelTitle').value = g.title; $('detail').value = g.detail; $('detail').placeholder = t('detailExample_' + g.kind); $('capture').value = g.capture; $('capture').placeholder = t('captureExample');
-  options('width', [85, 120, 160, 174].map((w) => [w, `${w} mm`]), f.width); options('cols', [1, 2, 3].map((n) => [n, n]), f.cols); options('font', [6, 7, 8, 9, 10, 12].map((n) => [n, `${n} pt`]), f.font);
-  options('labelAngle', [['auto', t('angleAuto')], ['0', t('angle0')], ['45', t('angle45')], ['90', t('angle90')]], f.labelAngle); options('dpi', [150, 300, 600].map((n) => [n, `${n} dpi`]), f.dpi);
+  options('width', [...new Set([85, 120, 160, 174, f.width])].sort((a, b) => a - b).map((w) => [w, `${w} mm`]), f.width); options('cols', [1, 2, 3].map((n) => [n, n]), f.cols); options('font', [...new Set([5, 6, 7, 8, 9, 10, 12, f.font])].sort((a, b) => a - b).map((n) => [n, `${n} pt`]), f.font);
+  options('labelAngle', [['auto', t('angleAuto')], ['0', t('angle0')], ['45', t('angle45')], ['90', t('angle90')]], f.labelAngle); options('dpi', [...new Set([150, 300, 600, f.dpi])].sort((a, b) => a - b).map((n) => [n, `${n} dpi`]), f.dpi);
   $('cols').parentElement.hidden = $('letters').parentElement.hidden = S.gels.length < 2;
   $('letters').checked = f.letters; $('frame').checked = f.frame; $('sizes').checked = f.sizes;
   if (!captionEdited) $('caption').value = captionText();
-  $('report').value = reportText();
+  options('reportLang', [['nl', 'Nederlands'], ['en', 'English'], ['both', t('both')]], recall('report-lang', '') || lang);
+  $('report').value = reportLangs().map(reportText).join('\n\n'); $('methods').value = reportLangs().map(methodsText).join('\n');
   $('saveEach').hidden = S.gels.length < 2; lastPanel(g);
 }
 
@@ -716,7 +736,8 @@ function drawStage() {
   const fig = view() === 'figure';
   $('sheet').hidden = fig; $('figure').hidden = !fig;
   if (fig) {
-    const f = figureOf(PREVIEW), have = photoDpi();
+    const f = figureOf(PREVIEW, S.gels, { edit: true }), have = photoDpi();
+    $('figure').classList.toggle('clear', S.fig.glass); finishPanel(g, f.info);
     $('figure').innerHTML = f.svg; // made by figure.js, which escapes every text
     const e = $('figure').firstElementChild, w = Math.min($('stage').clientWidth - 24, 900, ($('stage').clientHeight - 24) * f.w / f.h);
     e.setAttribute('width', w); e.setAttribute('height', w * f.h / f.w);
@@ -745,7 +766,7 @@ function drawStage() {
 const scale = () => $('photo').width / Math.max(1, $('sheet').clientWidth); // picture pixels per screen pixel
 function drawOverlay() {
   const g = gel(), o = $('overlay'), W = $('photo').width, H = $('photo').height, s = scale(), kids = [];
-  o.classList.toggle('grab', step === 'crop' || (view() === 'notes' && pen !== 'text'));
+  o.classList.toggle('grab', step === 'crop' || (view() === 'notes' && !CLICKED.includes(pen)));
   o.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const handle = (id, x, y, label, r = 7) => { const h = svg('circle', { cx: x, cy: y, r: r * s, class: 'handle', 'data-h': id, tabindex: 0, role: 'button', 'aria-label': label }); return h; };
   if (step === 'crop') {
@@ -760,13 +781,13 @@ function drawOverlay() {
       kids.push(svg('line', { x1: m[0], y1: m[1], x2: p[0], y2: p[1], class: 'guide' }), handle('turn', ...p, t('turnHandle', { deg: num(-slope(q) || 0, 1) }), 9));
     }
   } else if (!before) {
-    const xs = g.lanes.map((l) => l.x), wide = (text) => measure(text, 12.5, true), names = view() === 'names' ? new Map(g.lanes.map((l) => { const [a, b] = Calc.borders(xs, l.x); return [l, Figure.lines(labelOf(g, l), (b - a) * W / s - 6, wide)]; })) : null, upright = names && [...names.values()].includes(null);
+    const xs = g.lanes.map((l) => l.x), wide = (text) => measure(text, 12.5, true), names = view() === 'names' ? new Map(g.lanes.map((l) => { const [a, b] = Calc.borders(xs, l.x); return [l, Figure.lines(Figure.plain(labelOf(g, l)), (b - a) * W / s - 6, wide)]; })) : null, upright = names && [...names.values()].includes(null);
     if (['lanes', 'bands', 'names'].includes(view())) for (const l of g.lanes) {
       const [a, b] = Calc.borders(xs, l.x), n = numberOf(g, l), i = g.lanes.indexOf(l), group = svg('g', { class: `lane${l.show ? '' : ' off'}${l.ladder ? ' ladder' : ''}${view() === 'lanes' && isChosen(l) ? ' picked' : ''}` });
       group.append(svg('rect', { x: a * W + 1.5 * s, y: 0, width: Math.max(1, (b - a) * W - 3 * s), height: H }));
       if (view() === 'lanes') { group.append(svg('line', { x1: l.x * W, x2: l.x * W, y1: 0, y2: H })); const h = svg('rect', { x: l.x * W - 11 * s, y: 4 * s, width: 22 * s, height: 22 * s, rx: 3 * s, class: 'handle', 'data-h': 'l' + i, tabindex: 0, role: 'button', 'aria-label': t('laneAt', { n }) }); group.append(h); }
       group.append(svg('text', { x: l.x * W, y: 20 * s, 'font-size': 13 * s, 'text-anchor': 'middle', class: 'number' }, String(n)));
-      if (upright) group.append(svg('text', { transform: `translate(${l.x * W + 4 * s} ${30 * s}) rotate(-90)`, 'font-size': 12 * s, 'text-anchor': 'end', class: 'size' }, labelOf(g, l))); // one name does not fit: then all stand upright
+      if (upright) group.append(svg('text', { transform: `translate(${l.x * W + 4 * s} ${30 * s}) rotate(-90)`, 'font-size': 12 * s, 'text-anchor': 'end', class: 'size' }, Figure.plain(labelOf(g, l)))); // one name does not fit: then all stand upright
       else if (names) names.get(l).forEach((line, k) => group.append(svg('text', { x: l.x * W, y: (38 + 14 * k) * s, 'font-size': 12 * s, 'text-anchor': 'middle', class: 'size' }, line)));
       kids.push(group);
       if (view() === 'bands') for (const m of l.marks) {
@@ -779,16 +800,18 @@ function drawOverlay() {
     if (view() === 'notes') g.notes.forEach((n, i) => {
       const name = t('pen_' + n.kind) + (n.text ? ` “${n.text}”` : ` ${i + 1}`), grip = { class: 'grip any', 'data-h': 'n' + i, tabindex: 0, role: 'button', 'aria-label': t('noteAt', { name }) }, [x1, y1, x2, y2] = [n.x * W, n.y * H, n.x2 * W, n.y2 * H];
       kids.push(...noteShape(n, W, H, s, COLOURS[g.noteColour] ?? (lightOnDark(g) ? '#fff' : '#000')));
-      kids.push(n.kind === 'text' ? svg('text', { x: x1, y: y1, 'font-size': 16 * s, 'dominant-baseline': 'middle', ...grip }, n.text) : n.kind === 'box' ? svg('rect', { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), ...grip }) : svg('line', { x1, y1, x2, y2, ...grip }));
-      if (chosen === n) { if (n.kind === 'text') kids.push(svg('rect', { x: x1 - 4 * s, y: y1 - 12 * s, width: measure(n.text, 16) * s + 8 * s, height: 24 * s, class: 'guide', fill: 'none' })); else kids.push(handle(`n${i}a`, x1, y1, t('noteStart', { name })), handle(`n${i}b`, x2, y2, t('noteEnd', { name }))); }
+      kids.push(CLICKED.includes(n.kind) ? svg('text', { x: x1, y: y1, 'font-size': 16 * s, 'dominant-baseline': 'middle', ...grip }, Figure.plain(n.text)) : ['box', 'zoom', 'strip'].includes(n.kind) ? svg('rect', { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), ...grip }) : svg('line', { x1, y1, x2, y2, ...grip }));
+      if (chosen === n) { if (CLICKED.includes(n.kind)) kids.push(svg('rect', { x: x1 - 4 * s, y: y1 - 12 * s, width: measure(n.text, 16) * s + 8 * s, height: 24 * s, class: 'guide', fill: 'none' })); else kids.push(handle(`n${i}a`, x1, y1, t('noteStart', { name })), handle(`n${i}b`, x2, y2, t('noteEnd', { name }))); }
     });
   }
   o.replaceChildren(...kids);
 }
 function noteShape(n, W, H, s, colour) {
   const x1 = n.x * W, y1 = n.y * H, x2 = n.x2 * W, y2 = n.y2 * H;
-  if (n.kind === 'text') return [svg('text', { x: x1, y: y1, 'font-size': 16 * s, fill: colour, 'dominant-baseline': 'middle' }, n.text)];
-  if (n.kind === 'box') return [svg('rect', { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), fill: 'none', stroke: colour, 'stroke-width': 2 * s })];
+  if (n.kind === 'text') return [svg('text', { x: x1, y: y1, 'font-size': 16 * s, fill: colour, 'dominant-baseline': 'middle' }, Figure.plain(n.text))];
+  if (n.kind === 'mark') return [svg('text', { x: x1, y: y1, 'font-size': 20 * s, 'font-weight': 700, fill: colour, 'dominant-baseline': 'middle' }, n.text)];
+  if (n.kind === 'bracket') return [svg('path', { d: `M${x1 - 6 * s} ${y1}h${6 * s}V${y2}h${-6 * s}`, fill: 'none', stroke: colour, 'stroke-width': 2 * s }), svg('text', { x: x1 + 6 * s, y: (y1 + y2) / 2, 'font-size': 14 * s, fill: colour, 'dominant-baseline': 'middle' }, Figure.plain(n.text))];
+  if (['box', 'zoom', 'strip'].includes(n.kind)) return [svg('rect', { x: Math.min(x1, x2), y: Math.min(y1, y2), width: Math.abs(x2 - x1), height: Math.abs(y2 - y1), fill: 'none', stroke: colour, 'stroke-width': 2 * s, ...(n.kind === 'box' ? {} : { 'stroke-dasharray': `${6 * s} ${4 * s}` }) }), ...(n.text ? [svg('text', { x: Math.min(x1, x2) + 6 * s, y: Math.min(y1, y2) + 12 * s, 'font-size': 14 * s, fill: colour, 'dominant-baseline': 'middle' }, Figure.plain(n.text))] : [])];
   const a = Math.atan2(y2 - y1, x2 - x1), r = 13 * s, p = (d) => `${x2 - r * Math.cos(a + d)},${y2 - r * Math.sin(a + d)}`;
   return [svg('line', { x1, y1, x2: x2 - r * 0.7 * Math.cos(a), y2: y2 - r * 0.7 * Math.sin(a), stroke: colour, 'stroke-width': 2.5 * s }), svg('polygon', { points: `${x2},${y2} ${p(0.4)} ${p(-0.4)}`, fill: colour })];
 }
@@ -826,9 +849,9 @@ $('overlay').addEventListener('pointerdown', (e) => {
   } else if (view() === 'notes' && thing) {
     hold();
     drag = { id, old: { ...thing }, x, y };
-  } else if (view() === 'notes' && pen !== 'text') {
+  } else if (view() === 'notes' && !CLICKED.includes(pen)) {
     hold();
-    const n = { kind: pen, x, y, x2: x, y2: y, text: '' };
+    const wide = pen === 'strip', n = { kind: pen, x: wide ? 0 : x, y, x2: wide ? 1 : x, y2: y, text: wide || pen === 'bracket' ? $('noteText').value.trim() : '' };
     g.notes.push(n);
     drag = { id: 'note', note: n };
   } else return;
@@ -851,11 +874,11 @@ $('overlay').addEventListener('pointermove', (e) => {
     shiftLanes(chosenLanes(g, drag.lane), x - drag.x);
   } else if (drag.mark) drag.mark.y = y;
   else if (drag.old) {
-    const o = drag.old, dx = x - drag.x, dy = y - drag.y, end = drag.id.at(-1);
+    const o = drag.old, dx = chosen.kind === 'strip' ? 0 : x - drag.x, dy = y - drag.y, end = drag.id.at(-1);
     if (end !== 'b') { chosen.x = o.x + dx; chosen.y = o.y + dy; }
     if (end !== 'a') { chosen.x2 = o.x2 + dx; chosen.y2 = o.y2 + dy; }
   }
-  else if (drag.note) { drag.note.x2 = x; drag.note.y2 = y; } else {
+  else if (drag.note) { if (!['strip', 'bracket'].includes(drag.note.kind)) drag.note.x2 = x; drag.note.y2 = y; } else {
     const v = viewOf(g), p = [x * v.w, y * v.h], d = [p[0] - drag.from[0], p[1] - drag.from[1]];
     if (drag.id === 'move') g.quad = drag.quad.map(([a, b]) => [a + d[0], b + d[1]]);
     else if (drag.id === 'new') {
@@ -893,6 +916,7 @@ $('overlay').addEventListener('click', (e) => {
   if (view() === 'bands') addBand(g, x, y);
   else if (step === 'fill') { const xs = g.lanes.map((l) => l.x), at = natural(g).findIndex((l) => { const [a, b] = Calc.borders(xs, l.x); return x >= a && x < b; }); $('roles').children[at]?.querySelector('select').focus(); }
   else if (view() === 'lanes') change(() => { const at = g.lanes.findIndex((k) => k.x > x); g.lanes.splice(at < 0 ? g.lanes.length : at, 0, { x, name: '', show: true, ladder: false, marks: [] }); });
+  else if (view() === 'notes' && pen === 'mark') { const text = $('noteSign').value, about = g.notes.find((n) => n.kind === 'mark' && n.text === text)?.about; change(() => { g.notes.push({ kind: 'mark', x, y, x2: x, y2: y, text, ...(about ? { about } : {}) }); }); }
   else if (view() === 'notes' && pen === 'text') {
     const text = $('noteText').value.trim();
     if (text) change(() => { g.notes.push({ kind: 'text', x, y, x2: x, y2: y, text }); }); else { say('noteNeedsText'); $('noteText').focus(); }
@@ -1026,25 +1050,27 @@ $('findLadder').onclick = () => change(() => { gel().others = []; findLadder(gel
 $('shiftUp').onclick = () => change(() => shift(gel(), 1));
 $('shiftDown').onclick = () => change(() => shift(gel(), -1));
 $('saveSizes').onclick = () => {
-  const g = gel(), rows = [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colSize')} (${g.unit === 'kb' ? 'bp' : g.unit})`, '', t('heightPercent')]];
-  for (const l of natural(g)) if (!l.ladder) for (const m of [...l.marks].sort((a, b) => a.y - b.y)) { const s = Calc.sizeIn(laddersOf(g), l.x, m.y); rows.push([numberOf(g, l), l.name, s ? (s.limit ? s.size : Calc.round(s.size)) : '', s?.limit ? t(s.limit === '>' ? 'larger' : 'smaller') : '', Math.round(m.y * 1000) / 10]); }
+  const rows = sizeRows(gel());
   download(fileName(t('sizesFile'), 'csv'), Kit.toCsv(rows, lang));
 };
 $('noteColour').onchange = () => change(() => { gel().noteColour = $('noteColour').value; });
 
 $('gelTitle').onchange = () => change(() => { gel().title = $('gelTitle').value; });
 $('detail').onchange = () => change(() => { gel().detail = $('detail').value; });
-for (const id of ['width', 'cols', 'font', 'labelAngle', 'dpi', 'letters', 'frame', 'sizes']) $(id).onchange = () => {
+for (const id of ['width', 'cols', 'font', 'labelAngle', 'dpi', 'letters', 'frame', 'sizes', 'face', 'glass', 'poles', 'lines', 'target']) $(id).onchange = () => {
   const e = $(id);
-  change(() => { S.fig[id] = e.type === 'checkbox' ? e.checked : id === 'labelAngle' ? e.value : Number(e.value); });
-  remember('fig', S.fig); for (const k of new Set(S.gels.map((g) => g.kind))) remember('fig-' + k, S.fig);
+  change(() => { S.fig[id] = e.type === 'checkbox' ? e.checked : ['labelAngle', 'face'].includes(id) ? e.value : Number(e.value); });
+  keepFig();
 };
 $('savePng').onclick = () => saveFigure('png');
 $('saveTiff').onclick = () => saveFigure('tiff');
 $('saveSvg').onclick = () => saveFigure('svg');
+$('savePdf').onclick = () => saveFigure('pdf');
+$('saveDocx').onclick = () => saveFigure('docx');
+$('savePptx').onclick = () => saveFigure('pptx');
 $('copy').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': drawn().then(pngOf).then((b) => new Blob([b], { type: 'image/png' })) })]); say('copied'); } catch { say('copyFail'); } };
 $('caption').oninput = () => { captionEdited = true; };
-$('saveReport').onclick = () => download(fileName(t('reportFile'), 'txt'), `${$('caption').value}\n\n${$('report').value}\n`, 'text/plain');
+$('saveReport').onclick = () => download(fileName(t('reportFile'), 'txt'), notesFile(), 'text/plain');
 
 $('example').onclick = async () => {
   for (const [make, kind, name] of [['agarose', 'dna', 'exampleDna'], ['protein', 'protein', 'exampleProtein']]) {

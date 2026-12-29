@@ -26,19 +26,20 @@ function verdictOf(g, l, bands = foundIn(g, l)) {
   const n = want.filter((x) => bands.some((b) => nearTo(b.size, x))).length;
   return { key: !bands.length ? 'resNone' : !n ? 'resOther' : n < want.length ? 'resPart' : extra ? 'resExtra' : 'resFound', n, m: want.length, bad: n < want.length };
 }
+const plainOf = (g, l) => Figure.plain(labelOf(g, l));
 const resultLanes = (g) => natural(g).filter((l) => l.show && !l.ladder);
 const wantText = (g, l) => wantsOf(g, l).map((x) => show(g, x)).join(' / ') || '–';
 function resultPanel(g) {
   $('results').replaceChildren(el('tr', {}, ...['colLane', 'colExpect', 'colFound', 'colResult'].map((k) => el('th', {}, t(k) + (k === 'colExpect' || k === 'colFound' ? ` (${g.unit})` : '')))), ...resultLanes(g).map((l) => {
     const bands = foundIn(g, l), v = verdictOf(g, l, bands), n = numberOf(g, l);
     const chips = bands.map((b, i) => (b.mark ? button(`${sizeWords(g, b.size)} ×`, t('bandDrop', { size: sizeWords(g, b.size), n }), () => change(() => { l.marks.splice(l.marks.findIndex((m) => m.y === b.mark.y), 1); }), 'chip') : el('span', {}, sizeWords(g, b.size) + (i < bands.length - 1 ? ', ' : ''))));
-    return el('tr', {}, el('td', {}, labelOf(g, l) === String(n) ? String(n) : `${n} · ${labelOf(g, l)}`), el('td', {}, wantText(g, l)), el('td', {}, ...(chips.length ? chips : ['–'])), el('td', { className: v.bad ? 'warn' : '' }, v.key ? t(v.key, v) : ''));
+    return el('tr', {}, el('td', {}, plainOf(g, l) === String(n) ? String(n) : `${n} · ${plainOf(g, l)}`), el('td', {}, wantText(g, l)), el('td', {}, ...(chips.length ? chips : ['–'])), el('td', { className: v.bad ? 'warn' : '' }, v.key ? t(v.key, v) : ''));
   }));
   $('saveResults').disabled = !resultLanes(g).length;
 }
 function saveResults() {
   const g = gel(), rows = [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colExpect')} (${g.unit})`, `${t('colFound')} (${g.unit})`, t('colResult')]];
-  for (const l of resultLanes(g)) { const bands = foundIn(g, l), v = verdictOf(g, l, bands); rows.push([numberOf(g, l), labelOf(g, l), wantText(g, l), bands.map((b) => sizeWords(g, b.size)).join(' / '), v.key ? t(v.key, v) : '']); }
+  for (const l of resultLanes(g)) { const bands = foundIn(g, l), v = verdictOf(g, l, bands); rows.push([numberOf(g, l), plainOf(g, l), wantText(g, l), bands.map((b) => sizeWords(g, b.size)).join(' / '), v.key ? t(v.key, v) : '']); }
   download(fileName(t('resultsFile'), 'csv'), Kit.toCsv(rows, lang));
 }
 
@@ -86,7 +87,7 @@ $('addGroup').onclick = () => {
   change(() => { for (let i = from; i <= to; i++) lanes[i - 1].group = name; });
   $('groupName').value = $('groupFrom').value = $('groupTo').value = ''; $('groupName').focus();
 };
-const rowsOf = (g, lanes) => ({ rows: g.rows.map((name, i) => ({ name, values: lanes.map((l) => l.vals?.[i] ?? '') })).filter((r) => r.name || r.values.some(Boolean)), groups: lanes.map((l) => l.group ?? '') });
+const rowsOf = (g, lanes) => ({ rows: g.rows.map((name, i) => ({ name, i, values: lanes.map((l) => l.vals?.[i] ?? '') })).filter((r) => r.name || r.values.some(Boolean)), groups: lanes.map((l) => l.group ?? '') });
 
 // ---------- calibration curve ----------
 let aim = null, curveAt = 0; // aim: 'top' or 'front', the line the next click sets
@@ -96,7 +97,7 @@ function curveOf(g) {
   const ladders = natural(g).filter((l) => laddersOf(g).includes(l)), lane = ladders[Math.min(curveAt, ladders.length - 1)];
   if (!lane) return null;
   const big = g.fitFrom || Infinity, small = g.fitTo || 0, points = lane.marks.filter((m) => m.size).sort((a, b) => a.y - b.y).map((m) => ({ x: awayOf(g, m.y), size: m.size, used: m.size <= big && m.size >= small }));
-  const samples = resultLanes(g).flatMap((l) => [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ x: awayOf(g, m.y), n: numberOf(g, l), name: labelOf(g, l) })));
+  const samples = resultLanes(g).flatMap((l) => [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ x: awayOf(g, m.y), n: numberOf(g, l), name: plainOf(g, l) })));
   return { lane, ladders, points, samples, line: Extras.line(points.filter((p) => p.used)) };
 }
 function curveSvg(g) {
@@ -133,12 +134,12 @@ $('curveCsv').onclick = () => {
 };
 
 // ---------- appendix sheet ----------
-async function raster(svgText, w, h) { // an SVG as pixels, on white
+async function raster(svgText, w, h, clear = false) { // an SVG as pixels, on white
   const image = new Image(), url = URL.createObjectURL(new Blob([svgText.replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${w}" height="${h}"`)], { type: 'image/svg+xml' }));
   image.src = url;
   await image.decode();
   const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), p = c.getContext('2d');
-  p.fillStyle = '#fff'; p.fillRect(0, 0, w, h); p.drawImage(image, 0, 0, w, h);
+  if (!clear) { p.fillStyle = '#fff'; p.fillRect(0, 0, w, h); } p.drawImage(image, 0, 0, w, h);
   URL.revokeObjectURL(url);
   return c;
 }
@@ -156,17 +157,17 @@ function wrapped(text, room, size) { // lines that fit; a word that is too long 
 async function sheetPage(g, i) {
   const p = photos.get(g.id), v = viewOf(g), to = Calc.project(g.quad), lanes = natural(g), used = new Set(Calc.pieces(g.lanes).flatMap((q) => q.lanes)), many = S.gels.length > 1 && S.fig.letters, f = 8 * 0.3528, M = 15, W = 180;
   const deep = p.pic.bits > 8 || p.pic.top === null, tone = deep ? { ...PLAIN, ...Calc.autoLevels(planesOf(Calc.cut(v, whole(g), PREVIEW)), g.tone.dark) } : PLAIN;
-  const panel = { id: 'none', ratio: v.h / v.w, pieces: [{ a: 0, b: 1, lanes: lanes.map((l) => ({ x: Extras.laneTop(to, l.x, v.w), text: used.has(l) ? labelOf(g, l) : `X${l.name ? ` ${l.name}` : ''}`, sizes: [] })) }], unit: g.unit, title: '', notes: [], light: false, colour: '#000', ...rowsOf(g, lanes), ladders: columnsOf(g, lanes, laddersOf(g)).map((c) => ({ ...c, marks: c.marks.map((m) => ({ ...m, y: Extras.bandSide(to, m.y, c.side === 'right', v.w, v.h) })) })) };
-  const head = [t('sheetTitle') + (many ? ` ${String.fromCharCode(65 + i)}` : ''), ...(g.title ? [g.title] : [])], words = [
-    t('rep_file', { name: p.name, w: p.pic.w, h: p.pic.h, bits: p.pic.bits }), ...(p.sha ? [t('rep_hash', { hash: p.sha })] : []), ...(g.capture ? [t('sheetCapture', { text: g.capture })] : []), ...(g.detail ? [g.detail] : []),
+  const panel = { id: 'none', ratio: v.h / v.w, pieces: [{ a: 0, b: 1, lanes: lanes.map((l) => ({ x: Extras.laneTop(to, l.x, v.w), text: used.has(l) ? labelOf(g, l) : `X${l.name ? ` ${l.name}` : ''}`, sizes: [] })) }], unit: g.unit, title: '', notes: [], light: false, colour: '#000', ...rowsOf(g, lanes), ladders: columnsOf(g, lanes, laddersOf(g), true).map((c) => ({ ...c, marks: c.marks.map((m) => ({ ...m, y: Extras.bandSide(to, m.y, c.side === 'right', v.w, v.h) })) })) };
+  const head = [t('sheetTitle') + (many ? ` ${String.fromCharCode(65 + i)}` : ''), ...(g.title ? [Figure.plain(g.title)] : [])], words = [
+    t('rep_file', { name: p.name, w: p.pic.w, h: p.pic.h, bits: p.pic.bits }), ...(p.sha ? [t('rep_hash', { hash: p.sha })] : []), ...(g.capture ? [t('sheetCapture', { text: g.capture })] : []), ...(g.detail ? [Figure.plain(g.detail)] : []),
     ...(laddersOf(g).length ? [`${t('ladder')}: ${ladderSets(g).map((s) => (s.mark === 'M' ? '' : `${s.mark} `) + s.name).join(', ')}`] : []), t('sheetMarks'),
     ...(g.turn ? [t('rep_turn', { n: g.turn })] : []), ...(g.flip ? [t('rep_flip')] : []), t(deep ? 'sheetDeep' : 'sheetSame', { bits: p.pic.bits }), t('rep_program', { v: TOOL.version, date: new Date().toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB') }),
   ].flatMap((s) => wrapped(s, W, f));
-  const top = M + f * 1.6 * head.length + 3, room = 297 - M - top - words.length * f * 1.35 - 4, opt = { font: 8, angle: 'auto', frame: true, sizes: false };
+  const top = M + f * 1.6 * head.length + 3, room = 297 - M - top - words.length * f * 1.35 - 4, opt = { font: 8, angle: 'auto', frame: true, sizes: false, face: S.fig.face };
   let width = W, d = Figure.panel(panel, width, '', opt, measure);
   for (let k = 0; k < 6 && d.h > room; k++) { width = Math.max(30, width * room / d.h * 0.99); d = Figure.panel(panel, width, '', opt, measure); }
   const { esc } = Figure, [x, y, w, h] = [M + d.pic[0], top + d.pic[1], d.pic[2], d.pic[3]], line = (s, k, bold) => `<text x="${M}" y="${k.toFixed(2)}" font-size="${(bold ? f * 1.25 : f).toFixed(3)}"${bold ? ' font-weight="bold"' : ''}>${esc(s)}</text>`;
-  const back = await raster(`<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="Arial, Helvetica, 'Liberation Sans', sans-serif"><rect width="100%" height="100%" fill="#fff"/>${head.map((s, k) => line(s, M + f * 1.6 * (k + 0.8), !k)).join('')}<g transform="translate(${M} ${top.toFixed(3)})">${d.svg}</g>${words.map((s, k) => line(s, top + d.h + 4 + f * 1.35 * (k + 1))).join('')}</svg>`, 2480, 3508);
+  const back = await raster(`<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" font-family="${Figure.FACES[S.fig.face][0]}"><rect width="100%" height="100%" fill="#fff"/>${head.map((s, k) => line(s, M + f * 1.6 * (k + 0.8), !k)).join('')}<g transform="translate(${M} ${top.toFixed(3)})">${d.svg}</g>${words.map((s, k) => line(s, top + d.h + 4 + f * 1.35 * (k + 1))).join('')}</svg>`, 2480, 3508);
   const page = back.getContext('2d').getImageData(0, 0, back.width, back.height).data, grey = new Uint8Array(back.width * back.height);
   for (let k = 0; k < grey.length; k++) grey[k] = page[k * 4 + 1];
   const rgba = Calc.paint(planesOf(v), tone), bytes = new Uint8Array(v.w * v.h * v.ch);

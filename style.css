@@ -91,7 +91,12 @@ text.grip { fill:transparent; stroke:none; pointer-events:all }
 .thumbRow[draggable=true] { cursor:grab } .thumbRow.over { outline:2px dashed var(--act); outline-offset:2px }
 #noteList input { flex:1 }
 #figure { margin:auto; background:#fff }
-#figure svg { display:block }
+#figure { position:relative } #figure.clear { background:none }
+#figure > svg { display:block }
+#figure [data-e] { cursor:text } #figure [data-e]:hover { fill:var(--act) }
+#figure > input { position:absolute; min-height:34px; z-index:3 }
+#signs button { min-width:34px }
+#hideSizes { display:grid; grid-template-columns:repeat(3,1fr) }
 .shade { fill:#0e0d11; fill-opacity:.62; pointer-events:none }
 .frame { fill:transparent; stroke:var(--lamp); stroke-width:2; vector-effect:non-scaling-stroke; cursor:move }
 .guide { stroke:var(--lamp); stroke-opacity:.55; stroke-dasharray:4 5; vector-effect:non-scaling-stroke; pointer-events:none }
