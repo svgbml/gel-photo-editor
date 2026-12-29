@@ -40,7 +40,7 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - **Controleer de ladder altijd.** Welke waarde bij welke band hoort is vaak niet zeker uit de foto af te leiden, zeker als er banden ontbreken of een andere ladder is gekozen. Met twee knoppen schuif je alle waarden een band op.
 - Een grootte is een schatting: een rechte lijn in de logaritme tussen de twee dichtstbijzijnde ladderbanden, afgerond op twee cijfers. Bij SDS-PAGE noemt Bio-Rad een [fout van ongeveer 10%](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf). Buiten de ladder geeft het programma geen getal, alleen groter of kleiner.
-- Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat vaker mis bij gels met twee rijen slots, bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
+- Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat vaker mis bij gels met twee rijen slots, bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt. Heeft je gel twee rijen slots, zet het kader dan om één rij tegelijk.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
 - Wil je banden meten (densitometrie), gebruik dan [Blotmeter](https://github.com/svgbml/western-blot-measurer) op de originele foto, niet op dit figuur.
 
@@ -52,14 +52,14 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   | | Agarose (30 gels) | SDS-PAGE (15 gels) |
   |---|---|---|
   | Alle lanen goed | 19 | 7 |
-  | Ladder bij de juiste naam genoemd | 18 van 45 | 6 van 15 |
+  | Ladder bij de juiste naam genoemd | 18 van 45 | 7 van 15 |
   | Verkeerde ladder genoemd | 1 | 4 |
-  | Ingevulde ladderbanden met de juiste grootte | 141 van 152 | 47 van 82 |
+  | Ingevulde ladderbanden met de juiste grootte | 141 van 152 | 55 van 91 |
 
-  Deze cijfers zijn van de eerste testversie van 1.2.0. Daarna is alleen het zoeken van lanen nog veranderd.
+  Deze cijfers zijn gemeten met de eerste testversie van 1.3.0. Daarna zijn het zoeken van lanen en de regel voor twijfel over de ladder nog veranderd. Dezelfde gels zijn ook gebruikt om 1.2.0 te testen.
 
-  Bij SDS-PAGE klopt dus bijna de helft van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder.
-- 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 10, op het oog beoordeeld; de andere 7 hadden vooral een ladder aan de rand, elkaar rakende banden, tekst in beeld of maar een paar banden. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+  Bij SDS-PAGE kloppen dus ongeveer twee van de vijf ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder. Het programma onthoudt je keuze en houdt daar bij de volgende gel rekening mee.
+- 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Internet en updates

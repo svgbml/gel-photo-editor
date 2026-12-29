@@ -127,3 +127,7 @@ dialog form { margin-top:1rem; text-align:right }
   #stage { height:58vh; flex:none }
   #panel { border-left:0; border-top:1px solid var(--rule); overflow:visible }
 }
+@media (max-width:560px) { /* a phone: the buttons on one line each, so that the gel is in sight */
+  header .row { flex-wrap:nowrap; overflow-x:auto; max-width:100% }
+  header .row > * { flex:none }
+}

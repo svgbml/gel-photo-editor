@@ -113,6 +113,11 @@ test('every element that the code asks for is on the page', () => {
   for (const [, id] of (read('app.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
+test('every field has a name for a screen reader', () => {
+  const html = fs.readFileSync(`${__dirname}/index.html`, 'utf8');
+  for (const [label] of html.matchAll(/<label.*?<\/label>/gs)) if (label.includes('<output')) assert.match(label, / for="/, label); // without it, the label names the output and not the slider
+  for (const [area] of html.matchAll(/<textarea[^>]*>/g)) assert.match(area, /aria-label/, area);
+});
 test('the build is one file that loads nothing from elsewhere', () => {
   execFileSync(process.execPath, [`${__dirname}/build.js`]);
   const html = read(`dist/${TOOL.file}`);
@@ -152,19 +157,35 @@ test('Image Lab files (.scn): the values are those of a TIFF from the same progr
   assert.throws(() => Scn.read(file(3, 2, values).slice(0, 260)), { code: 'broken' }); // cut off
   assert.throws(() => Scn.read(file(3, 3, values)), { code: 'kind' }); // not 16 bits per point
 });
+test('a ladder chosen before settles a close call, but never overrules a better fit without asking', () => {
+  const kinds = (own) => Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'protein').map(([k, l]) => [k, { ...l, own: k === own }])), [mid, slope] = Calc.CURVE.protein;
+  const gel = (sizes) => [lane(sizes.map((s) => [0.08 + 0.85 / (1 + (s / mid) ** slope), 0.4])), lane([], 4)], ask = (sizes, own) => Calc.which(gel(sizes), kinds(own), Calc.CURVE.protein);
+  const vague = [150, 100, 75, 50, 37, 25, 15]; // some bands too faint to see
+  assert.equal(ask(vague).sure, false); assert.deepEqual([ask(vague, 'pp').key, ask(vague, 'pp').sure], ['pp', true]);
+  const other = ask(vague, 'prplus'); assert.ok(other.key === 'pp' || !other.sure);
+  assert.equal(ask(Ladders.pp.sizes, 'pr').key, 'pp');
+});
 test('lanes of a clean cut-out: bands in every second lane, two bands per lane, and a lane at the edge', () => {
   const ladder = [0.15, 0.22, 0.3, 0.38, 0.47, 0.56, 0.66, 0.77].map((y) => [y, 0]), W = 900, H = 600;
-  let seed = 1;
+  let seed = 1, other;
   const found = (n, edge, bands) => { // bands: per lane [height, shift in lanes, width in lanes]; edge: from the side to the middle of the first lane
     const p = W / (n - 1 + 2 * edge), data = new Float32Array(W * H).map(() => 0.12 + 0.01 * ((seed = seed * 48271 % 2147483647) / 2147483647 - 0.5));
     for (let i = 0; i < n; i++) for (const [y, dx, w = 0.7] of bands(i)) for (let x = 0; x < W; x++) for (let j = -9; j <= 9; j++) data[(Math.round(y * H) + j) * W + x] += 0.5 * Math.exp(-(j * j) / 18) / (1 + Math.exp((Math.abs(x - (i + edge + dx) * p) - w * p / 2) / 1.2));
     const xs = Calc.lanes(Calc.base({ w: W, h: H, ch: 1, data }, { channel: 'grey', flat: false, dark: false }), false);
+    other = xs.other;
     for (let i = 0; i < n; i++) assert.ok(xs.some((x) => Math.abs(x * W - (i + edge) * p) < p * 0.4), `lane ${i + 1} of ${n} not in ${xs}`);
     return xs.length;
   };
   assert.equal(found(12, 0.5, (i) => (i % 2 ? [[0.4, 0], [0.6, 0], [0.75, 0]] : [[0.5, 0]])), 12, 'every second lane has the same bands');
   assert.equal(found(8, 0.5, (i) => (i ? [[0.4, -0.16, 0.26], [0.4, 0.16, 0.26], [0.65, -0.16, 0.26], [0.65, 0.16, 0.26]] : ladder)), 8, 'two bands side by side in a lane');
   assert.equal(found(9, 0.45, (i) => (i ? [[0.35 + 0.05 * (i % 4), 0]] : ladder.map(([y]) => [y, -0.1, 1.1]))), 9, 'a wide ladder that touches the edge');
+  assert.equal(found(11, 0.5, (i) => (i ? [[0.35 + 0.015 * i, 0, 0.94]] : ladder.map(([y]) => [y, 0, 0.94]))), 11, 'touching bands that go down in steps');
+  assert.equal(found(10, 0.5, (i) => (i ? [[0.35 + 0.0125 * i, 0, 1]] : ladder.map(([y]) => [y, 0, 1]))), 10, 'the same without any space between the lanes');
+  assert.ok(other.length && other.length !== 10, 'that was a close choice, so the other lanes are given too');
+  assert.equal(found(9, 1.1, (i) => (i < 8 ? [[0.4, 0], [0.55 + 0.03 * (i % 3), 0]] : ladder.flatMap(([y]) => [[y, 0.2, 1.5], ...[-0.325, -0.325, 0.725, 0.725].map((dx) => [y, dx, 0.42])]))), 9, 'a wide ladder that is darkest at both sides');
+  assert.equal(found(8, 0.8, (i) => (i < 7 ? [[0.4, 0], [0.6, 0]] : [[0.4, 0.22, 1.25], [0.6, 0.22, 1.25]])), 8, 'a wide last lane, a bit further off');
+  assert.equal(found(10, 0.6, () => ladder.map(([y]) => [y, 0, 0.94])), 10, 'the same bands in all lanes, nearly touching');
+  assert.equal(other, undefined, 'here there was no doubt');
 });
 test('a protein gel that is upside down: the ladder fits much better from the other end', () => {
   const [mid, slope] = Calc.CURVE.protein, pp = { pp: Ladders.pp }, upright = lane(Ladders.pp.sizes.map((s) => [0.08 + 0.85 / (1 + (s / mid) ** slope), 0.4])), empty = lane([], 4);
