@@ -6,7 +6,7 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
-  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, and how close to the side of the photo a line is only the photo's own dark rim, and from which difference between the red and the blue that bands take away they are Coomassie
+  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, whole: 0.8, soft: 4, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, and from which difference between the red and the blue that bands take away they are Coomassie
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
@@ -118,8 +118,13 @@ const Calc = {
   // ---------- where the gel is ----------
   // Proposes a frame: the four corners of the gel, or null if there is no clear edge. A tray, its rulers and a lamp above it stay outside.
   // The sides of a gel are long straight edges. Of all boxes of such edges, the gel is the one with whole sides and no long upright edge inside.
-  gel(pic) {
-    const all = [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]], N = 420, small = Calc.cut(pic, all, N), { w, h } = small, k = pic.w / w, g = Calc.plane(small, 'grey'), rim = [];
+  gel(pic, soft = 0) {
+    const all = [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]], N = 420, small = Calc.cut(pic, all, N), { w, h } = small, k = pic.w / w, g = Float32Array.from(Calc.plane(small, 'grey')), rim = [];
+    const soften = (r) => { // the grain away: the mean of a small square around every point
+      for (let y = 0; y < h; y++) g.set(Calc.smooth(g.subarray(y * w, (y + 1) * w), r), y * w);
+      for (let x = 0; x < w; x++) Calc.smooth(Float64Array.from({ length: h }, (_, y) => g[y * w + x]), r).forEach((v, y) => { g[y * w + x] = v; });
+    };
+    if (soft) soften(soft);
     for (let x = 0; x < w; x++) rim.push(g[x], g[(h - 1) * w + x]);
     for (let y = 0; y < h; y++) rim.push(g[y * w], g[y * w + w - 1]);
     // Around the gel it is dark, or white on a light box. In the logarithm a faint gel has as clear an edge as a bright one.
@@ -193,7 +198,18 @@ const Calc = {
       const more = ways.reduce((t, g) => t + g.reduce((m, q) => m + q.deg * q.n, 0) / g.reduce((m, q) => m + q.n, 0), 0) / ways.length;
       best = find(best.deg + more);
     }
-    const box = choose(best), { deg } = best;
+    const box = choose(best), { deg } = best, whole = !box || (box.r.at - box.l.at) * (box.b.at - box.t.at) > K.whole * w * h;
+    // Nearly the whole photo: the grain can hide a faint gel. Only a clearly smaller frame in the softened picture counts.
+    // In a light photo softened bands look like edges too. There the gel must be darker than the strip right around it; further away the light can differ.
+    const dim = () => { const v = Calc.sort(g); return Calc.at(v, 0.5) < (Calc.at(v, 0.01) + Calc.at(v, 0.99)) / 2; };
+    const apart = (q) => {
+      soften(K.soft);
+      const part = [[], []], [mx, my] = [0, 1].map((i) => q.reduce((t, c) => t + c[i] / 4, 0)), inside = (x, y) => q.every(([a, b], j) => { const [c, d] = q[(j + 1) % 4]; return (c - a) * (y - b) >= (d - b) * (x - a); });
+      g.forEach((v, i) => { const x = i % w * k, y = Math.floor(i / w) * k; if (inside(x, y)) part[1].push(v); else if (inside(mx + (x - mx) / 1.3, my + (y - my) / 1.3)) part[0].push(v); });
+      return Calc.at(Calc.sort(part[1]), 0.9) < Calc.at(Calc.sort(part[0]), 0.25);
+    };
+    const again = whole && !soft ? Calc.gel(pic, K.soft) : null;
+    if (again && Calc.frameSize(again).reduce((a, b) => a * b) < K.whole * pic.w * pic.h && (dim() || apart(again))) return again;
     if (!box) return null;
     const { l, r, t, b } = box, e = (q) => (q.rim ? 0 : K.edge), q = [[l.at + 1 + e(l), t.at + 1 + e(t)], [r.at - e(r), t.at + 1 + e(t)], [r.at - e(r), b.at - e(b)], [l.at + 1 + e(l), b.at - e(b)]];
     return Calc.turnPoints(q, deg, mid).map(([x, y]) => [Calc.clamp(x * k, 0, pic.w), Calc.clamp(y * k, 0, pic.h)]);
@@ -385,6 +401,11 @@ const Calc = {
     for (const d of [-1, 1]) for (let x; (x = (d < 0 ? all[0] : all.at(-1)) + d * gap) > 0 && x < 1 && bands([...all, x].sort((a, b) => a - b), x, beside).length;) d < 0 ? all.unshift(x) : all.push(x); // bands beside the outer lane: a lane that was not found
     const ys = all.flatMap((x) => bands(all, x, weak));
     return [Math.max(0, all[0] - gap * 0.6), wells === null ? 0 : Calc.clamp(Math.min(wells, ...all.flatMap((x) => bands(all, x, strong))) - 1.4 * K.spare, 0, 1), Math.min(1, all.at(-1) + gap * 0.6), ys.length ? Math.min(1, Math.max(...ys) + K.spare) : 1];
+  },
+  // Which part of two rows of lanes has the same places, from 0 to 1: the lower of the two ways round.
+  alike(a, b) {
+    const on = (p, q) => { if (!p.length || q.length < 2) return 0; const s = [...q].sort((x, y) => x - y), pitch = Calc.at(Calc.sort(s.slice(1).map((x, i) => x - s[i])), 0.5); return p.filter((x) => s.some((y) => Math.abs(x - y) < 0.3 * pitch)).length / p.length; };
+    return Math.min(on(a, b), on(b, a));
   },
   // The lanes, found three times: in the whole frame and with a little cut off at all sides. If the frame lies slightly differently the answer may change; the most common one counts. The result has .unsure if the lanes are uneven, or if a cut at the right gives another answer for two lanes or more.
   steady(base, dark) {

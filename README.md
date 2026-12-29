@@ -59,33 +59,30 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
 - Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van een deel zijn de lanen en ladders met de hand nagekeken. Dat is door Claude gedaan, niet door een analist.
-- 51 van die agarosegels zijn apart gezet en nagekeken voordat een versie erop is gemeten. Versie 1.8.0 is er één keer op gemeten, versie 1.9.0 een paar keer tijdens de laatste controles, steeds met dezelfde uitkomst:
+- 37 agarosegels, door loting gekozen, en de 5 SDS-PAGE-gels die nog niet waren gebruikt, zijn apart gezet en nagekeken voordat een versie erop is gemeten. Versie 1.8.0 en 1.10.0 zijn er één keer op gemeten. Versie 1.11.0 is na die meting nog aangepast en opnieuw gemeten, met dezelfde uitkomst:
 
-  | 51 agarosegels | Versie 1.8.0 | Versie 1.9.0 |
-  |---|---|---|
-  | Gels met alle lanen goed en geen te veel | 41 | 48 |
-  | Gebruikte lanen gevonden, van 280 | 272 | 276 |
-  | Lanen te veel | 31 | 12 |
-  | Ladderlanen herkend, van 57 | 46 | 46 |
-  | Andere lanen als ladder aangewezen | 1 | 0 |
-  | Ladder bij de juiste naam genoemd, van 40 | 21 | 22 |
-  | Verkeerde ladder genoemd | 1 | 0 |
-  | Twee rijen slots gemeld, bij de 8 gels die ze hebben | 5 | 8 |
+  | | Agarose (37), 1.8.0 | 1.10.0 | 1.11.0 | SDS-PAGE (5), 1.8.0 | 1.10.0 | 1.11.0 |
+  |---|---|---|---|---|---|---|
+  | Alle lanen goed en geen te veel | 25 | 34 | 36 | 2 | 2 | 3 |
+  | Gebruikte lanen gevonden | 197 van 210 | 198 | 205 | 14 van 17 | 14 | 16 |
+  | Lanen te veel | 14 | 5 | 0 | 8 | 8 | 7 |
+  | Foute gels met een waarschuwing | 5 van 12 | 1 van 3 | 0 van 1 | 2 van 3 | 2 van 3 | 2 van 2 |
+  | Goede gels met een onnodige waarschuwing | 2 | 0 | 1 | 1 | 1 | 2 |
 
-  Bij bijna de helft van de ladders noemt het programma dus geen naam. Daar kies je zelf de ladder. Van de 3 gels met een fout in de lanen kreeg er 1 een waarschuwing.
-- Oudere reeksen zijn ook niet gebruikt om af te stellen, maar wel vaker om versies te vergelijken. Een paar van deze gels zijn bekeken om fouten te begrijpen, en de laatste aanpassing van 1.9.0 is gemaakt nadat er twee slechter uitkwamen. Zie deze cijfers dus als een ruwe indruk:
+  Van 38 ladderlanen op de agarosegels kregen er 13 de juiste naam en 3 een verkeerde. Bij 22 kies je de ladder zelf. Vijf SDS-PAGE-gels zijn te weinig voor een conclusie.
+- Een oudere reeks is ook gebruikt om keuzes te maken, dus zie die cijfers als een ruwe indruk. In 15 van de 41 gels die eerst fout leken, bleek de telling van Claude fout en niet het programma. Die tellingen zijn verbeterd, ook voor 1.8.0:
 
-  | | Agarose (134 gels), 1.8.0 | Agarose, 1.9.0 | SDS-PAGE (55 gels), 1.8.0 | SDS-PAGE, 1.9.0 |
-  |---|---|---|---|---|
-  | Alle lanen goed en geen te veel | 100 | 115 | 34 | 36 |
-  | Gebruikte lanen gevonden | 669 van 691 | 684 van 691 | 218 van 244 | 223 van 244 |
-  | Lanen te veel | 62 | 33 | 58 | 56 |
-  | Ladder bij de juiste naam genoemd | 63 van 148 | 70 van 148 | 23 van 53 | 23 van 53 |
-  | Verkeerde ladder genoemd | 2 | 1 | 8 | 8 |
-  | Ladderbanden met de juiste grootte | 132 van 321 | 158 van 321 | 193 van 454 | 193 van 454 |
-  | Ladderbanden met een verkeerde grootte | 11 | 6 | 68 | 68 |
+  | | Agarose (185), 1.8.0 | 1.10.0 | 1.11.0 | SDS-PAGE (55), 1.8.0 | 1.10.0 | 1.11.0 |
+  |---|---|---|---|---|---|---|
+  | Alle lanen goed en geen te veel | 144 | 177 | 179 | 35 | 37 | 38 |
+  | Gebruikte lanen gevonden | 943 van 971 | 963 | 970 | 218 van 244 | 223 | 219 |
+  | Lanen te veel | 88 | 23 | 21 | 57 | 55 | 51 |
+  | Foute gels met een waarschuwing | 15 van 41 | 3 van 8 | 3 van 6 | 10 van 20 | 9 van 18 | 13 van 17 |
+  | Goede gels met een onnodige waarschuwing | 17 | 1 | 1 | 9 | 4 | 6 |
 
-  Bij SDS-PAGE klopt dus ruim een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt.
+  Bij twee SDS-PAGE-gels die al fout waren, vindt 1.11.0 minder lanen dan 1.10.0. Beide krijgen een waarschuwing.
+
+  Bij SDS-PAGE is dus ongeveer 3 op de 10 gels niet helemaal goed. In versie 1.9.0 klopte daar ook ruim een kwart van de ingevulde laddermaten niet (68 van 261), vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt.
 - Een ladderlaan die nog niet als ladder is aangewezen, krijgt soms de melding dat er te veel is geladen. Die verdwijnt als je de laan als ladder aanwijst.
 - Meldingen over wat er mis is: Claude heeft 60 echte gels per laan op het oog beoordeeld. Met 40 daarvan zijn de grenzen ingesteld, de andere 20 zijn één keer getest. Twijfelgevallen telden niet mee.
 
@@ -100,14 +97,14 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
-- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
 
-`wells.js` bevat een klein neuraal netwerk met 4.121 getallen. Het kijkt naar een verkleinde grijze foto van de gel en geeft aan waar slots zitten. Daarna zoekt het programma de rij met gelijke afstanden die daar het best bij past. Is die rij niet duidelijk genoeg, dan zoekt het de lanen op de oude manier, aan de hand van de banden. Bij SDS-PAGE is dat meestal zo.
+`wells.js` bevat een klein neuraal netwerk met 4.121 getallen. Het kijkt naar een verkleinde grijze foto van de gel en geeft aan waar slots zitten. Daarna zoekt het programma de rij met gelijke afstanden die daar het best bij past. Is die rij niet duidelijk genoeg, dan zoekt het de lanen op de oude manier, aan de hand van de banden. Bij SDS-PAGE is dat meestal zo. Dan kijkt ook een tweede netwerk van dezelfde grootte. Dat is geoefend op de gels zoals ze op de foto staan, zonder de kleuren om te keren. Zijn de banden ook onduidelijk, dan gebruikt het programma de rij van dat tweede netwerk. Lijken de lanen op geen van beide rijen, dan meldt het programma dat het aantal onzeker is.
 
-Het netwerk is getraind op 186 nagekeken gels uit een practicumlab: 119 agarosegels en 67 SDS-PAGE-gels. Claude heeft de slots op die foto's aangewezen, niet een analist. De foto's staan niet in dit programma en zijn niet openbaar. Het netwerk draait op je eigen computer en leert niets van jouw foto's.
+Beide netwerken zijn getraind op 186 nagekeken gels uit een practicumlab: 119 agarosegels en 67 SDS-PAGE-gels. Claude heeft de slots op die foto's aangewezen, niet een analist. De foto's staan niet in dit programma en zijn niet openbaar. Het netwerk draait op je eigen computer en leert niets van jouw foto's.
 
 ## Internet en updates
 

@@ -77,6 +77,20 @@ test('the figure draws a line at every cut and escapes text', () => {
   assert.equal(w, 85); assert.equal(svg.match(/class="cut"/g).length, 1); assert.ok(!svg.includes('<b>')); assert.ok(svg.includes('A&amp;B'));
   assert.equal(svg.match(/<polygon/g).length, 1, 'an arrow to a lane that is left out disappears');
 });
+test('the name of a ladder above the sizes: a number stays with its unit, and the unit of the sizes stands apart', () => {
+  const marks = [{ y: 0.2, text: '900' }, { y: 0.6, text: '100' }], gel = { id: 'g', image: 'data:,', ratio: 0.7, pieces: [{ a: 0, b: 1, lanes: [{ x: 0.2, text: 'M1', sizes: [] }, { x: 0.8, text: 'M2', sizes: [] }] }], notes: [], unit: 'bp', title: '', colour: '#000', light: false, ladders: [{ side: 'left', name: 'M1 NEB 100 bp', marks }, { side: 'right', name: 'M2 GeneRuler 1 kb Plus', marks }] };
+  const { svg } = Figure.build([gel], { width: 85, cols: 1, font: 8, angle: 'auto', letters: false, frame: true, sizes: true }, (s, size) => s.length * size * 0.55), lines = [...svg.matchAll(/>([^<>]+)<\/text>/g)].map((m) => m[1]);
+  for (const [i, x] of ['100 bp', '1 kb', '(bp)'].entries()) assert.ok(lines.some((l) => (i < 2 ? l.includes(x) : l === x)), `${x} not in ${lines}`);
+  for (const x of ['bp', 'kb', '1']) assert.ok(!lines.includes(x), `${x} stands alone in ${lines}`);
+});
+test('two rows of lanes are alike if they have the same places, not if one has more or lies in between', () => {
+  const row = [0.1, 0.2, 0.3, 0.4, 0.5];
+  assert.equal(Calc.alike(row, row.map((x) => x + 0.01)), 1);
+  assert.ok(Calc.alike(row, [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5]) < 0.6, 'twice as many');
+  assert.ok(Calc.alike([0.1, 0.4], row) < 0.6, 'only two of the five');
+  assert.equal(Calc.alike(row, row.map((x) => x + 0.05)), 0, 'in between');
+  assert.equal(Calc.alike([], row), 0); assert.equal(Calc.alike(row, []), 0);
+});
 test('ladder labels keep their distance and stay as near as possible', () => {
   assert.deepEqual(Figure.spread([10, 20, 30], 3, 0, 40), [10, 20, 30]);
   assert.deepEqual(Figure.spread([10, 10, 10], 3, 0, 40), [7, 10, 13]);
@@ -249,6 +263,36 @@ test('a gel full of long lanes on a light box: the frame is the gel, not the pho
   assert.ok(!cut || (cut[0][0] < 6 && cut[0][1] < 6 && cut[2][0] > W - 6 && cut[2][1] > H - 6), `cut-out became ${cut}`);
 });
 
+test('a light gel that fills the photo stays whole', () => {
+  let seed = 7;
+  const W = 500, H = 400, lanes = 10, p = W / (lanes + 1), next = () => (seed = seed * 16807 % 2147483647) / 2147483647, bands = Array.from({ length: lanes }, () => Array.from({ length: 7 }, () => [0.1 + 0.8 * next(), 0.3 * next()]));
+  const q = Calc.gel({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => {
+    const x = i % W, y = Math.floor(i / W) / H, l = Math.min(lanes - 1, Math.max(0, Math.round(x / p) - 1)), light = 0.88 + 0.01 * next();
+    return Math.abs(x - (l + 1) * p) / p < 0.38 ? bands[l].reduce((v, [at, deep]) => v - deep * Math.exp(-(((y - at) / 0.012) ** 2)), light) : light;
+  }) }) ?? [[0, 0], [W, 0], [W, H], [0, H]];
+  assert.ok(Calc.frameSize(q).reduce((a, b) => a * b) > 0.8 * W * H, `${q.map((c) => c.map(Math.round))}`);
+});
+test('a grey gel in a grainy white photo is still found', () => {
+  let seed = 3;
+  const W = 840, H = 640, grain = () => (seed = seed * 16807 % 2147483647) / 2147483647, box = [300, 130, 540, 500];
+  const q = Calc.gel({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => {
+    const x = i % W, y = Math.floor(i / W), gel = x > box[0] && x < box[2] && y > box[1] && y < box[3];
+    return Math.max(0, 0.98 - (gel ? 0.012 : 0) - 0.9 * Math.exp(-((x - 640) ** 2 + (y + 20) ** 2) / 90 ** 2) - 0.12 * grain() ** 4);
+  }) });
+  assert.ok(q);
+  [[300, 130], [540, 130], [540, 500], [300, 500]].forEach(([x, y], k) => assert.ok(Math.hypot(q[k][0] - x, q[k][1] - y) < 20, `corner ${k}: ${q[k].map(Math.round)}`));
+});
+test('a faint gel in a grainy photo with a lamp in the corner is still found', () => {
+  let seed = 3;
+  const W = 840, H = 640, grain = () => (seed = seed * 16807 % 2147483647) / 2147483647, box = [300, 130, 540, 500];
+  const q = Calc.gel({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => {
+    const x = i % W, y = Math.floor(i / W), gel = x > box[0] && x < box[2] && y > box[1] && y < box[3];
+    return 0.02 + (gel ? 0.012 : 0) + 0.9 * Math.exp(-((x - 640) ** 2 + (y + 20) ** 2) / 90 ** 2) + 0.12 * grain() ** 4;
+  }) });
+  assert.ok(q);
+  [[300, 130], [540, 130], [540, 500], [300, 500]].forEach(([x, y], k) => assert.ok(Math.hypot(q[k][0] - x, q[k][1] - y) < 20, `corner ${k}: ${q[k].map(Math.round)}`));
+});
+
 test('a small gel in a photo with a dark rim of its own and a lamp above it: the frame is the gel', () => {
   let seed = 1;
   const W = 600, H = 450, a = 4 * Math.PI / 180, c = Math.cos(a), z = Math.sin(a), noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 / 50;
@@ -384,6 +428,7 @@ test('the row of wells: every well of an invented gel is found, also the empty o
   assert.equal(Wells.second(faint, () => 0.52), 0.52, 'a few wells count when the bands also start again there'); assert.equal(Wells.second(faint, () => 0.75), 0, 'but not when they start again elsewhere'); assert.equal(Wells.second(faint, () => 0), 0);
   found.forEach((x, i) => close(x, (wells[i] - 120) / 610, 0.02));
   assert.ok(!Wells.find(draw(false), quad, false).sure);
+  const plain = Wells.find(draw(true), quad, false, Wells.plain); assert.ok(plain.sure, 'the second network sees the row too'); assert.equal(plain.length, 8); plain.forEach((x, i) => close(x, (wells[i] - 120) / 610, 0.02)); assert.ok(!Wells.find(draw(false), quad, false, Wells.plain).sure);
   const raw = Example.agarose(), pic = Calc.picture(raw), frame = Calc.gel(pic) ?? [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]];
   for (const size of [0.96, 0.98, 1, 1.02, 1.04]) { const g = Wells.find(pic, Calc.grow(frame, size), false); assert.ok(g.sure); assert.equal(g.two, 0, `bands at the same height in many lanes are not a second row (${size})`); }
 });

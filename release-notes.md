@@ -1,4 +1,3 @@
-- Nieuwe route in drie stappen: gel, lanen en ladder nakijken, per laan kiezen wat erin zit (monster, negatieve of positieve controle, leeg, of zelf invullen), en het figuur nakijken en opslaan. De zes tabbladen vind je onder Alles zelf instellen.
-- Meldt wat er mis lijkt met een gel, met een mogelijke oorzaak, hoe je het voorkomt en de bron: te veel geladen, een smeer, een band in een negatieve controle of geen band in een positieve controle. Veel gevallen worden gemist, dus kijk zelf ook.
-- De naam van de ladder staat boven de maten.
-- Werkt met meer dan één soort ladder in dezelfde gel; elke soort krijgt een eigen kolom met maten.
+- Vindt de gel beter op zwakke, korrelige foto's. Op 37 nieuwe agarosegels klopten alle lanen bij 36 (versie 1.10.0: 34).
+- Waarschuwt vaker als het aantal lanen niet klopt, vooral bij SDS-PAGE. Soms is die waarschuwing onnodig.
+- De naam van de ladder boven de maten is beter leesbaar: 100 bp blijft bij elkaar op één regel.
