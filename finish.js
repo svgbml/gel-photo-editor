@@ -129,7 +129,7 @@ function methodsText(l) {
   if (has((g) => g.turn || Math.abs(slope(g.quad)) > 0.04)) list.push(say('met_turn'));
   if (has((g) => g.flip)) list.push(say('met_flip'));
   if (has((g) => g.free)) list.push(say('met_free'));
-  if (has((g) => photos.get(g.id).pic.ch === 3 && g.tone.channel !== 'colour')) list.push(say('met_grey'));
+  if (has((g) => picOf(g).ch === 3 && g.tone.channel !== 'colour')) list.push(say('met_grey'));
   if (tone((k) => k.flat)) list.push(say('met_flat'));
   if (tone((k) => k.gamma === 1 && (k.black > 0 || k.white < 1))) list.push(say('met_linear'));
   if (tone((k) => k.gamma !== 1)) list.push(say('met_gamma', { v: [...new Set(S.gels.filter((g) => g.tone.gamma !== 1).map((g) => numIn(l, g.tone.gamma)))].join(', ') }));
@@ -165,7 +165,7 @@ const notesFile = () => `${$('caption').value}\n\n${$('methods').value}\n\n${$('
 $('saveAll').onclick = async () => {
   say('busy'); await later();
   const enc = new TextEncoder(), files = [], name = fileName(t('allFile'), 'zip'), seen = new Set();
-  for (const g of S.gels) { const p = photos.get(g.id); if (p.bytes && !seen.has(p)) { seen.add(p); files.push({ name: `${t('folderOriginal')}/${p.name.replace(/[\\/:*?"<>|]+/g, '_')}`, data: p.bytes }); } }
+  for (const g of S.gels) { const p = photos.get(g.id); for (const q of [p, ...p.more ?? []]) if (q.bytes && !seen.has(q)) { seen.add(q); files.push({ name: `${t('folderOriginal')}/${q.name.replace(/[\\/:*?"<>|]+/g, '_')}`, data: q.bytes }); } }
   files.push({ name: fileName(t('figureFile'), 'png'), data: await pngOf(await drawn()) }, { name: fileName(t('projectFile'), 'gelproject'), data: enc.encode(projectText()) }, { name: fileName(t('reportFile'), 'txt'), data: enc.encode(notesFile()) });
   for (const g of S.gels) { const rows = sizeRows(g); if (rows.length > 1) files.push({ name: `${t('sizesFile')}${S.gels.length > 1 ? ` ${letterOf(g)}` : ''}.csv`, data: enc.encode(Kit.toCsv(rows, lang)) }); }
   download(name, Extras.zip(files), 'application/zip');

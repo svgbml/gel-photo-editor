@@ -19,11 +19,18 @@ Maakt van een gelfoto een figuur voor je labjournaal of verslag, voor agarosegel
 
 Wil je alles met de hand instellen, klik dan op *Alles zelf instellen*. Je krijgt dan zeven tabbladen, van *Uitsnede* tot *Figuur*.
 
-Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
+Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met een rondleiding.
 
 ## Wat het kan
 
-- TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, en PNG, JPEG, WebP en BMP; een schermafdruk plakken met Ctrl+V
+- TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, .1sc van Bio-Rad Quantity One, PNG (ook met 16 bit), JPEG, WebP en BMP; een schermafdruk plakken met Ctrl+V
+- Een gelfoto uit een Word-, PowerPoint-, Excel- of PDF-bestand halen, of een foto maken met de camera, met een raster en een waarschuwing voor schittering
+- Kiezen welk beeld je gebruikt uit een TIFF met meer beelden
+- Meer belichtingen van dezelfde blot naast elkaar houden, met een voorstel voor de beste, en het signaal over de foto met de gekleurde ladder leggen
+- Een hele map nakijken: een lijst met welke gels goed lijken en welke je moet nakijken
+- Vooraf een pipetteerschema maken en dat later bij de foto invullen
+- Waarschuwen bij een schermafdruk, een foto uit een chat of document en een sterk samengeperste JPEG
+- Leren: een rondleiding, bij elke stap waarom die er is, getekende voorbeelden van problemen, oefenen met een getekende gel, en een lijst met adviezen voor de volgende gel
 - De gel opzoeken in de foto en rechtzetten; draaien, spiegelen en uitsnijden kan ook met de hand, en een schuin genomen foto corrigeer je via de vier hoeken
 - Een SDS-PAGE-gel die ondersteboven ligt vanzelf omdraaien, als de ladder daarna zeker is
 - Zwartpunt, witpunt, gamma, omkeren en ongelijke belichting corrigeren; bij een kleurenfoto kiest het de kleur met het meeste contrast
@@ -93,6 +100,8 @@ Gelezen op 29 december 2026. Kijk altijd zelf na wat jouw tijdschrift vraagt.
 | Vormen van ongeknipt plasmide | [BiteSize Bio](https://bitesizebio.com/13524/how-to-identify-supercoils-nicks-and-circles-in-plasmid-preps/) |
 | Minstens 10% marge bij SDS-PAGE | [Bio-Rad](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf) |
 
+De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https://github.com/itsayellow/biorad1sc_doc); Bio-Rad heeft er zelf geen openbaar gemaakt. Het advies tegen JPEG en schermafdrukken komt van het [Journal of Cell Biology](https://rupress.org/jcb/pages/fig-vid-guidelines).
+
 ## Waar je op moet letten
 
 - **Controleer de ladder altijd.** Welke waarde bij welke band hoort is vaak niet zeker uit de foto af te leiden, zeker als er banden ontbreken of een andere ladder is gekozen. Met twee knoppen schuif je alle waarden een band op.
@@ -104,6 +113,10 @@ Gelezen op 29 december 2026. Kijk altijd zelf na wat jouw tijdschrift vraagt.
 - Banden heten gelijk als de groottes minder dan 5% verschillen, en banden te dicht op elkaar als ze minder dan 1,5% van de gelhoogte schelen. Die grenzen heeft Claude gekozen; de eerste kun je aanpassen.
 - Een PCR-product verschijnt alleen als de laatste 15 letters van elke primer precies passen. Het zegt niets over de annealingtemperatuur.
 - De rekenhulp knipt op elke herkenningsplek en houdt geen rekening met methylering. DpnI knipt alleen gemethyleerd DNA.
+- *Lijkt goed* in de lijst van een map betekent alleen dat het programma nergens aan twijfelt. Kijk elke gel zelf na.
+- Leg je twee foto's over elkaar, dan moeten ze vanaf precies dezelfde plek zijn gemaakt. Het programma schuift ze niet op elkaar. Het bijschrift vermeldt dat het er twee zijn.
+- De beste belichting is de foto met het sterkste signaal zonder overbelichte plekken (hoogstens 0,05% van het kader). De waarschuwing voor JPEG komt onder kwaliteit 80. Beide grenzen heeft Claude gekozen.
+- Beveiligde PDF's gaan niet open. Beelden in een PDF met een kleurtabel worden overgeslagen; het programma zegt het als dat zo is.
 - Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
 - Meldt het programma twee rijen slots, klik dan bij *Lanen* op *In twee gels splitsen* en controleer beide kaders. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
@@ -159,6 +172,8 @@ Gelezen op 29 december 2026. Kijk altijd zelf na wat jouw tijdschrift vraagt.
 - De restrictie-enzymen geven op willekeurige sequenties dezelfde knipplekken als Biopython (7.332 knipplekken; PmeI kwam daarin niet voor). De massa's van eiwitten schelen hoogstens 0,4 Da met ProtParam in Biopython.
 - De soorten gels, de smile-correctie, de marge, de namen van banden en het vergelijken van lanen zijn alleen op verzonnen gels getest.
 - De tabel, de ijklijn en de bijlage zijn alleen op de twee verzonnen gels getest. De pixels in de bijlage zijn daar gelijk aan die van het bestand.
+- .1sc: vijf voorbeeldbestanden uit [biorad1sc_reader](https://github.com/itsayellow/biorad1sc_reader) geven precies dezelfde pixels als de TIFF uit Image Lab, alleen omgekeerd: hier zijn de banden licht.
+- PNG met 16 bit, foto's uit Word, PowerPoint en PDF, meer belichtingen, een hele map en de oefengels zijn alleen met zelfgemaakte bestanden getest. De camera is alleen getest met het testbeeld van Chromium, niet met een echte telefoon.
 - De Word- en PowerPoint-bestanden zijn geopend in LibreOffice en niet in Microsoft Office.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
@@ -177,7 +192,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `read.js` rekent aan groottes, sequenties en vergelijkingen, `study.js` is het scherm daarvan, `office.js` schrijft Word en PowerPoint, `words.js` heeft de teksten bij de nieuwe onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `read.js` rekent aan groottes, sequenties en vergelijkingen, `study.js` is het scherm daarvan, `sources.js` leest .1sc, PNG met 16 bit en foto's in andere bestanden, `photos.js` is het scherm daarvan, `learn.js` tekent de oefengels en `lessons.js` is het scherm om te leren, `office.js` schrijft Word en PowerPoint, `words.js` heeft de teksten bij de nieuwe onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
@@ -188,6 +203,8 @@ node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opsl
 node look-handy.js # hetzelfde voor kiezen, verslepen, zoomen en sneltoetsen
 node look-finish.js # hetzelfde voor stijlen, stroken, tekens, Word, PowerPoint en PDF
 node look-study.js  # hetzelfde voor soorten gels, groottes, sequenties en vergelijken
+node look-photos.js # hetzelfde voor documenten, belichtingen, camera, mappen en schema's
+node look-lessons.js # hetzelfde voor de rondleiding, voorbeelden en oefenen
 node look-extras.js # hetzelfde voor rijen, verwachte groottes, ijklijn en bijlage
 ```
 

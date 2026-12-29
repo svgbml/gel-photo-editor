@@ -44,8 +44,8 @@ function kept(key, make) {
   while (cache.size > 24) cache.delete(cache.keys().next().value);
   return v;
 }
-const viewOf = (g) => kept(`view ${g.id} ${g.turn} ${g.flip}`, () => Calc.turn(photos.get(g.id).pic, g.turn, g.flip));
-const flatKey = (g, most) => `${g.id} ${g.turn} ${g.flip} ${g.quad.flat().map((x) => x.toFixed(2))} ${most}`;
+const viewOf = (g) => kept(`view ${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.turn} ${g.flip}`, () => Calc.turn(picOf(g), g.turn, g.flip));
+const flatKey = (g, most) => `${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.turn} ${g.flip} ${g.quad.flat().map((x) => x.toFixed(2))} ${most}`;
 const flatOf = (g, most = PREVIEW) => kept('flat ' + flatKey(g, most), () => Calc.cut(viewOf(g), g.quad, most));
 const toneKey = ({ channel, flat, dark }) => `${channel} ${flat} ${dark}`;
 const baseOf = (g, most = PREVIEW) => kept(`base ${toneKey(g.tone)} ${flatKey(g, most)}`, () => Calc.base(flatOf(g, most), g.tone));
@@ -62,9 +62,9 @@ function setTone(g, fresh) { // chooses the settings that suit the photo; the co
   if (g.tone.auto) Object.assign(g.tone, Calc.autoLevels(baseOf(g), g.tone.dark));
 }
 async function addPhoto(name, raw, bytes, quad = null) {
-  const id = nextId++, pic = Calc.picture(raw), sha = crypto.subtle && bytes ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('') : '';
+  const id = nextId++, pic = Calc.picture(raw), sha = await shaOf(bytes);
   photos.set(id, { name, bytes, pic, sha });
-  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', side: '', hide: [], detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, type: '', method: 'near', bend: [], plasmid: 0, capture: '' };
+  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, shot: 0, under: -1, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', side: '', hide: [], detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, type: '', method: 'near', bend: [], plasmid: 0, capture: '' };
   g.quad = quad ?? whole(g);
   setTone(g, true);
   setKind(g, g.tone.dark ? 'protein' : 'dna');
@@ -96,6 +96,8 @@ function findGel(g) {
   return -slope(q);
 }
 async function decode(name, bytes) {
+  const head = new Uint8Array(bytes); if (Sources.is1sc(head)) return Sources.read1sc(bytes);
+  const deep = await Sources.png16(bytes); if (deep) return deep;
   if (Scn.isScn(new Uint8Array(bytes))) return Scn.read(bytes);
   if (Tiff.isTiff(new Uint8Array(bytes)) || Tiff.isBigTiff(new Uint8Array(bytes))) return Tiff.read(Tiff.open(bytes), 0);
   const image = await createImageBitmap(new Blob([bytes])), k = Math.min(1, Math.sqrt(4e7 / (image.width * image.height))), w = Math.round(image.width * k), h = Math.round(image.height * k);
@@ -109,15 +111,17 @@ async function decode(name, bytes) {
 async function open(files) {
   say('busy');
   const old = snapshot(), problems = [], done = [], fresh = [], first = !S.gels.length;
-  for (const file of files) {
+  const queue = [...files];
+  for (let file; (file = queue.shift());) {
     try {
       if (/\.gelproject$/i.test(file.name)) { await openProject(await file.text(), file.name); return; }
       if (/\.gelstyle$/i.test(file.name)) { takeStyle(await file.text(), file.name); if (files.length === 1) return; continue; }
-      const bytes = await file.arrayBuffer(), raw = await decode(file.name, bytes), g = await addPhoto(file.name, raw, bytes);
+      const bytes = await file.arrayBuffer(); if (holder(new Uint8Array(bytes))) { queue.unshift(...await inside(file.name, bytes)); continue; }
+      const raw = await decode(file.name, bytes), g = await addPhoto(file.name, raw, bytes);
       S.gels.push(g); fresh.push(g);
       now = g.id;
       done.push(raw.shrunk ? ['shrunk', { name: file.name }] : ['opened', { name: file.name }]);
-    } catch (e) { problems.push([e.code && e.code !== 'broken' ? 'badKind' : 'badFile', { name: file.name }]); }
+    } catch (e) { problems.push([{ none: 'pickNone', locked: 'pickLocked' }[e.code] ?? (e.code && e.code !== 'broken' ? 'badKind' : 'badFile'), { name: file.name }]); }
   }
   if (done.length) {
     step = 'crop'; zoom = 1; remembered(old);
@@ -141,7 +145,7 @@ function fileName(what, ending) {
   return `${[own, S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
 }
 function projectText() {
-  const used = S.gels.map((g) => { const p = photos.get(g.id); return { id: g.id, name: p.name, bytes: p.bytes ? base64(p.bytes) : null, example: p.example }; });
+  const used = S.gels.map((g) => { const p = photos.get(g.id); return { id: g.id, name: p.name, bytes: p.bytes ? base64(p.bytes) : null, example: p.example, more: p.more?.map((m) => ({ name: m.name, page: m.page, bytes: m.bytes ? base64(m.bytes) : null })) }; });
   return JSON.stringify({ kind: 'gel-photo-editor', version: 1, state: S, photos: used });
 }
 function saveProject() {
@@ -158,6 +162,7 @@ async function openProject(text, name) {
     for (const f of p.photos) {
       const raw = f.example ? Example[f.example === 'agarose' ? 'agarose' : 'protein']() : await decode(f.name, fromBase64(f.bytes)), g = await addPhoto(String(f.name), raw, f.example ? null : fromBase64(f.bytes));
       if (f.example) photos.get(g.id).example = f.example;
+      for (const m of Array.isArray(f.more) ? f.more.slice(0, 200) : []) await addShot(photos.get(g.id), { name: String(m.name), page: Math.max(0, Math.round(Number(m.page)) || 0), bytes: m.bytes ? fromBase64(m.bytes) : null });
       ids.set(f.id, g);
     }
     for (const g of p.state.gels) fresh.push(tidy(g, ids.get(g.id)));
@@ -173,6 +178,7 @@ function tidy(g, own) {
   const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined, others: undefined, rows: undefined, top: undefined, front: undefined, hide: undefined, bend: undefined }), id: own.id };
   out.kind = g.kind === 'protein' ? 'protein' : 'dna';
   if (TYPES[out.type] !== out.kind) out.type = '';
+  const last = photos.get(own.id)?.more?.length ?? 0; out.shot = Calc.clamp(Math.round(out.shot), 0, last); out.under = Calc.clamp(Math.round(out.under), -1, last);
   out.method = out.method === 'line' ? 'line' : 'near'; out.plasmid = Math.max(0, out.plasmid);
   out.bend = (Array.isArray(g.bend) ? g.bend : []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 40).map(({ x, y }) => ({ x, y }));
   out.turn = ((Math.round(nr(g.turn)) % 4) + 4) % 4;
@@ -393,7 +399,7 @@ function remarkList(g, known, before = '') {
     const { key, v, advice } = list[0], text = before + t('see_' + key, { ...v, n: list.map((r) => r.v.n).join(', ') }), a = TEXT[lang].advice[advice + '_' + g.kind] ?? TEXT[lang].advice[advice];
     if (!a) return el('li', {}, text);
     const [why, how, ...from] = a;
-    return el('li', {}, el('details', {}, el('summary', {}, text), el('p', {}, el('b', {}, t('whyTitle') + ' '), why), el('p', {}, el('b', {}, t('howTitle') + ' '), how), el('p', { className: 'dim' }, t('sourceOf') + ' ', ...from.flatMap((k, i) => [i ? ', ' : '', el('a', { href: ADVICE_SOURCES[k][1], target: '_blank', rel: 'noreferrer' }, ADVICE_SOURCES[k][0])]))));
+    return el('li', {}, el('details', {}, el('summary', {}, text), el('p', {}, el('b', {}, t('whyTitle') + ' '), why), el('p', {}, el('b', {}, t('howTitle') + ' '), how), el('p', { className: 'dim' }, t('sourceOf') + ' ', ...from.flatMap((k, i) => [i ? ', ' : '', el('a', { href: ADVICE_SOURCES[k][1], target: '_blank', rel: 'noreferrer' }, ADVICE_SOURCES[k][0])])), ...lookButton(key)));
   });
 }
 
@@ -470,6 +476,7 @@ function captionText(list = S.gels) {
     if (pieces.length > 1 || pieces[0].b - pieces[0].a < 1) bits.push(t('cap_cut'));
     if (g.type) bits.push(t('type_' + g.type) + '.');
     const forms = [...new Set(pieces.flatMap((p) => p.lanes).flatMap((l) => l.marks.map((m) => m.form)).filter((f) => f && !/^\d/.test(f)))]; if (forms.length && S.fig.sizes) bits.push(forms.map((f) => `${t('form_' + f)}: ${t('formLong_' + f)}`).join('; ') + '.');
+    if (underOf(g)) bits.push(t('cap_merge'));
     if (signs.size) bits.push([...signs].map(([s, about]) => `${s}: ${Figure.plain(about)}`).join('; ') + '.');
     if (stripsOf(g).length) bits.push(t('cap_strips'));
     if (g.notes.some((n) => n.kind === 'zoom')) bits.push(t('cap_zoom'));
@@ -484,9 +491,10 @@ const percent = (x) => num(x * 100, x < 0.01 ? 2 : 1);
 function reportText(l = lang) {
   const t = (key, vars) => textIn(l, key, vars), num = (v, d) => numIn(l, v, d), percent = (x) => num(x * 100, x < 0.01 ? 2 : 1), out = [];
   for (const g of S.gels) {
-    const p = photos.get(g.id), { pic } = p, tone = g.tone, lost = Calc.lost(baseOf(g), tone), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), list = (l) => numberOf(g, l) + (l.name || l.role && l.role !== 'sample' ? ` (${[Figure.plain(l.name), ['neg', 'pos', 'empty'].includes(l.role) && !l.ladder ? t('role_' + l.role).toLowerCase() : ''].filter(Boolean).join(', ')})` : '').replace(' ()', '');
+    const p = srcOf(g), { pic } = p, under = underOf(g), tone = g.tone, lost = Calc.lost(baseOf(g), tone), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), list = (l) => numberOf(g, l) + (l.name || l.role && l.role !== 'sample' ? ` (${[Figure.plain(l.name), ['neg', 'pos', 'empty'].includes(l.role) && !l.ladder ? t('role_' + l.role).toLowerCase() : ''].filter(Boolean).join(', ')})` : '').replace(' ()', '');
     out.push(t('rep_file', { name: p.name, w: pic.w, h: pic.h, bits: pic.bits }));
     if (p.sha) out.push(t('rep_hash', { hash: p.sha }));
+    if (under) out.push(t('rep_merge', { name: under.name }) + (under.sha ? ' ' + t('rep_hash', { hash: under.sha }) : ''));
     if (g.turn) out.push(t('rep_turn', { n: g.turn }));
     if (g.flip) out.push(t('rep_flip'));
     if (JSON.stringify(g.quad) !== JSON.stringify(whole(g))) out.push(t('rep_crop', { points: g.quad.map((c) => `(${c.map((x) => Math.round(x)).join('; ')})`).join(' ') }));
@@ -517,7 +525,7 @@ function render() {
   $('start').hidden = !!g; $('work').hidden = $('history').hidden = !g; $('clear').disabled = !g;
   $('status').textContent = message?.[0] ? t(...message) : '';
   $('sources').replaceChildren(...TEXT[lang].sources.map(([name, url]) => el('li', {}, el('a', { href: url, target: '_blank', rel: 'noreferrer' }, name))));
-  if (!g) { drawStart(); return; }
+  if (!g) { drawStart(); layoutPanel(); if (tourAt >= 0) endTour(); return; }
   document.body.dataset.kind = g.kind;
   $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   renderRack();
@@ -538,25 +546,29 @@ function render() {
   if (i < list.length - 1) $('next').textContent = step === 'check' ? t('checkRight') : other ? t('nextGel', { name: String.fromCharCode(65 + S.gels.indexOf(other)) }) : t('nextStep', { step: t(list[i + 1]).toLowerCase() });
   ({ crop: cropPanel, light: lightPanel, lanes: lanesPanel, bands: bandsPanel, compare: comparePanel, notes: notesPanel, figure: figurePanel, check: checkPanel, fill: fillPanel, verify: verifyPanel })[step](g);
   if (['lanes', 'fill', 'notes', 'figure', 'verify'].includes(step)) signPanel();
+  whyPanel();
   drawStage();
 }
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
+function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
+  let n = findLanes(g, null);
+  let over = surelyOver && !g.turn && !turnedOver.has(g.id);
+  if (over) { // it stays turned only if there really is a protein ladder then
+    const asItWas = JSON.stringify(g), before = n;
+    turnedOver.add(g.id); quarter(g, 1); quarter(g, 1); n = findLanes(g, null);
+    over = g.kind === 'protein' && certain(g) && g.lanes.some((l) => l.ladder);
+    if (!over) { Object.assign(g, JSON.parse(asItWas)); n = before; }
+  }
+  return n ? [over ? 'lanesTurned' : g.two ? 'twoRows' : foundText(g), { n }] : ['lanesNone'];
+}
 function go(s) {
   step = s; before = false; zoom = 1; aim = null; chosen = null; many.clear(); hideLens();
   const g = gel();
   if (g && s !== 'crop' && g.loose && String(g.tightened) === String(g.quad) && s === 'check') { const old = snapshot(); moveFrame(g, g.loose); setTone(g); g.loose = null; remembered(old); } // the wells back in sight
   if (['lanes', 'bands', 'compare', ...GUIDE].includes(s) && g && !g.lanes.length) {
-    const old = snapshot();
-    let n = findLanes(g, null);
-    let over = surelyOver && !g.turn && !turnedOver.has(g.id);
-    if (over) { // it stays turned only if there really is a protein ladder then
-      const asItWas = JSON.stringify(g), before = n;
-      turnedOver.add(g.id); quarter(g, 1); quarter(g, 1); n = findLanes(g, null);
-      over = g.kind === 'protein' && certain(g) && g.lanes.some((l) => l.ladder);
-      if (!over) { Object.assign(g, JSON.parse(asItWas)); n = before; }
-    }
+    const old = snapshot(), found = prepare(g);
     remembered(old);
-    message = n ? [over ? 'lanesTurned' : g.two ? 'twoRows' : foundText(g), { n }] : ['lanesNone'];
+    message = found;
   } else message = null;
   render();
 }
@@ -589,9 +601,10 @@ function cropPanel(g) {
   const a = Math.round(slope(g.quad) * 100) / 100;
   $('angle').value = -a; $('angleOut').value = (-a || 0).toFixed(1);
   $('angle').disabled = $('angleOut').disabled = g.free;
+  shotsPanel(g);
 }
 function lightPanel(g) {
-  const { tone } = g, pic = photos.get(g.id).pic, raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), colour = pic.ch === 3;
+  const { tone } = g, pic = picOf(g), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), colour = pic.ch === 3;
   $('black').value = tone.black * 1000; $('white').value = tone.white * 1000; $('gamma').value = Math.log(tone.gamma) / Math.log(3) * 100;
   $('blackOut').textContent = raw(tone.black); $('whiteOut').textContent = raw(tone.white); $('gammaOut').textContent = num(tone.gamma, 2);
   $('flat').checked = tone.flat; $('invert').checked = tone.invert;
@@ -603,6 +616,7 @@ function lightPanel(g) {
   if (over > 0.0005) list.push(t('warnOver', { p: percent(over) }));
   if (lost.black + lost.white > 0.02) list.push(t('warnLost', { p: percent(lost.black + lost.white) }));
   if (tone.gamma !== 1) list.push(t('warnGamma'));
+  for (const [key, v] of hintsOf(g)) list.push(t('see_' + key, v));
   $('warnings').replaceChildren(...(list.length ? list : [t('warnNone')]).map((x) => el('li', { className: list.length ? 'warn' : 'dim' }, x)));
   drawHistogram(base, tone);
 }
@@ -634,7 +648,7 @@ function lanesPanel(g) {
     up.disabled = !i; down.disabled = i === g.lanes.length - 1;
     return el('li', { className: l.show ? '' : 'off' }, check, el('b', {}, String(n)), name, el('label', { className: 'mini' }, lad, t('laneLadder')), up, down, button('×', t('laneRemove', { n }), () => change(() => { g.lanes.splice(i, 1); })));
   }));
-  if (step === 'lanes') { perLanePanel(g); bulkPanel(g); calcPanel(g); }
+  if (step === 'lanes') { perLanePanel(g); bulkPanel(g); calcPanel(g); layoutPanel(); }
   $('evenLanes').disabled = g.lanes.length < 3;
   $('allLanes').disabled = !g.lanes.length || (g.lanes.every((l) => l.show) && natural(g).every((l, i) => l === g.lanes[i]));
 }
@@ -645,7 +659,7 @@ function checkPanel(g) {
   $('ladderLanes').replaceChildren(...natural(g).map((l, i) => { const b = button(String(i + 1), t('ladderLane', { n: i + 1 }), () => { change(() => setRole(g, l, l.ladder ? '' : 'ladder')); $('ladderLanes').children[i]?.focus(); }); b.setAttribute('aria-pressed', l.ladder); return b; }));
 }
 function fillPanel(g) {
-  perLanePanel(g); bulkPanel(g); calcPanel(g);
+  perLanePanel(g); bulkPanel(g); calcPanel(g); layoutPanel();
   $('expect').value = g.expect; $('expectUnit').textContent = g.unit;
   $('roles').replaceChildren(...natural(g).map((l, i) => {
     const n = i + 1, role = roleOf(l), pick = el('select', {}, ...['sample', 'neg', 'pos', 'own', ...(g.kind === 'dna' && !isRna(g) || role === 'uncut' ? ['uncut'] : []), 'empty', 'ladder'].map((r) => el('option', { value: r }, t('role_' + r)))), name = el('input', { type: 'text', value: l.name, placeholder: role === 'own' ? t('ownHint') : labelOf(g, l) });
@@ -662,7 +676,7 @@ function verifyPanel(g) {
   figurePanel(g); resultPanel(g); curvePanel(g);
   const rows = S.gels.flatMap((k, i) => remarkList(k, true, S.gels.length > 1 ? String.fromCharCode(65 + i) + ': ' : ''));
   rows.push(el('li', { className: 'dim' }, t(S.gels.some((k) => k.lanes.some((l) => ['neg', 'pos'].includes(l.role))) ? 'see_limit' : 'see_noControls')));
-  $('remarks').replaceChildren(...rows);
+  $('remarks').replaceChildren(...rows); nextPanel();
   $('verified').checked = verified === snapshot();
   allowSave();
 }
@@ -754,7 +768,7 @@ function drawStage() {
   }
   const c = $('photo');
   if (step === 'crop') {
-    const v = viewOf(g), small = kept(`whole ${g.id} ${g.turn} ${g.flip}`, () => Calc.cut(v, whole(g), PREVIEW)), tone = photos.get(g.id).pic.bits > 8 ? { ...PLAIN, ...Calc.autoLevels(planesOf(small), g.tone.dark) } : PLAIN; // 16 bits looks black without contrast
+    const v = viewOf(g), small = kept(`whole ${srcKey(g)} ${g.tone.dark} ${g.turn} ${g.flip}`, () => Calc.cut(v, whole(g), PREVIEW)), tone = picOf(g).bits > 8 ? { ...PLAIN, ...Calc.autoLevels(planesOf(small), g.tone.dark) } : PLAIN; // 16 bits looks black without contrast
     toCanvas(c, Calc.paint(planesOf(small), tone), small.w, small.h);
   } else {
     const b = baseOf(g), rgba = Calc.paint(b, g.tone);
@@ -1035,7 +1049,7 @@ for (const id of ['black', 'white', 'gamma']) {
   $(id).onchange = letGo;
 }
 $('auto').onclick = () => change(() => { const { tone } = gel(); tone.auto = true; tone.gamma = 1; setTone(gel()); });
-$('plain').onclick = () => change(() => { Object.assign(gel().tone, PLAIN, { auto: false, flat: false, channel: photos.get(now).pic.ch === 3 ? 'colour' : 'grey' }); });
+$('plain').onclick = () => change(() => { Object.assign(gel().tone, PLAIN, { auto: false, flat: false, channel: picOf(gel()).ch === 3 ? 'colour' : 'grey' }); });
 $('flat').onchange = () => change(() => { gel().tone.flat = $('flat').checked; setTone(gel()); });
 $('invert').onchange = () => change(() => { gel().tone.invert = $('invert').checked; });
 $('channel').onchange = () => change(() => { gel().tone.channel = $('channel').value; setTone(gel()); });

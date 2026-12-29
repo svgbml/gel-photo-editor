@@ -158,11 +158,11 @@ function wrapped(text, room, size) { // lines that fit; a word that is too long 
 }
 // One page: the whole photo with the lanes above it and the ladder beside it. Everything but the photo itself is text and lines.
 async function sheetPage(g, i) {
-  const p = photos.get(g.id), v = viewOf(g), to = Calc.project(g.quad), lanes = natural(g), used = new Set(Calc.pieces(g.lanes).flatMap((q) => q.lanes)), many = S.gels.length > 1 && S.fig.letters, f = 8 * 0.3528, M = 15, W = 180;
+  const p = srcOf(g), v = viewOf(g), to = Calc.project(g.quad), lanes = natural(g), used = new Set(Calc.pieces(g.lanes).flatMap((q) => q.lanes)), many = S.gels.length > 1 && S.fig.letters, f = 8 * 0.3528, M = 15, W = 180;
   const deep = p.pic.bits > 8 || p.pic.top === null, tone = deep ? { ...PLAIN, ...Calc.autoLevels(planesOf(Calc.cut(v, whole(g), PREVIEW)), g.tone.dark) } : PLAIN;
   const panel = { id: 'none', ratio: v.h / v.w, pieces: [{ a: 0, b: 1, lanes: lanes.map((l) => ({ x: Extras.laneTop(to, l.x, v.w), text: used.has(l) ? labelOf(g, l) : `X${l.name ? ` ${l.name}` : ''}`, sizes: [] })) }], unit: g.unit, title: '', notes: [], light: false, colour: '#000', ...rowsOf(g, lanes), ladders: columnsOf(g, lanes, laddersOf(g), true).map((c) => ({ ...c, marks: c.marks.map((m) => ({ ...m, y: Extras.bandSide(to, m.y, c.side === 'right', v.w, v.h) })) })) };
   const head = [t('sheetTitle') + (many ? ` ${String.fromCharCode(65 + i)}` : ''), ...(g.title ? [Figure.plain(g.title)] : [])], words = [
-    t('rep_file', { name: p.name, w: p.pic.w, h: p.pic.h, bits: p.pic.bits }), ...(p.sha ? [t('rep_hash', { hash: p.sha })] : []), ...(g.capture ? [t('sheetCapture', { text: g.capture })] : []), ...(g.detail ? [Figure.plain(g.detail)] : []),
+    t('rep_file', { name: p.name, w: p.pic.w, h: p.pic.h, bits: p.pic.bits }), ...(p.sha ? [t('rep_hash', { hash: p.sha })] : []), ...(underOf(g) ? [t('rep_merge', { name: underOf(g).name })] : []), ...(g.capture ? [t('sheetCapture', { text: g.capture })] : []), ...(g.detail ? [Figure.plain(g.detail)] : []),
     ...(laddersOf(g).length ? [`${t('ladder')}: ${ladderSets(g).map((s) => (s.mark === 'M' ? '' : `${s.mark} `) + s.name).join(', ')}`] : []), t('sheetMarks'),
     ...(g.turn ? [t('rep_turn', { n: g.turn })] : []), ...(g.flip ? [t('rep_flip')] : []), t(deep ? 'sheetDeep' : 'sheetSame', { bits: p.pic.bits }), t('rep_program', { v: TOOL.version, date: new Date().toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB') }),
   ].flatMap((s) => wrapped(s, W, f));

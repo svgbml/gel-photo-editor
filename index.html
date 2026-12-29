@@ -11,7 +11,7 @@
 <body>
 <header id="bar">
   <h1 data-t="app"></h1>
-  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".tif,.tiff,.scn,.png,.jpg,.jpeg,.webp,.bmp,.gelproject,.gelstyle"></label>
+  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".tif,.tiff,.scn,.1sc,.png,.jpg,.jpeg,.webp,.bmp,.docx,.pptx,.xlsx,.pdf,.gelproject,.gelstyle"></label>
   <div class="row" id="history" hidden>
     <button type="button" id="undo" data-t="undo"></button><button type="button" id="redo" data-t="redo"></button>
     <button type="button" id="saveProject" data-t="saveProject"></button>
@@ -34,7 +34,17 @@
     <div class="two" aria-hidden="true"><canvas id="startDna" width="420" height="300"></canvas><canvas id="startProtein" width="420" height="300"></canvas></div>
     <h2 data-t="startTitle"></h2>
     <p data-t="startText"></p>
-    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><span class="dim" data-t="privacy"></span></div>
+    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><button type="button" id="startTour" data-t="startTour"></button><button type="button" id="camera" data-t="camera"></button><label class="file"><span data-t="folderPick"></span><input type="file" id="folderFiles" webkitdirectory multiple></label></div>
+    <p class="dim" data-t="privacy"></p>
+    <div class="row"><button type="button" id="startQuiz" data-t="startQuiz"></button><button type="button" id="openGallery" data-t="openGallery"></button></div>
+    <details id="layoutBox"><summary data-t="layoutTitle"></summary>
+      <p class="dim" data-t="layoutHint"></p>
+      <label class="field"><span data-t="layoutEdit"></span><select id="layoutEdit"></select></label>
+      <label class="field"><span data-t="layoutName"></span><input type="text" id="layoutName"></label>
+      <label class="field"><span id="layoutTextName" data-t="layoutText"></span><textarea id="layoutText" aria-labelledby="layoutTextName" rows="8" placeholder="M&#10;WT; 1500&#10;KO; 620&#10;NTC"></textarea></label>
+      <p id="layoutSay" class="dim" role="status"></p>
+      <div class="row"><button type="button" id="layoutKeep" class="act" data-t="layoutKeep"></button><button type="button" id="layoutForget" data-t="layoutForget"></button></div>
+    </details>
   </section>
   <div id="work" hidden>
     <nav id="rack"><h2 class="sr" data-t="rackTitle"></h2><div id="thumbs"></div></nav>
@@ -50,6 +60,7 @@
       <div id="stage"><div id="sheet"><canvas id="photo"></canvas><svg id="overlay" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="figure" hidden></div></div>
     </section>
     <aside id="panel">
+      <details id="whyBox"><summary data-t="whyStep"></summary><p id="whyText"></p></details>
       <div data-step="crop">
         <h2 data-t="crop"></h2>
         <fieldset><legend data-t="kind"></legend><label class="check"><input type="radio" name="kind" id="kindDna"><span data-t="kindDna"></span></label><label class="check"><input type="radio" name="kind" id="kindProtein"><span data-t="kindProtein"></span></label></fieldset>
@@ -58,6 +69,14 @@
         <div class="row"><button type="button" id="turnLeft" data-t="turnLeft"></button><button type="button" id="turnRight" data-t="turnRight"></button><button type="button" id="mirror" data-t="mirror"></button></div>
         <label class="check"><input type="checkbox" id="free"><span data-t="free"></span></label>
         <p class="dim" data-t="freeHint"></p>
+        <label class="field" id="pageRow"><span data-t="page"></span><select id="page"></select></label>
+        <details id="shotsBox"><summary data-t="shotsTitle"></summary>
+          <p class="dim" data-t="shotsHint"></p>
+          <label class="file"><span data-t="addShots"></span><input type="file" id="addShots" multiple accept=".tif,.tiff,.scn,.1sc,.png,.jpg,.jpeg,.webp,.bmp"></label>
+          <div class="scroll"><table id="exposures"></table></div>
+          <label class="field" id="underRow"><span data-t="under"></span><select id="under"></select></label>
+          <p class="dim" data-t="underHint"></p>
+        </details>
       </div>
       <div data-step="light" hidden>
         <h2 data-t="light"></h2>
@@ -88,7 +107,7 @@
         <div data-step="check"><button type="button" id="fixFrame" data-t="fixFrame"></button></div>
         <fieldset data-step="check"><legend data-t="ladderLanesTitle"></legend><div class="row" id="ladderLanes"></div></fieldset>
       </div>
-      <div data-step="check" hidden><div><h3 data-t="troubleTitle"></h3><p class="dim" data-t="troubleHint"></p><ul id="troubles" class="seen"></ul></div></div>
+      <div data-step="check" hidden><div><h3 data-t="troubleTitle"></h3><p class="dim" data-t="troubleHint"></p><ul id="troubles" class="seen"></ul></div><button type="button" id="openGallery2" data-t="openGallery"></button></div>
       <div data-step="bands check" hidden>
         <h2 data-step="bands" data-t="bands"></h2>
         <label class="field"><span data-t="type"></span><select id="type"></select></label><p id="typeNote" class="dim"></p>
@@ -179,6 +198,8 @@
         </details>
       </div>
       <div data-step="fill lanes" hidden>
+        <div id="layoutUseRow"><label class="field"><span data-t="layoutPick"></span><select id="layoutPick"></select></label><button type="button" id="layoutUse" data-t="layoutUse"></button></div>
+        <button type="button" id="layoutFrom" data-t="layoutFrom"></button>
         <details><summary data-t="calcTitle"></summary>
           <div id="calcDna">
             <label class="field"><span id="sequenceName" data-t="sequence"></span><textarea id="sequence" aria-labelledby="sequenceName" rows="4" spellcheck="false"></textarea></label>
@@ -214,6 +235,7 @@
         <p data-t="verifyHint"></p>
         <h3 data-t="remarksTitle"></h3>
         <ul id="remarks" class="seen"></ul>
+        <details id="nextBox"><summary data-t="nextTitle"></summary><p id="nextNone" class="dim" data-t="nextNone"></p><ul id="nextList"></ul><div class="row" id="nextRow"><button type="button" id="nextCopy" data-t="nextCopy"></button><button type="button" id="nextSave" data-t="nextSave"></button></div></details>
         <details id="resultBox"><summary data-t="resultTitle"></summary>
           <p class="dim" data-t="resultHint"></p>
           <div class="row"><button type="button" id="measureAll2" data-t="measureAll"></button><button type="button" id="measureNone2" data-t="measureNone"></button></div>
@@ -305,6 +327,12 @@
   </div>
   <form method="dialog"><button class="act" data-t="close"></button></form>
 </dialog>
+<section id="tour" aria-labelledby="tourCount" hidden><p id="tourCount" class="dim"></p><p id="tourSay" role="status"></p><div class="row"><button type="button" id="tourStop" data-t="tourStop"></button><button type="button" id="tourBack" data-t="tourBack"></button><button type="button" id="tourNext" class="act"></button></div></section>
+<dialog id="gallery" class="big" aria-labelledby="galleryTitle"><h2 id="galleryTitle" data-t="openGallery"></h2><p class="dim" data-t="galleryHint"></p><div id="galleryList"></div><form method="dialog"><button class="act" data-t="close"></button></form></dialog>
+<dialog id="quiz" class="big" aria-labelledby="quizTitle"><h2 id="quizTitle" data-t="startQuiz"></h2><p id="quizAsk" role="status"></p><canvas id="quizGel"></canvas><label class="field" id="quizLadder"><span data-t="ladder"></span><select id="quizKey"></select></label><div id="quizSizes" class="row"></div><ul id="quizSaid"></ul><p class="dim" data-t="quizHint"></p><form method="dialog" class="row"><button data-t="close"></button><button type="button" id="quizNew" data-t="quizNew"></button><button type="button" id="quizCheck" class="act" data-t="quizCheck"></button></form></dialog>
+<dialog id="pick" aria-labelledby="pickTitle"><h2 id="pickTitle"></h2><p data-t="pickHint"></p><div id="pickList"></div><p id="pickOther" class="dim"></p><form method="dialog" class="row"><button value="" data-t="cancel"></button><button value="ok" class="act" data-t="pickOk"></button></form></dialog>
+<dialog id="cam" aria-labelledby="camTitle"><h2 id="camTitle" data-t="camera"></h2><p class="dim" data-t="camHint"></p><div id="camView"><video id="video" muted playsinline></video><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 8H92V92H8ZM36 8V92M64 8V92M8 36H92M8 64H92" fill="none" stroke="#ff9d4d" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div><p id="camSay" role="status"></p><form method="dialog" class="row"><button data-t="cancel"></button><button type="button" id="snap" class="act" data-t="snap"></button></form></dialog>
+<dialog id="folder" class="big" aria-labelledby="folderTitle"><h2 id="folderTitle" data-t="folderTitle"></h2><p class="dim" data-t="folderHint"></p><p id="folderSay" role="status"></p><div class="scroll"><table id="folderList"></table></div><form method="dialog" class="row"><button type="button" id="folderCsv" data-t="folderCsv"></button><button class="act" data-t="close"></button></form></dialog>
 <script src="tool.js"></script>
 <script src="kit-text.js"></script>
 <script src="kit.js"></script>
@@ -319,10 +347,14 @@
 <script src="text.js"></script>
 <script src="words.js"></script>
 <script src="extras.js"></script>
+<script src="learn.js"></script>
+<script src="sources.js"></script>
 <script src="read.js"></script>
 <script src="office.js"></script>
 <script src="more.js"></script>
 <script src="study.js"></script>
+<script src="photos.js"></script>
+<script src="lessons.js"></script>
 <script src="handy.js"></script>
 <script src="finish.js"></script>
 <script src="app.js"></script>

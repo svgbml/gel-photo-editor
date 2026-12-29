@@ -72,7 +72,9 @@ function rnaRatio(g, l) {
   return at('28S') && at('18S') && area(at('18S').y) > 0 ? area(at('28S').y) / area(at('18S').y) : null;
 }
 // Extra remarks for the list of app.js.
+const hintsOf = (g) => { const p = shotOf(g); return p.hints ??= Sources.hints(p.name, p.bytes ?? null); }; // what is known about the quality of the file
 function moreRemarks(g, shown, add) {
+  for (const [key, v] of hintsOf(g)) add(key, v, 'copy');
   if (isRna(g)) for (const l of shown) { const r = rnaRatio(g, l); if (r !== null && r < 1) add('rnaRatio', { n: numberOf(g, l), r: num(r, 1) }, 'rna'); }
   if (g.kind === 'dna' && !g.tone.dark && !['southern', 'northern', 'dnapage'].includes(g.type) && laddersOf(g).length) for (const y of shadowsOf(g)) {
     const s = sizeAtOf(g, 0.5, y); if (!s || s.limit) continue;

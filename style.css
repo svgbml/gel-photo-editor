@@ -170,3 +170,31 @@ dialog form { margin-top:1rem; text-align:right }
 #beside canvas { width:auto; max-width:100% }
 .aim[fill=none] { fill:none }
 #profileLanes button[aria-pressed=true], #besideLanes button[aria-pressed=true] { outline:2px solid var(--act) }
+
+/* opening photos */
+dialog.big { max-width:min(1100px,96vw) }
+dialog form.row { justify-content:flex-end; text-align:left }
+#pickList { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.7rem; margin:.8rem 0; max-height:60vh; overflow:auto }
+.card { display:flex; flex-direction:column; gap:.3rem; border:1px solid var(--rule); border-radius:8px; padding:.5rem; cursor:pointer; overflow-wrap:anywhere }
+.card:has(input:checked) { outline:3px solid var(--lamp) }
+.card canvas { width:100%; height:110px; object-fit:contain; background:#0e0d11 }
+#camView { position:relative; background:#0e0d11; border-radius:8px; overflow:hidden; line-height:0 }
+#camView video { width:100%; max-height:60vh; object-fit:fill }
+#camView svg { position:absolute; inset:0; width:100%; height:100% }
+#folderList td:nth-child(2) { overflow-wrap:anywhere }
+#folderList .look td:first-child, #exposures .best td:first-child { font-weight:600 }
+#folderList td { vertical-align:top; padding:.35rem .5rem }
+#layoutBox { text-align:left; max-width:460px; margin:0 }
+#layoutText { width:100% }
+
+/* learning */
+#galleryList { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:1.3rem }
+#galleryList section { scroll-margin-top:1rem } #galleryList p { margin:.4rem 0 }
+.learnt, #quizGel { width:100%; height:auto; border-radius:6px; display:block }
+#quizGel { max-width:760px; margin:.6rem auto; cursor:crosshair }
+#quizSaid { list-style:none; padding:0 } #quizSaid .ok::before { content:'✓ ' } #quizSaid .off::before { content:'✗ ' }
+#quizSizes input { width:7rem }
+#tour { position:fixed; left:1rem; bottom:1rem; z-index:5; width:min(400px,calc(100vw - 2rem)); padding:1rem; background:var(--paper); border:2px solid var(--act); border-radius:10px; box-shadow:0 8px 30px #0006 }
+#tour[hidden] { display:none } #tour p { margin:0 0 .6rem }
+.lit { outline:3px solid var(--lamp); outline-offset:4px; border-radius:6px }
+#nextList p { margin:.2rem 0 .6rem }
