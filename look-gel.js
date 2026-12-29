@@ -36,6 +36,11 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   assert.equal(await page.evaluate(() => document.activeElement.dataset.h), 'c2', 'the corner keeps the focus');
   await page.keyboard.press('Control+z'); await page.keyboard.press('Control+z');
   assert.equal(await points(), first);
+  const loose = await page.evaluate(() => JSON.stringify(gel().quad));
+  await page.click('#tight'); // crops to the lanes and bands, and one undo gives the old frame back
+  assert.ok(await page.evaluate((old) => { const area = (q) => Calc.frameSize(q).reduce((a, b) => a * b); return area(gel().quad) < area(old) && gel().lanes.length === 8; }, JSON.parse(loose)), 'a smaller frame with all lanes');
+  await page.keyboard.press('Control+z');
+  assert.equal(await page.evaluate(() => JSON.stringify(gel().quad)), loose);
   // Lanes and ladder
   await go('lanes');
   assert.equal(await page.inputValue('#laneCount'), '8');
@@ -132,12 +137,12 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   }
   { // a protein ladder rules out two rows of wells; and on a gel with two rows the ladder that the user picks keeps its sizes when the lanes change
     const has = await page.evaluate(async () => {
-      const keep = [S.gels, now, past, future, step], real = Calc.wellRows, raw = Example.protein(), sized = (g) => g.lanes.filter((l) => l.marks.some((m) => m.size)).length; Calc.wellRows = () => 0.5;
+      const keep = [S.gels, now, past, future, step], real = Calc.wellRows, second = Wells.second, raw = Example.protein(), sized = (g) => g.lanes.filter((l) => l.marks.some((m) => m.size)).length; Calc.wellRows = Wells.second = () => 0.5;
       const g = await addPhoto('protein', raw, null, raw.quad); S.gels = [g]; now = g.id; past = []; future = []; findLanes(g, 0);
       const out = [g.kind, g.two, sized(g) > 0], which = Calc.which;
       Calc.which = (...a) => ({ ...which(...a), key: null, score: 0, others: [], marks: a[0].map(() => null) }); g.lanes = []; findLanes(g, 0); Calc.which = which; out.push(g.tone.dark, g.two); // dark bands and no ladder at all
       const d = await addPhoto('dna', Example.agarose(), null); d.kind = 'dna'; d.chosen = true; S.gels = [d]; now = d.id; findLanes(d, 0); out.push(d.two, sized(d)); d.picked = true; d.ladder = 'gr1k'; findLanes(d, d.lanes.length - 1); out.push(sized(d) > 0);
-      Calc.wellRows = real; [S.gels, now, past, future] = keep; await go(keep[4]); return out;
+      Calc.wellRows = real; Wells.second = second; [S.gels, now, past, future] = keep; await go(keep[4]); return out;
     });
     assert.deepEqual(has, ['protein', 0, true, true, 0, 0.5, 0, true]);
   }
@@ -169,9 +174,9 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     assert.deepEqual(has.slice(5), [[[false, true], [false, true]], [[true, false], [true, false]], [[true, false], [true, false]]]);
   }
   { // a DNA ladder that fits poorly: the user chooses first; one that fits well is certain
-    const marked = await page.evaluate(() => { const real = Calc.which, keep = JSON.stringify(gel()), out = [];
+    const marked = await page.evaluate(() => { const real = Calc.which, blue = Calc.isBlue, keep = JSON.stringify(gel()), out = []; Calc.isBlue = () => false; // the example on screen is a blue protein gel
       for (const score of [4, 5]) { Calc.which = (list, ladders) => ({ key: ladders.neb100 ? 'neb100' : null, score: ladders.neb100 ? score : 0, sure: true, others: [], next: 'neb1k', keys: list.map(() => 'neb100'), marks: list.map(() => [{ y: 0.3, size: 1000 }, { y: 0.5, size: 500 }]) }); const g = gel(); g.chosen = g.picked = false; guessLadder(g); out.push([g.others.length, g.lanes[0].marks.length]); }
-      Calc.which = real; Object.assign(gel(), JSON.parse(keep)); return out; });
+      Calc.which = real; Calc.isBlue = blue; Object.assign(gel(), JSON.parse(keep)); return out; });
     assert.deepEqual(marked, [[1, 0], [0, 2]]);
   }
   { // My ladders: nothing ticked at first, ticks are kept and used, and what the user changed stays

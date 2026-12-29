@@ -1,4 +1,7 @@
-- Herkent agarosegels met twee rijen slots vaker. Met de nieuwe knop In twee gels splitsen krijgt elke rij eigen lanen en maten.
-- Vult bij twee rijen slots geen maten in voordat je splitst of zelf een ladder kiest. Soms ziet het twee rijen terwijl er één is; kies dan zelf je ladder.
-- Waarschuwt vaker als het aantal lanen misschien niet klopt. Soms is die waarschuwing onnodig.
-- Loopt niet meer vast op een heel klein plaatje.
+- Vindt de lanen van agarosegels vaker goed: op 51 gels die niet zijn gebruikt om het programma te maken, klopten alle lanen bij 48 (versie 1.8.0: 41). Een klein getraind netwerk zoekt de slots op en zet daar de lanen op, ook bij lege slots.
+- Nieuwe knop Strak bijsnijden bij Uitsnede: het kader gaat tot net buiten de lanen en banden. Kijk daarna of er geen zwakke band is weggevallen. Met Ongedaan maken krijg je het oude kader terug.
+- Herkent vaker dat een agarosegel twee rijen slots heeft.
+- Vult minder vaak verkeerde laddermaten in. Is de onderste band te zwak om zeker te zijn, dan kies jij de ladder.
+- Herkent zwakke DNA-ladders beter als de monsters veel sterker zijn.
+- Ziet blauwe banden op een lichte gel altijd als eiwit.
+- Een foto openen duurt iets langer, omdat het programma ook de slots zoekt.

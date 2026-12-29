@@ -24,7 +24,8 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Een SDS-PAGE-gel die ondersteboven ligt vanzelf omdraaien, als de ladder daarna zeker is
 - Zwartpunt, witpunt, gamma, omkeren en ongelijke belichting corrigeren; bij een kleurenfoto kiest het de kleur met het meeste contrast
 - Overbelichte plekken laten zien
-- Lanen zoeken, namen geven, weglaten en verplaatsen; het programma zegt het erbij als het twijfelt over het aantal
+- De slots opzoeken met een klein getraind netwerk en daar de lanen op zetten; namen geven, weglaten en verplaatsen kan met de hand, en het programma zegt het erbij als het twijfelt over het aantal
+- Met één knop strak bijsnijden tot de lanen en banden
 - Een agarosegel met twee rijen slots herkennen en met één knop in twee gels splitsen
 - Zoeken welke lanen de ladder zijn en welke ladder het is; bij twijfel kies jij
 - Dertien DNA- en eiwitladders, of je eigen ladder, en de grootte van een band schatten
@@ -52,37 +53,43 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - Verzonnen gels met bekende maten: hoek, lanen, ladder en bandgroottes kloppen (binnen 4%).
 - Echte gelfoto's uit een practicumlab: 1.333 van agarosegels (167 met 16 bit) en 176 van SDS-PAGE gaan zonder fout open tot en met de ladder. Van een deel zijn de lanen en ladders met de hand nagekeken. Dat is door Claude gedaan, niet door een analist.
-- 47 van die agarosegels zijn niet gebruikt om het programma af te stellen. Ze zijn nagekeken voordat het programma erop is gemeten. Na de eerste meting van 1.8.0 zijn vier van deze gels bekeken om fouten te begrijpen; voor het herkennen van twee rijen slots is deze reeks dus niet meer helemaal nieuw:
+- 51 van die agarosegels zijn apart gezet en nagekeken voordat een versie erop is gemeten. Daarna zijn versie 1.8.0 en 1.9.0 er elk één keer op gemeten:
 
-  | 47 agarosegels | Versie 1.7.0 | Versie 1.8.0 |
+  | 51 agarosegels | Versie 1.8.0 | Versie 1.9.0 |
   |---|---|---|
-  | Gels met alle lanen goed en geen te veel | 35 | 35 |
-  | Gebruikte lanen gevonden, van 253 | 249 | 249 |
-  | Lanen te veel | 26 | 26 |
-  | Ladderlanen herkend, van 72 | 35 | 44 |
-  | Andere lanen als ladder aangewezen | 4 | 5 |
-  | Ladder bij de juiste naam genoemd, van 54 | 30 | 25 |
-  | Verkeerde ladder genoemd | 0 | 0 |
-  | Waarschuwing bij de 12 gels met een fout in de lanen | 1 | 5 |
-  | Onnodige waarschuwing bij de 35 andere gels | 4 | 11 |
+  | Gels met alle lanen goed en geen te veel | 41 | 48 |
+  | Gebruikte lanen gevonden, van 280 | 272 | 276 |
+  | Lanen te veel | 31 | 12 |
+  | Ladderlanen herkend, van 57 | 46 | 46 |
+  | Andere lanen als ladder aangewezen | 1 | 0 |
+  | Ladder bij de juiste naam genoemd, van 40 | 21 | 22 |
+  | Verkeerde ladder genoemd | 1 | 0 |
+  | Twee rijen slots gemeld, bij de 8 gels die ze hebben | 5 | 8 |
 
-  Versie 1.8.0 herkent meer ladderlanen en waarschuwt vaker, maar noemt minder ladders bij de naam. Dat komt door één gel met één rij slots waarop het twee rijen meldde; daar kies je zelf de ladder. Bij de overige ladders twijfelt het programma en kies jij ook zelf.
-- Een oudere reeks van 50 gels is ook niet gebruikt om af te stellen, maar wel vaak om versies te vergelijken. Zie die cijfers dus als een ruwe indruk. Versie 1.8.0:
+  Bij bijna de helft van de ladders noemt het programma dus geen naam. Daar kies je zelf de ladder. Van de 3 gels met een fout in de lanen kreeg er 1 een waarschuwing.
+- Oudere reeksen zijn ook niet gebruikt om af te stellen, maar wel vaker om versies te vergelijken. Vier van de agarosegels zijn bekeken om fouten te begrijpen. Zie deze cijfers dus als een ruwe indruk:
 
-  | | Agarose (30 gels) | SDS-PAGE (20 gels) |
-  |---|---|---|
-  | Alle lanen goed en geen te veel | 22 | 14 |
-  | Gebruikte lanen gevonden | 126 van 139 | 85 van 88 |
-  | Lanen te veel | 7 | 16 |
-  | Ladder bij de juiste naam genoemd | 11 van 26 | 9 van 20 |
-  | Verkeerde ladder genoemd | 1 | 3 |
-  | Ladderbanden met de juiste grootte | niet gemeten | 78 van 166 |
-  | Ladderbanden met een verkeerde grootte | niet gemeten | 23 |
+  | | Agarose (134 gels), 1.8.0 | Agarose, 1.9.0 | SDS-PAGE (55 gels), 1.8.0 | SDS-PAGE, 1.9.0 |
+  |---|---|---|---|---|
+  | Alle lanen goed en geen te veel | 100 | 115 | 34 | 36 |
+  | Gebruikte lanen gevonden | 669 van 691 | 684 van 691 | 218 van 244 | 220 van 244 |
+  | Lanen te veel | 62 | 33 | 58 | 63 |
+  | Ladder bij de juiste naam genoemd | 63 van 148 | 70 van 148 | 23 van 53 | 23 van 53 |
+  | Verkeerde ladder genoemd | 2 | 1 | 8 | 7 |
+  | Ladderbanden met de juiste grootte | 132 van 321 | 158 van 321 | 193 van 454 | 193 van 454 |
+  | Ladderbanden met een verkeerde grootte | 11 | 6 | 68 | 60 |
 
-  Bij SDS-PAGE klopt dus bijna een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt. Met de juiste eiwitladder aangevinkt gingen op deze 20 gels in versie 1.7.0 de goede groottes van 78 naar 86 en de verkeerde van 23 naar 15.
-- Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 133 foto's. Op het oog klopte dat bij 131, al lag de splitlijn bij één daarvan op de verkeerde plek.
+  Bij SDS-PAGE klopt dus bijna een kwart van de ingevulde groottes niet, vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt.
+- Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
+- Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
 - 105 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 103 openen en gaan zonder fout tot het figuur. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
+
+## Het netwerk dat de slots zoekt
+
+`wells.js` bevat een klein neuraal netwerk met 4.121 getallen. Het kijkt naar een verkleinde grijze foto van de gel en geeft aan waar slots zitten. Daarna zoekt het programma de rij met gelijke afstanden die daar het best bij past. Is die rij niet duidelijk genoeg, dan zoekt het de lanen op de oude manier, aan de hand van de banden. Bij SDS-PAGE is dat meestal zo.
+
+Het netwerk is getraind op 186 nagekeken gels uit een practicumlab: 119 agarosegels en 67 SDS-PAGE-gels. Claude heeft de slots op die foto's aangewezen, niet een analist. De foto's staan niet in dit programma en zijn niet openbaar. Het netwerk draait op je eigen computer en leert niets van jouw foto's.
 
 ## Internet en updates
 
@@ -90,7 +97,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests

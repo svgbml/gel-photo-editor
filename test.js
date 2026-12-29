@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'figure', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'figure', 'example', 'text']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -364,4 +364,52 @@ test('a remembered ladder does not turn a sample into a ladder lane', () => {
     const r = Calc.which([weak, lane(bands.map((y) => [y, 0.3]), 2)], protein, Calc.CURVE.protein);
     assert.equal(r.key, 'pp'); assert.deepEqual(r.keys, ['pp', null]);
   }
+});
+test('the row of wells: every well of an invented gel is found, also the empty ones, and noise is not a row', () => {
+  const w = 900, h = 640, wells = Array.from({ length: 8 }, (_, i) => 180 + i * 70), draw = (row, again) => {
+    let r = 7; const noise = () => (r = (r * 16807) % 2147483647) / 2147483647 - 0.5, data = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const gel = x > 120 && x < 730 && y > 60 && y < 600, well = row && (y > 118 && y < 132 || again && y > 358 && y < 372) && wells.slice(0, y > 300 ? again : 8).some((c) => Math.abs(x - c) < 24), band = row && x > 226 && x < 274 && y > 200 && y < 208;
+      data[y * w + x] = (gel ? well ? 60 : band ? 220 : 90 : 10) + 4 * noise();
+    }
+    return { w, h, ch: 1, data };
+  };
+  const quad = [[120, 60], [730, 60], [730, 600], [120, 600]], found = Wells.find(draw(true), quad, false);
+  assert.ok(found.sure); assert.equal(found.length, 8); assert.equal(found.two, 0);
+  const { two } = Wells.find(draw(true, 8), quad, false); assert.ok(two > 0.45 && two < 0.555, `the second row starts just above its wells: ${two}`);
+  const half = Wells.find(draw(true, 8), [[120, 60], [730, 60], [730, 355], [120, 355]], false); assert.ok(half.sure); assert.equal(half.two, 0, 'a row outside the frame does not count, so a half stays a half'); close(half.top, 65 / 295, 0.1);
+  assert.ok(Wells.find(draw(true, 8), [[120, 160], [730, 160], [730, 600], [120, 600]], false).two > 0.35, 'a frame that cuts off the first row still shows two rows');
+  const faint = Wells.find(draw(true, 4), quad, false); assert.ok(faint.sure); assert.equal(faint.two, 0); // only four wells to be seen: too weak on its own
+  assert.equal(Wells.second(faint, () => 0.52), 0.52, 'a few wells count when the bands also start again there'); assert.equal(Wells.second(faint, () => 0.75), 0, 'but not when they start again elsewhere'); assert.equal(Wells.second(faint, () => 0), 0);
+  found.forEach((x, i) => close(x, (wells[i] - 120) / 610, 0.02));
+  assert.ok(!Wells.find(draw(false), quad, false).sure);
+  const raw = Example.agarose(), pic = Calc.picture(raw), frame = Calc.gel(pic) ?? [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]];
+  for (const size of [0.96, 0.98, 1, 1.02, 1.04]) { const g = Wells.find(pic, Calc.grow(frame, size), false); assert.ok(g.sure); assert.equal(g.two, 0, `bands at the same height in many lanes are not a second row (${size})`); }
+});
+test('a ladder whose lowest band is only a speck is reported, because then all sizes can be one band off', () => {
+  const sizes = Ladders.neb100.sizes, h = 1000, lane = (last) => { const p = new Float64Array(h); sizes.forEach((s, i) => { const y = 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8)), r = i === sizes.length - 1 ? last : 1; for (let k = 0; k < h; k++) p[k] += r * Math.exp(-(((k - y) / 3) ** 2)); }); return p; }, seen = (last) => Calc.which([lane(last)], { neb100: Ladders.neb100 }, Calc.CURVE.dna);
+  assert.equal(seen(1).key, 'neb100'); assert.equal(seen(1).speck, false); assert.equal(seen(0.1).speck, true);
+});
+test('cropping to the lanes and bands: nothing with a band goes, empty gel does', () => {
+  const w = 600, h = 800, xs = [0.3, 0.42, 0.54, 0.66], draw = (low, ...edges) => { const grey = new Float32Array(w * h).fill(0.2); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lane = xs.findIndex((c) => Math.abs(x / w - c) < 0.045); if (lane >= 0 && Math.abs(y - 160 - lane * 40) < 3) grey[y * w + x] = 0.8; if (lane === 2 && Math.abs(y - low) < 3) grey[y * w + x] = 0.3; if (edges.some((e) => Math.abs(y - e) < 3)) grey[y * w + x] = Math.max(0.33, grey[y * w + x]); } return { w, h, grey }; };
+  const [l, t, r, b] = Calc.tight(draw(440), false, xs, 0.12);
+  assert.ok(l < 0.255 && l > 0.2 && r > 0.705 && r < 0.76, 'half a lane beside the outer lanes'); assert.ok(t < 0.1 && t >= 0, 'above the wells');
+  assert.ok(b > 443 / h && b < 0.68, `below the faint band: ${b}`);
+  assert.equal(Calc.tight({ w, h, grey: new Float32Array(w * h).fill(0.2) }, false, xs, 0.12)[3], 1, 'no band at all: the bottom stays');
+  assert.ok(Calc.tight(draw(440), false, xs.slice(0, 3), 0.12)[2] > 0.705, 'a lane with a band that was not found stays in too');
+  assert.ok(Calc.tight(draw(440), false, xs.slice(1), 0.12)[0] < 0.255, 'also on the left');
+  assert.ok(Calc.tight(draw(440), false, xs, 0.9)[1] < 0.2, 'wells that were found too low cost no band');
+  const cut = Calc.tight(draw(440, 40, 740), false, xs, 0.12); assert.ok(cut[1] > 0.045, 'the upper edge of the gel is not a band'); assert.ok(cut[3] < 0.68, 'nor is the lower edge: it goes on between the lanes');
+});
+test('blue bands on a light gel are Coomassie, grey bands and a tinted gel are not', () => {
+  const gel = (back, band) => ({ w: 200, h: 200, ch: 3, data: Float32Array.from({ length: 120000 }, (_, i) => { const y = Math.floor(i / 600) % 40; return (y < 8 && Math.floor(i / 3) % 25 > 5 ? band : back)[i % 3]; }) });
+  assert.equal(Calc.isBlue(gel([0.9, 0.92, 0.95], [0.15, 0.25, 0.7])), true);
+  assert.equal(Calc.isBlue(gel([0.9, 0.9, 0.9], [0.2, 0.2, 0.2])), false);
+  assert.equal(Calc.isBlue(gel([0.7, 0.75, 0.95], [0.1, 0.1, 0.15])), false);
+  assert.equal(Calc.isBlue(gel([0.95, 0.9, 0.8], [0.1, 0.1, 0.1])), false);
+  assert.equal(Calc.isBlue({ w: 2, h: 2, ch: 1, data: new Float32Array(4) }), false);
+});
+test('a faint DNA ladder next to a very strong sample is still a ladder, if that is asked for', () => {
+  const sizes = Ladders.neb1k.sizes, h = 1000, lane = Float64Array.from({ length: h }, (_, k) => sizes.reduce((n, s) => n + 0.05 * Math.exp(-(((k - 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8))) / 3) ** 2)), 0)), sample = Float64Array.from({ length: h }, (_, k) => Math.exp(-(((k - 400) / 3) ** 2))), key = (faint) => Calc.which([lane, sample], { neb1k: Ladders.neb1k }, Calc.CURVE.dna, faint).key;
+  assert.ok(!key(false)); assert.equal(key(true), 'neb1k');
 });
