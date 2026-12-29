@@ -215,11 +215,15 @@ function findLanes(g, count) {
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
   if (!found.unsure && found.length >= inside.length && loud > (dark ? 0 : 1)) inside.length = 0; // lanes that are not certain themselves, or fewer than the wells, prove nothing
-  const xs = inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
+  // The wells are not certain: a second network looks once more. If the lanes are not certain either, its row counts, and stays marked as uncertain.
+  const agree = (row) => { const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)); return strong.filter((f) => row.some((x) => Math.abs(f - x) < row.pitch * 0.25)).length >= strong.length * 0.7; }; // most lanes with clear bands must lie on the row
+  const again = !count && !wells.sure ? kept(`plain ${flatKey(g, 0)}`, () => Wells.find(viewOf(g), g.quad, false, Wells.plain)) : [], other = found.unsure && again.sure && agree(again) ? again.filter((x) => x > 0 && x < 1) : [];
+  const xs = other.length ? Object.assign(other, { unsure: true }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
   if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
-  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure;
+  const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
+  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure || alone;
   return xs.length;
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.

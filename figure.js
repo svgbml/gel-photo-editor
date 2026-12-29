@@ -26,9 +26,9 @@ const Figure = {
     const f = opt.font * 0.3528, { esc } = Figure, text = (s, x, y, o = '') => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${f.toFixed(3)}" ${o}>${esc(s)}</text>`, w = (s, bold) => measure(String(s), f, bold);
     // One column of sizes per kind of ladder, under the name of that ladder. The first on a side stands against the gel, the next one outside it.
     const columns = gel.ladders.filter((c) => c.marks.length).map((c) => {
-      const words = String(c.name ?? '').split(' ').filter(Boolean), wide = Math.max(...c.marks.map((m) => w(m.text)), w(gel.unit), ...words.map((x) => w(x))), head = [];
+      const words = String(c.name ?? '').split(/ +(?!(?:bp|kb|kDa)\b)/).filter(Boolean), unit = `(${gel.unit})`, wide = Math.max(...c.marks.map((m) => w(m.text)), w(unit), ...words.map((x) => w(x))), head = [];
       for (const x of words) if (head.length && w(`${head.at(-1)} ${x}`) <= wide) head[head.length - 1] += ` ${x}`; else head.push(x);
-      return { ...c, head: [...head, gel.unit], room: wide + 3 };
+      return { ...c, head: [...head, unit], room: wide + 3 };
     });
     let left = 0, right = 0;
     for (const c of columns) if (c.side === 'right') { c.away = right; right += c.room; } else { c.away = left; left += c.room; }
