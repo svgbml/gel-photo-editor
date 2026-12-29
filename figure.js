@@ -173,7 +173,7 @@ const Figure = {
       if (i && i % cols === 0) { y += tall + between; tall = 0; }
       const p = Figure.panel(g, each, opt.letters ? String.fromCharCode(65 + i) : '', opt, measure);
       parts.push(`<g transform="translate(${((i % cols) * (each + between)).toFixed(3)} ${y.toFixed(3)})">${p.svg}</g>`);
-      tall = Math.max(tall, p.h); info.push({ big: p.big, sized: p.sized, wide: p.pic[2] });
+      tall = Math.max(tall, p.h); info.push({ big: p.big, sized: p.sized, wide: p.pic[2], pic: [p.pic[0] + (i % cols) * (each + between), p.pic[1] + y, p.pic[2], p.pic[3]] });
     });
     const h = Math.ceil((y + tall + 1) * 10) / 10;
     const defs = gels.map((g) => `<image id="${g.id}" href="${g.image}" width="1000" height="1000" preserveAspectRatio="none"/>`).join('');

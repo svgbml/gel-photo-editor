@@ -5,7 +5,8 @@
 // ---------- expected sizes ----------
 const sizeList = (text) => String(text ?? '').split(/[\s;/]+|,(?!\d)/).map(Kit.number).filter((x) => x > 0);
 // What should be in a lane, in bp or kDa. The lane's own sizes come before those of the whole gel; "-" means nothing.
-const wantsOf = (g, l) => (l.ladder || l.role === 'empty' || (l.role === 'neg' && !l.expect) ? [] : sizeList(l.expect || g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)));
+const wantsOf = (g, l) => (l.ladder || ['empty', 'uncut'].includes(l.role) || (l.role === 'neg' && !l.expect) ? [] : sizeList(l.expect || g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)));
+const bandWords = (g, l, b) => (b.mark?.form ? formName(b.mark.form) : l.role === 'uncut' ? t('noForm') : (b.size && doubtful(g, b.size) ? '≈ ' : '') + sizeWords(g, b.size));
 const nearTo = (size, want) => !!size && !size.limit && Math.abs(Math.log(size.size / want)) < 0.15;
 const sizeWords = (g, s) => (s ? (s.limit || '') + show(g, s.limit ? s.size : Calc.round(s.size)) : '?');
 // Between two strong bands the search for fine bands can see one that is not there. A real band also stands out in the light of the lane itself.
@@ -15,12 +16,13 @@ const realBands = (g, l) => {
 };
 // The bands of a lane: those the user marked, or else those the program sees.
 function foundIn(g, l) {
-  if (l.marks.length) return [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ mark: m, size: Calc.sizeIn(laddersOf(g), l.x, m.y) }));
+  if (l.marks.length) return [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ mark: m, size: sizeAtOf(g, l.x, m.y) }));
   const w = wideOf(g);
   return realBands(w, w.lanes[g.lanes.indexOf(l)]);
 }
 function verdictOf(g, l, bands = foundIn(g, l)) {
   const want = wantsOf(g, l), extra = bands.filter((b) => !want.some((x) => nearTo(b.size, x))).length;
+  if (l.role === 'uncut') return { key: 'resUncut' };
   if (!want.length) return l.role === 'neg' || l.role === 'empty' || l.expect ? { key: bands.length ? 'resBand' : 'resClean', bad: bands.length > 0 } : { key: '' };
   if (!laddersOf(g).length) return { key: 'resNoLadder', bad: true };
   const n = want.filter((x) => bands.some((b) => nearTo(b.size, x))).length;
@@ -32,14 +34,15 @@ const wantText = (g, l) => wantsOf(g, l).map((x) => show(g, x)).join(' / ') || '
 function resultPanel(g) {
   $('results').replaceChildren(el('tr', {}, ...['colLane', 'colExpect', 'colFound', 'colResult'].map((k) => el('th', {}, t(k) + (k === 'colExpect' || k === 'colFound' ? ` (${g.unit})` : '')))), ...resultLanes(g).map((l) => {
     const bands = foundIn(g, l), v = verdictOf(g, l, bands), n = numberOf(g, l);
-    const chips = bands.map((b, i) => (b.mark ? button(`${sizeWords(g, b.size)} ×`, t('bandDrop', { size: sizeWords(g, b.size), n }), () => change(() => { l.marks.splice(l.marks.findIndex((m) => m.y === b.mark.y), 1); }), 'chip') : el('span', {}, sizeWords(g, b.size) + (i < bands.length - 1 ? ', ' : ''))));
+    const chips = bands.map((b, i) => (b.mark ? button(`${bandWords(g, l, b)} ×`, t('bandDrop', { size: sizeWords(g, b.size), n }), () => change(() => { l.marks.splice(l.marks.findIndex((m) => m.y === b.mark.y), 1); }), 'chip') : el('span', {}, bandWords(g, l, b) + (i < bands.length - 1 ? ', ' : ''))));
     return el('tr', {}, el('td', {}, plainOf(g, l) === String(n) ? String(n) : `${n} · ${plainOf(g, l)}`), el('td', {}, wantText(g, l)), el('td', {}, ...(chips.length ? chips : ['–'])), el('td', { className: v.bad ? 'warn' : '' }, v.key ? t(v.key, v) : ''));
   }));
+  const close = closeWants(g); $('closeNote').textContent = close.length ? t('closeWants', { list: close.join(', ') }) : '';
   $('saveResults').disabled = !resultLanes(g).length;
 }
 function saveResults() {
   const g = gel(), rows = [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colExpect')} (${g.unit})`, `${t('colFound')} (${g.unit})`, t('colResult')]];
-  for (const l of resultLanes(g)) { const bands = foundIn(g, l), v = verdictOf(g, l, bands); rows.push([numberOf(g, l), plainOf(g, l), wantText(g, l), bands.map((b) => sizeWords(g, b.size)).join(' / '), v.key ? t(v.key, v) : '']); }
+  for (const l of resultLanes(g)) { const bands = foundIn(g, l), v = verdictOf(g, l, bands); rows.push([numberOf(g, l), plainOf(g, l), wantText(g, l), bands.map((b) => bandWords(g, l, b)).join(' / '), v.key ? t(v.key, v) : '']); }
   download(fileName(t('resultsFile'), 'csv'), Kit.toCsv(rows, lang));
 }
 
@@ -104,7 +107,7 @@ function curveSvg(g) {
   const c = curveOf(g);
   if (!c?.line) return null;
   const { slope: a, start: b, r2 } = c.line, x = hasRf(g) ? 'Rf' : 'x';
-  return Extras.curve(c.points, c.samples, c.line, { x: hasRf(g) ? t('curveRf') : t('curvePlace'), y: `${t('colSize')} (${g.kind === 'dna' ? 'bp' : 'kDa'}), log`, equation: `log10(${t('colSize').toLowerCase()}) = ${num(a, 3)} · ${x} ${b < 0 ? '−' : '+'} ${num(Math.abs(b), 3)}`.replace('= -', '= −'), r2: `R² = ${num(r2, 4)}` }, num);
+  return Extras.curve(c.points, c.samples, c.line, { x: hasRf(g) ? t('curveRf') : t('curvePlace'), y: `${t('colSize')} (${baseUnit(g)}), log`, equation: `log10(${t('colSize').toLowerCase()}) = ${num(a, 3)} · ${x} ${b < 0 ? '−' : '+'} ${num(Math.abs(b), 3)}`.replace('= -', '= −'), r2: `R² = ${num(r2, 4)}` }, num);
 }
 function curvePanel(g) {
   const c = curveOf(g), drawn = c?.line && curveSvg(g), sizes = c?.points.map((p) => p.size) ?? [], label = (s) => `${show(g, s)} ${g.unit}`;
@@ -126,7 +129,7 @@ for (const id of ['fitFrom', 'fitTo']) $(id).onchange = () => change(() => { con
 $('curveSvg').onclick = () => download(fileName(t('curveFile'), 'svg'), curveSvg(gel()).svg, 'image/svg+xml');
 $('curvePng').onclick = async () => { const f = curveSvg(gel()), k = S.fig.dpi / 25.4; download(fileName(t('curveFile'), 'png'), await pngOf(await raster(f.svg, Math.round(f.w * k), Math.round(f.h * k))), 'image/png'); };
 $('curveCsv').onclick = () => {
-  const g = gel(), c = curveOf(g), kind = g.kind === 'dna' ? 'bp' : 'kDa', x = hasRf(g) ? 'Rf' : t('curvePlace'), r = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
+  const g = gel(), c = curveOf(g), kind = baseUnit(g), x = hasRf(g) ? 'Rf' : t('curvePlace'), r = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
   download(fileName(t('curveFile'), 'csv'), Kit.toCsv([[t('colLane'), x, `${t('colSize')} (${kind})`, 'log10', t('curveUsed'), `${t('curveSize')} (${kind})`],
     ...c.points.map((p) => [`${numberOf(g, c.lane)} · ${ladderName(g, c.lane)}`, r(p.x, 4), p.size, r(Math.log10(p.size), 4), t(p.used ? 'yes' : 'no'), Calc.round(c.line.size(p.x))]),
     ...c.samples.map((s) => { const inside = s.x >= c.line.from && s.x <= c.line.to; return [`${s.n} · ${s.name}`, r(s.x, 4), '', '', '', inside ? Calc.round(c.line.size(s.x)) : t('outside')]; }),
@@ -187,5 +190,5 @@ async function saveSheet() {
 $('sheetPdf').onclick = saveSheet;
 $('capture').onchange = () => change(() => { gel().capture = $('capture').value.trim(); });
 $('saveResults').onclick = saveResults;
-for (const id of ['measureAll', 'measureAll2']) $(id).onclick = () => { let n; change(() => { n = measureAll(gel()); }); say(n ? 'measured' : 'measuredNone', { n }); };
+for (const id of ['measureAll', 'measureAll2']) $(id).onclick = () => { let n; change(() => { n = measureAll(gel()); }); say(!n ? 'measuredNone' : gel().kind === 'protein' ? 'measuredProtein' : 'measured', { n }); };
 for (const id of ['measureNone', 'measureNone2']) $(id).onclick = () => change(() => { for (const l of gel().lanes) if (!l.ladder) l.marks = []; });

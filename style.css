@@ -166,3 +166,7 @@ dialog form { margin-top:1rem; text-align:right }
   header .row { flex-wrap:nowrap; overflow-x:auto; max-width:100% }
   header .row > * { flex:none }
 }
+.drawing svg, .drawing canvas { display:block; width:100%; height:auto; background:#fff }
+#beside canvas { width:auto; max-width:100% }
+.aim[fill=none] { fill:none }
+#profileLanes button[aria-pressed=true], #besideLanes button[aria-pressed=true] { outline:2px solid var(--act) }

@@ -52,7 +52,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   assert.equal(await page.locator('#marks select').count(), 28);
   const lane = async (n) => page.evaluate((k) => gel().lanes[k].x, n - 1);
   await page.mouse.click(...await at(await lane(2), Example.dnaAt(1480) + 0.012)); // a little beside the band
-  assert.match(await page.innerText('#marks tr:nth-child(16)'), /2 · WT\s+1\.500 bp/);
+  assert.match(await page.innerText('#marks tr:nth-child(16)'), /2 · WT\s+1\.500 ± 50 bp/);
   await page.click('#shiftUp'); assert.equal(await page.inputValue('#marks tr:nth-child(2) select'), '8000'); await page.click('#undo');
   const csv = String(await save('#saveSizes', 'maten.csv')); assert.match(csv, /2;WT;1500/);
   await page.screenshot({ path: dir + 'walk-bands.png' });
@@ -184,7 +184,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     const was = await page.evaluate(() => [step, recall('ladder-dna'), recall('ladder-protein')]);
     await go('bands'); await page.click('summary[data-t=myLadders]');
     const ticked = () => page.locator('#myLadders input:checked').count(), box = (k) => page.locator(`#myLadders input[value=${k}]`);
-    assert.equal(await ticked(), 0); assert.equal(await page.locator('#myLadders input').count(), await page.evaluate(() => Object.keys(Ladders).length));
+    assert.equal(await ticked(), 0); assert.equal(await page.locator('#myLadders input').count(), await page.evaluate(() => Object.values(Ladders).filter((l) => l.kind !== 'rna').length));
     const own = () => page.evaluate(() => { const real = Calc.which, seen = {}; Calc.which = (list, ladders, c) => { for (const k in ladders) if (ladders[k].own) seen[k] = 1; return real(list, ladders, c); }; const keep = JSON.stringify(gel()), g = gel(); g.chosen = g.picked = false; guessLadder(g); Calc.which = real; Object.assign(g, JSON.parse(keep)); return Object.keys(seen).sort(); });
     await page.evaluate(() => { remember('ladder-dna', 'neb100'); remember('ladder-protein', 'pp'); }); assert.deepEqual(await own(), ['pp'], 'one DNA ladder chosen before gives no lead');
     const lanes = () => page.evaluate(() => { const g = gel(); return JSON.stringify([g.ladder, g.lanes]); });

@@ -3,7 +3,7 @@
 // Loaded before app.js and uses its functions; nothing here runs before app.js is ready.
 
 // ---------- settings of the figure ----------
-const FIG = { width: 120, cols: 1, font: 8, labelAngle: 'auto', letters: true, frame: true, sizes: true, dpi: 300, face: 'arial', glass: false, poles: false, lines: false, target: false };
+const FIG = { width: 120, cols: 1, font: 8, labelAngle: 'auto', letters: true, frame: true, sizes: true, dpi: 300, face: 'arial', glass: false, poles: false, lines: false, target: false, margin: false };
 // Settings can come from an older version, a project or a style file of someone else.
 function cleanFig(from, like = FIG) {
   const f = { ...like };
@@ -25,7 +25,7 @@ function stylePanel() {
   const own = styles(), at = own.find((s) => same(cleanFig(s.fig)));
   options('styleList', [['', t('styleChoose')], ...own.map((s) => [s.name, s.name])], at?.name ?? '');
   $('styleForget').disabled = $('styleFile').disabled = !at;
-  for (const k of ['glass', 'poles', 'lines', 'target']) $(k).checked = S.fig[k];
+  for (const k of ['glass', 'poles', 'lines', 'target', 'margin']) $(k).checked = S.fig[k];
 }
 $('preset').onchange = () => { const p = PRESETS[$('preset').value]; if (p) { change(() => Object.assign(S.fig, p)); keepFig(); } };
 $('styleList').onchange = () => { const s = styles().find((k) => k.name === $('styleList').value); if (s) { change(() => { S.fig = cleanFig(s.fig); }); keepFig(); } };
@@ -48,7 +48,7 @@ function takeStyle(text, name) {
 function placeOf(g, size) {
   const ladders = laddersOf(g);
   if (!ladders.length) return null;
-  const at = (y) => Calc.sizeIn(ladders, 0.5, y), edge = (s) => (s.limit === '>' ? Infinity : s.limit === '<' ? 0 : s.size);
+  const at = (y) => sizeAtOf(g, 0.5, y), edge = (s) => (s.limit === '>' ? Infinity : s.limit === '<' ? 0 : s.size);
   let a = 0, b = 1;
   if (edge(at(a)) < size || edge(at(b)) > size) return null;
   for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (edge(at(m)) > size) a = m; else b = m; }
@@ -135,13 +135,16 @@ function methodsText(l) {
   if (tone((k) => k.gamma !== 1)) list.push(say('met_gamma', { v: [...new Set(S.gels.filter((g) => g.tone.gamma !== 1).map((g) => numIn(l, g.tone.gamma)))].join(', ') }));
   if (tone((k) => k.invert)) list.push(say('met_invert'));
   const pieces = has((g) => { const p = Calc.pieces(g.lanes); return p.length > 1 || p[0].b - p[0].a < 1; }), sizes = has((g) => laddersOf(g).length && g.lanes.some((k) => !k.ladder && k.marks.length));
-  return [say(list.length ? 'met_main' : 'met_same', { v: TOOL.version, list: list.join(', ') }), pieces ? say('met_lanes') : '', sizes ? say('met_sizes') : '', say('met_none')].filter(Boolean).join(' ');
+  return [say(list.length ? 'met_main' : 'met_same', { v: TOOL.version, list: list.join(', ') }), pieces ? say('met_lanes') : '', sizes ? say(has((g) => g.method === 'line') ? 'met_line' : 'met_sizes') : '', sizes && has((g) => Read.bend(g.bend)) ? say('met_bend') : '', say('met_none')].filter(Boolean).join(' ');
 }
 $('reportLang').onchange = () => { remember('report-lang', $('reportLang').value); render(); };
 
 // ---------- saving ----------
 const later = () => new Promise((r) => setTimeout(r, 20)); // so that the message is on the screen before the work starts
-const sizeRows = (g) => [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colSize')} (${g.unit === 'kb' ? 'bp' : g.unit})`, '', t('heightPercent')], ...natural(g).filter((l) => !l.ladder).flatMap((l) => [...l.marks].sort((a, b) => a.y - b.y).map((m) => { const s = Calc.sizeIn(laddersOf(g), l.x, m.y); return [numberOf(g, l), Figure.plain(l.name), s ? (s.limit ? s.size : Calc.round(s.size)) : '', s?.limit ? t(s.limit === '>' ? 'larger' : 'smaller') : '', Math.round(m.y * 1000) / 10]; }))];
+const sizeRows = (g) => [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colSize')} (${baseUnit(g)})`, '', `${t('colMargin')} (${baseUnit(g)})`, t('heightPercent')], ...natural(g).filter((l) => !l.ladder).flatMap((l) => [...l.marks].sort((a, b) => a.y - b.y).map((m) => {
+  const s = l.role === 'uncut' ? null : sizeAtOf(g, l.x, m.y), note = [m.form ? formName(m.form) : '', s?.limit ? t(s.limit === '>' ? 'larger' : 'smaller') : s && doubtful(g, s) ? '≈' : ''].filter(Boolean).join(' ');
+  return [numberOf(g, l), Figure.plain(l.name), s ? (s.limit ? s.size : Calc.round(s.size)) : '', note, marginOf(g, s) ?? '', Math.round(m.y * 1000) / 10];
+}))];
 async function figurePdf() {
   const f = figureOf(6000, S.gels, { clear: false }), c = await drawn(S.gels, false), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, rgb = new Uint8Array(c.width * c.height * 3);
   for (let i = 0, p = 0; i < d.length; i += 4) { rgb[p++] = d[i]; rgb[p++] = d[i + 1]; rgb[p++] = d[i + 2]; }
@@ -149,7 +152,7 @@ async function figurePdf() {
 }
 async function figureDocx() {
   const f = figureOf(PREVIEW, S.gels, { clear: false }), blocks = [{ image: new Uint8Array(await pngOf(await drawn(S.gels, false))), w: f.w, h: f.h, alt: $('caption').value }, { text: $('caption').value }];
-  S.gels.forEach((g) => { const rows = sizeRows(g); if (rows.length > 1) blocks.push({ heading: `${t('sizeTable')}${S.gels.length > 1 ? ` ${letterOf(g)}` : ''}` }, { rows: rows.map((r) => [r[0], r[1], `${r[3] ? r[3] + ' ' : ''}${typeof r[2] === 'number' ? num(r[2], 1) : r[2]}`]) }); });
+  S.gels.forEach((g) => { const rows = sizeRows(g); if (rows.length > 1) blocks.push({ heading: `${t('sizeTable')}${S.gels.length > 1 ? ` ${letterOf(g)}` : ''}` }, { rows: rows.map((r) => [r[0], r[1], `${r[3] ? r[3] + ' ' : ''}${typeof r[2] === 'number' ? num(r[2], 1) : r[2]}${r[4] ? ` ± ${num(r[4], 1)}` : ''}`]) }); });
   blocks.push({ heading: t('report') }, { text: `${$('methods').value}\n${$('report').value}` });
   return Office.docx(blocks, { face: Figure.FACES[S.fig.face][1] });
 }

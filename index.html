@@ -91,6 +91,7 @@
       <div data-step="check" hidden><div><h3 data-t="troubleTitle"></h3><p class="dim" data-t="troubleHint"></p><ul id="troubles" class="seen"></ul></div></div>
       <div data-step="bands check" hidden>
         <h2 data-step="bands" data-t="bands"></h2>
+        <label class="field"><span data-t="type"></span><select id="type"></select></label><p id="typeNote" class="dim"></p>
         <label class="field"><span data-t="ladder"></span><select id="ladder"></select></label>
         <div id="laneLadders"></div>
         <label class="field" id="customRow"><span data-t="custom"></span><input type="text" id="custom" inputmode="decimal"></label>
@@ -101,7 +102,53 @@
         <details><summary data-t="myLadders"></summary><p class="dim" data-t="myLaddersHint"></p><div id="myLadders"></div></details>
         <div class="scroll" data-step="bands"><table id="marks"></table></div>
         <div class="row" data-step="bands"><button type="button" id="measureAll" data-t="measureAll"></button><button type="button" id="measureNone" data-t="measureNone"></button></div>
+        <div id="formsBox" data-step="bands"><button type="button" id="forms" data-t="forms"></button><p class="dim" data-t="formsHint"></p></div>
         <button type="button" id="saveSizes" data-step="bands" data-t="saveSizes"></button>
+      </div>
+      <div data-step="compare" hidden>
+        <h2 data-t="compare"></h2>
+        <p id="compareNote" class="dim"></p>
+        <div class="pair"><label class="field"><span data-t="scope"></span><select id="scope"></select></label><label class="field"><span data-t="room"></span><select id="room"></select></label></div>
+        <details><summary data-t="profileTitle"></summary>
+          <p class="dim" data-t="profileHint"></p>
+          <div class="row" id="profileLanes"></div>
+          <div id="profile" class="drawing"></div>
+          <div class="row"><button type="button" id="profilePng">PNG</button><button type="button" id="profileSvg">SVG</button><button type="button" id="profileCsv">CSV</button></div>
+        </details>
+        <details><summary data-t="virtualTitle"></summary>
+          <p class="dim" data-t="virtualHint"></p>
+          <label class="field"><span id="virtualTextName" data-t="virtualText"></span><textarea id="virtualText" aria-labelledby="virtualTextName" rows="3"></textarea></label>
+          <p id="virtualOut" class="dim"></p>
+          <div id="virtual" class="drawing"></div>
+          <div class="row"><button type="button" id="virtualPng">PNG</button><button type="button" id="virtualSvg">SVG</button></div>
+        </details>
+        <details><summary data-t="plasmidTitle"></summary>
+          <p class="dim" data-t="plasmidHint"></p>
+          <label class="field"><span data-t="plasmid"></span><input type="text" id="plasmid" inputmode="decimal"></label>
+          <div class="scroll"><table id="sums"></table></div>
+        </details>
+        <details><summary data-t="classTitle"></summary>
+          <div class="scroll"><table id="classes"></table></div>
+          <div class="row"><button type="button" id="classesCsv">CSV</button></div>
+        </details>
+        <details><summary data-t="treeTitle"></summary>
+          <p class="dim" data-t="treeHint"></p>
+          <div id="tree" class="drawing"></div>
+          <div class="scroll"><table id="alike"></table></div>
+          <div class="row"><button type="button" id="treePng">PNG</button><button type="button" id="treeSvg">SVG</button><button type="button" id="treeCsv">CSV</button></div>
+        </details>
+        <details><summary data-t="besideTitle"></summary>
+          <p class="dim" data-t="besideHint"></p>
+          <div class="row" id="besideLanes"></div>
+          <div id="beside" class="drawing"></div>
+          <div class="row"><button type="button" id="besidePng">PNG</button></div>
+        </details>
+        <details><summary data-t="meanTitle"></summary>
+          <p class="dim" data-t="meanHint"></p>
+          <p id="averageNote" class="dim"></p>
+          <div class="scroll"><table id="averages"></table></div>
+          <div class="row"><button type="button" id="averageCsv">CSV</button></div>
+        </details>
       </div>
       <div data-step="notes" hidden>
         <h2 data-t="notes"></h2>
@@ -132,6 +179,25 @@
         </details>
       </div>
       <div data-step="fill lanes" hidden>
+        <details><summary data-t="calcTitle"></summary>
+          <div id="calcDna">
+            <label class="field"><span id="sequenceName" data-t="sequence"></span><textarea id="sequence" aria-labelledby="sequenceName" rows="4" spellcheck="false"></textarea></label>
+            <label class="check"><input type="checkbox" id="circular"><span data-t="circular"></span></label>
+            <label class="field"><span data-t="enzymes"></span><input type="text" id="enzymes" list="enzymeList" placeholder="EcoRI, HindIII" spellcheck="false"></label><datalist id="enzymeList"></datalist>
+            <button type="button" id="digest" data-t="digest"></button>
+            <label class="field"><span data-t="primer1"></span><input type="text" id="primer1" spellcheck="false"></label>
+            <label class="field"><span data-t="primer2"></span><input type="text" id="primer2" spellcheck="false"></label>
+            <button type="button" id="pcr" data-t="pcr"></button>
+          </div>
+          <div id="calcProtein"><label class="field"><span id="proteinName" data-t="protein"></span><textarea id="protein" aria-labelledby="proteinName" rows="4" spellcheck="false"></textarea></label><button type="button" id="mass" data-t="mass"></button></div>
+          <p id="calcOut" role="status"></p>
+          <label class="field"><span data-t="calcLane"></span><select id="calcLane"></select></label>
+          <button type="button" id="calcUse" data-t="calcUse"></button>
+          <p class="dim" data-t="calcPrivate"></p>
+          <h3 data-t="percentTitle"></h3><p id="percentOut"></p>
+        </details>
+      </div>
+      <div data-step="fill lanes" hidden>
         <details><summary data-t="bulkTitle"></summary>
           <div class="row"><label class="inline"><span data-t="groupFrom"></span><input type="number" id="bulkFrom" min="1"></label><label class="inline"><span data-t="groupTo"></span><input type="number" id="bulkTo" min="1"></label></div>
           <div class="pair"><label class="field"><span data-t="fill"></span><select id="bulkRole"></select></label><label class="field"><span data-t="bulkName"></span><input type="text" id="bulkName"></label></div>
@@ -152,6 +218,7 @@
           <p class="dim" data-t="resultHint"></p>
           <div class="row"><button type="button" id="measureAll2" data-t="measureAll"></button><button type="button" id="measureNone2" data-t="measureNone"></button></div>
           <div class="scroll"><table id="results"></table></div>
+          <p id="closeNote" class="warn"></p>
           <button type="button" id="saveResults" data-t="saveResults"></button>
         </details>
         <label class="check"><input type="checkbox" id="verified"><span data-t="verified"></span></label>
@@ -165,6 +232,10 @@
           <div id="curve"></div>
           <p id="curveNote" class="dim"></p>
           <div class="row"><button type="button" id="curvePng">PNG</button><button type="button" id="curveSvg">SVG</button><button type="button" id="curveCsv">CSV</button></div>
+          <div data-step="bands check"><label class="field"><span data-t="method"></span><select id="method"></select></label>
+          <p id="marginNote" class="dim"></p>
+          <h3 data-t="bendTitle"></h3><p class="dim" data-t="bendHint"></p>
+          <div class="row"><button type="button" id="aimBend" data-t="aimBend"></button><button type="button" id="bendClear" data-t="bendClear"></button></div><p id="bendNote" class="dim"></p></div>
         </details>
       </div>
       <div data-step="figure verify" hidden>
@@ -182,6 +253,7 @@
         <label class="check"><input type="checkbox" id="frame"><span data-t="frame"></span></label>
         <label class="check"><input type="checkbox" id="sizes"><span data-t="sizes"></span></label>
         <label class="check"><input type="checkbox" id="target"><span data-t="target"></span></label>
+        <label class="check"><input type="checkbox" id="margin"><span data-t="margin"></span></label>
         <details><summary data-t="more"></summary>
           <label class="field"><span data-t="face"></span><select id="face"></select></label>
           <label class="check"><input type="checkbox" id="poles"><span data-t="poles"></span></label>
@@ -247,8 +319,10 @@
 <script src="text.js"></script>
 <script src="words.js"></script>
 <script src="extras.js"></script>
+<script src="read.js"></script>
 <script src="office.js"></script>
 <script src="more.js"></script>
+<script src="study.js"></script>
 <script src="handy.js"></script>
 <script src="finish.js"></script>
 <script src="app.js"></script>

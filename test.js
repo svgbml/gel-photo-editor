@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text', 'words', 'office']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text', 'words', 'read', 'office']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -119,13 +119,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('every field has a name for a screen reader', () => {
@@ -546,4 +546,53 @@ test('Word and PowerPoint files hold the texts, with special characters made saf
   assert.match(word, /A &amp; B/); assert.match(word, /<w:i\/><\/w:rPr><w:t xml:space="preserve">lacZ/); assert.match(word, /&lt;1&gt;/); assert.equal(word.match(/<w:tr>/g).length, 2);
   const slide = read(Office.pptx({ w: 100, h: 50, images: {}, shapes: [{ kind: 'text', x: 10, y: 10, turn: -90, size: 3, anchor: 'middle', colour: '#000', runs: [{ text: 'P&Q' }] }] }, wide, {}));
   assert.match(slide, /<a:t>P&amp;Q<\/a:t>/); assert.match(slide, /rot="16200000"/);
+});
+
+// ---------- reading a gel ----------
+const rungs = (sizes, a = 0.1, b = 0.9) => { const [hi, lo] = [Math.log(sizes[0]), Math.log(sizes.at(-1))]; return sizes.map((size) => ({ size, y: a + (hi - Math.log(size)) / (hi - lo) * (b - a) })); };
+test('a curved run is taken out of the size, and only of the size', () => {
+  const marks = rungs([10000, 5000, 2000, 1000, 500, 250]), smile = (x, y) => y - 0.2 * (x - 0.5) ** 2 * y / 0.8 * 1, at = marks[3].y; // the outer lanes run less far
+  const ladder = { x: 0.05, marks: marks.map((m) => ({ ...m, y: smile(0.05, m.y) })) }, points = [0.05, 0.3, 0.5, 0.7, 0.95].map((x) => ({ x, y: smile(x, 0.8) }));
+  const plain = Read.size([ladder], 0.5, at).size, better = Read.size([ladder], 0.5, at, { points }).size;
+  assert.ok(Math.abs(plain / 1000 - 1) > 0.05, `without: ${plain}`); close(better, 1000, 12);
+  assert.equal(Read.bend([{ x: 0.1, y: 0.5 }, { x: 0.1, y: 0.6 }, { x: 0.5, y: 0.5 }]), null, 'two places are no curve');
+  assert.deepEqual(Read.size([ladder], 0.5, at), Calc.sizeIn([ladder], 0.5, at), 'without choices nothing changes');
+});
+test('the line through all ladder bands, the margin, and two ladders that disagree', () => {
+  const marks = rungs([1000, 700, 500, 300, 100]); close(Read.size([{ x: 0, marks }], 0.5, 0.5, { method: 'line' }).size, Math.sqrt(1000 * 100), 1);
+  assert.equal(Read.size([{ x: 0, marks }], 0.5, 0.95, { method: 'line' }).limit, '<');
+  close(Read.spread(marks), 0, 1e-9); const bent = marks.map((m, i) => ({ ...m, y: m.y + (i === 2 ? 0.03 : 0) })); assert.ok(Read.spread(bent) > 0.03); assert.ok(Read.spread(bent, 'line') > 0.01); assert.equal(Read.spread(marks.slice(0, 3)), null, 'one band says nothing');
+  const other = marks.map((m) => ({ ...m, y: m.y + 0.06 })), s = Read.size([{ x: 0, marks }, { x: 1, marks: other }], 0.5, 0.5); assert.ok(s.apart > 0.1); close(Read.size([{ x: 0, marks }, { x: 1, marks }], 0.5, 0.5).apart, 0, 1e-9);
+  assert.deepEqual([57.3, 143, 0.62, 8.9, 17].map(Read.roughly), [60, 140, 0.6, 9, 17]);
+});
+test('digests: linear and circular, across the start, on both strands, and more enzymes', () => {
+  const fill = (n) => 'ACCTG'.repeat(n / 5), seq = fill(100) + 'GAATTC' + fill(200) + 'GGATCC' + fill(50);
+  assert.deepEqual(Read.digest(seq, ['EcoRI'], false).sizes, [261, 101]); assert.deepEqual(Read.digest(seq, ['EcoRI'], true).sizes, [362]);
+  assert.deepEqual(Read.digest(seq, ['EcoRI', 'BamHI'], true).sizes, [206, 156]); assert.deepEqual(Read.digest(seq, ['NotI'], true), { cuts: [], sizes: [362] });
+  assert.deepEqual(Read.cuts('TTC' + fill(20) + 'GAA', ['EcoRI'], true), [24], 'a site over the start'); assert.deepEqual(Read.cuts('TTC' + fill(20) + 'GAA', ['EcoRI'], false), []);
+  assert.deepEqual(Read.cuts(fill(20) + 'GGTCTC' + fill(20), ['BsaI'], false), [27]); assert.deepEqual(Read.cuts(fill(20) + 'GAGACC' + fill(20), ['BsaI'], false), [15]);
+  assert.equal(Read.enzyme('ecori-HF'), 'EcoRI'); assert.equal(Read.enzyme('EcoR1'), 'EcoRI'); assert.equal(Read.enzyme('nope'), undefined);
+  assert.deepEqual(Read.letters('>plasmid 1\nacg t\n10 ttt\n>two\nGGG'), { seq: 'ACGTTTT', several: true });
+});
+test('PCR: the size counts a tail on the primer, and a circular template goes past the start', () => {
+  let s = 7; const seq = Array.from({ length: 1000 }, () => 'ACGT'[(s = (s * 1103515245 + 12345) % 2147483648) >> 16 & 3]).join(''), one = seq.slice(100, 120), two = Read.reverse(seq.slice(480, 500));
+  assert.deepEqual(Read.pcr(seq, one, two, false).products.map((p) => p.size), [400]); assert.deepEqual(Read.pcr(seq, 'GGGGAATTC' + one, two, false).products.map((p) => p.size), [409]);
+  assert.deepEqual(Read.pcr(seq, two, one, false).products.map((p) => p.size), [400], 'the order does not matter');
+  const back = [seq.slice(900, 920), Read.reverse(seq.slice(80, 100))]; assert.deepEqual(Read.pcr(seq, ...back, false).products, []); assert.deepEqual(Read.pcr(seq, ...back, true).products.map((p) => p.size), [200]);
+  assert.deepEqual(Read.pcr(seq, one.slice(0, -1) + (one.at(-1) === 'A' ? 'C' : 'A'), two, false).products, [], 'the last letter must fit');
+});
+test('protein mass: ubiquitin, and letters that are no amino acid', () => { // UniProt P0CG48, residues 1 to 76: 8.565 kDa
+  close(Read.mass('MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG').kda, 8.565, 0.002); assert.deepEqual(Read.mass('MABZ').odd, ['B', 'Z']);
+});
+test('comparing lanes: shared bands, the Dice formula and the tree', () => {
+  const lanes = [[1000, 500, 300], [1010, 495], [2000, 150], [2030, 151, 990]], c = Read.classes(lanes, 0.05);
+  assert.deepEqual(c.map((k) => k.has.map(Number)), [[0, 0, 1, 1], [1, 1, 0, 1], [1, 1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 1]]); close(Read.dice(c, 0, 1), 0.8, 1e-9); close(Read.dice(c, 2, 3), 0.8, 1e-9); close(Read.dice(c, 0, 2), 0, 1e-9);
+  const t = Read.tree(4, (i, j) => Read.dice(c, i, j)); assert.deepEqual([[...t.a.list].sort(), [...t.b.list].sort()], [[0, 1], [2, 3]]); close(t.at, (0 + 1 / 3 + 0 + 2 / 5) / 4, 1e-9);
+  assert.deepEqual(Read.mean([1, 2, 3]), { n: 3, mean: 2, sd: 1 }); assert.equal(Read.mean([4]).sd, null); assert.equal(Read.dice(Read.classes([[], []], 0.05), 0, 1), null);
+});
+test('the shadow of a dye: darker than the gel between the lanes, in most lanes', () => {
+  const h = 600, make = (f) => Float32Array.from({ length: h }, (_, y) => 0.2 + f(y / h)), hole = (y) => -0.08 * Math.exp(-(((y - 0.6) / 0.03) ** 2)), band = (at) => (y) => 0.6 * Math.exp(-(((y - at) / 0.006) ** 2)), gaps = [1, 2, 3, 4].map(() => make(() => 0));
+  const found = Read.shadows([0.3, 0.4, 0.5, 0.35].map((at) => make((y) => band(at)(y) + hole(y))), gaps); assert.equal(found.length, 1); close(found[0], 0.6, 0.01);
+  assert.deepEqual(Read.shadows([0.3, 0.4, 0.5, 0.35].map((at) => make(band(at))), gaps), [], 'the space between bands is no shadow');
+  assert.deepEqual(Read.shadows([0.3, 0.4, 0.5, 0.35].map((at, i) => make((y) => band(at)(y) + (i ? 0 : hole(y)))), gaps), [], 'one lane is not enough');
 });
