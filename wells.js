@@ -83,9 +83,10 @@ const Wells = {
   },
   // Where the second row starts, or 0. Faint wells need the bands (from: where those start again) to agree on the place.
   second(w, from) { if (w.two || !w.maybe) return w.two; const y = from(); return y && Math.abs(y - w.maybe) < 0.06 ? y : 0; },
+  HIGH: 0.3, // wells above this height of the frame lie at the top of the gel
   // Does the gel lie on its side? up: the row that find() gives upright; row(n): the same after a quarter turn to the right (1) or left (-1), only asked if it can matter; wide: width by height. 1: turn right, -1: turn left, 0: leave it.
   aside(wide, up, row) {
-    const top = (w) => w.sure && w.top >= 0 && w.top <= 0.3;
+    const top = (w) => w.sure && w.top >= 0 && w.top <= Wells.HIGH;
     if (wide <= 1 || top(up)) return 0;
     const right = top(row(1)), left = top(row(-1));
     return right === left ? 0 : right ? 1 : -1;
