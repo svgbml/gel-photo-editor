@@ -233,7 +233,7 @@ function findLanes(g, count) {
   if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
   const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
-  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure || alone;
+  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure || alone || !count && dark && Calc.sparse(xs); // only a warning, the lanes stay
   return xs.length;
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.

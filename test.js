@@ -457,6 +457,12 @@ test('a band stands out from its own lane: no specks, no bump between two strong
   put(620, 4, 0.05, 142, 180); assert.ok(on(0.62, 0.05), 'most of the lane'); assert.ok(!Calc.stands(base, false, x, gap, { y: 0.62, rise: 0.05 }, true), 'a weak band has to run across the whole lane'); assert.ok(Calc.stands(base, false, x, gap, { y: 0.85, rise: 0.03 }, true));
   const dark = { w, h, grey: grey.map((v) => 1 - v) }; assert.ok(Calc.stands(dark, true, x, gap, { y: 0.3, rise: 0.5 }) && !Calc.stands(dark, true, x, gap, { y: 0.36, rise: 0.08 }), 'the same for dark bands');
 });
+test('lanes much further apart than the wells of a comb are reported, a usual comb is not', () => {
+  const row = (n, from = 0.067, to = 0.933) => Array.from({ length: n }, (_, i) => from + i * (to - from) / (n - 1));
+  assert.ok(Calc.sparse(row(5)) && Calc.sparse([0.9, 0.3, 0.6]), 'also if the lanes are not in order'); // too few lanes for a whole gel
+  for (const n of [8, 10, 15]) assert.ok(!Calc.sparse(row(n)), `${n} wells`);
+  assert.ok(!Calc.sparse([0.1, 0.2, 0.3, 0.9]), 'one gap in the row says nothing'); assert.ok(!Calc.sparse([0.5]) && !Calc.sparse([]));
+});
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
   put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain
