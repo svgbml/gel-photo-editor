@@ -457,6 +457,12 @@ test('a band stands out from its own lane: no specks, no bump between two strong
   put(620, 4, 0.05, 142, 180); assert.ok(on(0.62, 0.05), 'most of the lane'); assert.ok(!Calc.stands(base, false, x, gap, { y: 0.62, rise: 0.05 }, true), 'a weak band has to run across the whole lane'); assert.ok(Calc.stands(base, false, x, gap, { y: 0.85, rise: 0.03 }, true));
   const dark = { w, h, grey: grey.map((v) => 1 - v) }; assert.ok(Calc.stands(dark, true, x, gap, { y: 0.3, rise: 0.5 }) && !Calc.stands(dark, true, x, gap, { y: 0.36, rise: 0.08 }), 'the same for dark bands');
 });
+test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
+  const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
+  put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain
+  const base = { w, h, grey }, near = (list, y) => list.some((p) => Math.abs(p.y - y) < 0.006), found = Calc.twins(base, true, x, gap, [0.4, 0.6], [{ y: 0.3 }, { y: 0.6 }]);
+  assert.ok(near(found, 0.314)); assert.ok(!near(found, 0.614), 'not in the whole lane'); assert.ok(!near(found, 0.3) && !near(found, 0.6), 'only the new ones');
+});
 test('a ladder whose lowest band is only a speck is reported, because then all sizes can be one band off', () => {
   const sizes = Ladders.neb100.sizes, h = 1000, lane = (last) => { const p = new Float64Array(h); sizes.forEach((s, i) => { const y = 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8)), r = i === sizes.length - 1 ? last : 1; for (let k = 0; k < h; k++) p[k] += r * Math.exp(-(((k - y) / 3) ** 2)); }); return p; }, seen = (last) => Calc.which([lane(last)], { neb100: Ladders.neb100 }, Calc.CURVE.dna);
   assert.equal(seen(1).key, 'neb100'); assert.equal(seen(1).speck, false); assert.equal(seen(0.1).speck, true);
@@ -486,6 +492,10 @@ test('cropping to the lanes and bands: nothing with a band goes, empty gel does'
   const touching = draw(440); for (let y = 650; y < 670; y++) for (let x = 100; x < 480; x++) touching.grey[y * w + x] = 0.9;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y < 600) touching.grey[y * w + x] = 0.2 + (touching.grey[y * w + x] - 0.2) * 0.05;
   assert.ok(Calc.tight(touching, false, xs, 0.12)[3] > 670 / h, 'strong bands that touch each other are no edge of the gel');
+  const long = draw(440); for (let y = 10; y < h; y++) for (let x = 153; x < (y % 80 < 40 ? 200 : 180); x++) if (y % 40 < 4) long.grey[y * w + x] = 0.95;
+  assert.ok(Calc.tight(long, false, xs, 0.12)[3] < 0.68, 'nor is a ruler with marks across the lane');
+  for (let y = 660; y < 668; y++) for (let x = 153; x < 207; x++) long.grey[y * w + x] = 0.95;
+  assert.ok(Calc.tight(long, false, xs, 0.12)[3] > 0.83, 'but a band between the marks counts');
   const dusty = draw(440); for (let y = 700; y < 708; y++) for (let x = 320; x < 330; x++) dusty.grey[y * w + x] = 1;
   assert.ok(Calc.tight(dusty, false, xs, 0.12)[3] < 0.68, 'nor is a speck of dust a band');
   const full = draw(440); for (let y = 200; y < h - 60; y++) for (let x = 153; x < 207; x++) if (y % 40 < 4) full.grey[y * w + x] = 0.6;

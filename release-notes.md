@@ -1,5 +1,1 @@
-- Typ je zelf het aantal lanen, tel dan alle slotjes: het programma zoekt nu de rij met precies dat aantal. Bij 292 agarosegels ging dat goed bij 284 (versie 1.11.0: 175), bij 127 SDS-PAGE-gels bij 98 (was 74).
-- Herkent het programma één DNA-ladder, dan zoekt het daarmee ook een tweede soort ladder in dezelfde gel.
-- Een ladder die je zelf kiest, zet je met één klik bij Mijn ladders.
-- Bijsnijden haalt vaker de liniaal, stofjes en leeg gel onderaan weg. Raken de banden van naast elkaar liggende lanen elkaar, dan worden ze niet meer afgeknipt.
-- Ziet minder vaak een band waar er geen is.
+- Bijsnijden laat een liniaal die door de buitenste laan loopt nu vaker weg: bij 33 van 341 agarosegels wordt de uitsnede kleiner, en geen van de nagekeken lanen en ladderbanden valt eraf.
