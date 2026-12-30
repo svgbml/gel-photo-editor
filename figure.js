@@ -16,6 +16,12 @@ const Figure = {
     const end = Math.max(from, to - (ys.length - 1) * least);
     return groups.flatMap((g) => Array(g.n).fill(Math.min(end, Math.max(from, g.sum / g.n)))).map((z, i) => z + i * least);
   },
+  // A name over at most two lines, broken at a space. Null if it does not fit in the room.
+  lines(text, room, measure) {
+    if (measure(text) <= room) return [text];
+    const words = String(text).split(/ +/), halves = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]).map((h) => [Math.max(...h.map((x) => measure(x))), h]).sort((a, b) => a[0] - b[0]);
+    return halves.length && halves[0][0] <= room ? halves[0][1] : null;
+  },
   // Place in the picture (fraction of the gel) to millimetres from the left of the picture. Null for a part that is left out.
   across(pieces, scale, x) {
     let at = 0;

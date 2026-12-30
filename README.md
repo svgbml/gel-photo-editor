@@ -23,7 +23,7 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 
 ## Wat het kan
 
-- TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, en PNG, JPEG, WebP en BMP
+- TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, en PNG, JPEG, WebP en BMP; een schermafdruk plakken met Ctrl+V
 - De gel opzoeken in de foto en rechtzetten; draaien, spiegelen en uitsnijden kan ook met de hand, en een schuin genomen foto corrigeer je via de vier hoeken
 - Een SDS-PAGE-gel die ondersteboven ligt vanzelf omdraaien, als de ladder daarna zeker is
 - Zwartpunt, witpunt, gamma, omkeren en ongelijke belichting corrigeren; bij een kleurenfoto kiest het de kleur met het meeste contrast
@@ -42,6 +42,7 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Opslaan als PNG, TIFF of SVG met de juiste maat in mm en dpi, of kopiëren naar Word
 - Een bijschrift en een verslag van alle bewerkingen
 - Het werk opslaan als project en later verdergaan; de originele foto zit erin en verandert nooit
+- Vragen of je zeker weet dat je weggaat, als er werk is dat nog niet is opgeslagen
 
 ## Wat het met opzet niet kan
 

@@ -547,3 +547,11 @@ test('every explanation of a problem has a cause, a remedy and a known source, i
   assert.deepEqual(Object.keys(TEXT.nl.advice), Object.keys(TEXT.en.advice));
   for (const T of [TEXT.nl, TEXT.en]) for (const [k, [why, how, ...from]] of Object.entries(T.advice)) { assert.ok(why && how && from.length, k); for (const f of from) assert.ok(ADVICE_SOURCES[f], f); }
 });
+test('a lane name on the screen: one line, two lines, or not at all', () => {
+  const m = (s) => s.length;
+  assert.deepEqual(Figure.lines('K7', 8, m), ['K7']);
+  assert.deepEqual(Figure.lines('Sample 10', 8, m), ['Sample', '10']);
+  assert.deepEqual(Figure.lines('a bb ccc dd', 7, m), ['a bb', 'ccc dd']);
+  assert.equal(Figure.lines('Overexpression', 8, m), null);
+  assert.equal(Figure.lines('Sample number 10', 8, m), null);
+});

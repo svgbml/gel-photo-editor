@@ -48,12 +48,25 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   assert.ok(await page.isDisabled('#savePng')); await page.screenshot({ path: dir + 'guide-3.png' });
   await page.check('#verified'); assert.ok(await page.isEnabled('#savePng'));
   const files = []; page.on('download', (d) => files.push(d.suggestedFilename())); await page.click('#savePng'); await page.waitForTimeout(3000);
-  assert.deepEqual(files.sort(), ['bewerkingen.txt', 'gelfiguur.png'], 'the figure and the list');
+  assert.deepEqual(files.sort(), ['agarose +1 bewerkingen.txt', 'agarose +1 gelfiguur.png'], 'the figure and the list');
+  assert.equal(await page.evaluate(() => unsaved()), false, 'saved is safe');
   // Anything that changes asks for a new look; going back gives the whole gel back, and names stay
   await page.click('#step-fill'); await page.locator('.thumb').first().click(); await name(3).fill('K8'); await name(3).press('Tab'); await page.click('#next');
   assert.ok(await page.isDisabled('#savePng')); assert.ok((await page.locator('#figure').innerText()).includes('K8'));
   await page.click('#step-check'); const back = await page.evaluate(() => Calc.frameSize(gel().quad)); assert.ok(Math.abs(back[1] - loose[1]) < 1 && Math.abs(back[0] - loose[0]) < 1);
   assert.equal(await page.evaluate(() => gel().lanes[2].name), 'K8'); await page.click('#next'); await page.click('#next');
+  { // the browser warns before unsaved work is lost; saying no keeps it
+    assert.equal(await page.evaluate(() => unsaved()), true); let asked = ''; page.once('dialog', async (d) => { asked = d.type(); await d.dismiss(); }); await page.click('#clear'); await page.waitForTimeout(500);
+    assert.equal(asked, 'beforeunload'); assert.equal(await page.evaluate(() => S.gels.length), 2);
+  }
+  { // names in step 2: on one line, over two lines, or all upright; never through each other
+    await page.click('#step-fill'); await page.locator('.thumb').first().click(); await page.click('#step-fill'); const put = (list) => page.evaluate((n) => { gel().lanes.forEach((l, i) => { l.name = n[i] ?? ''; }); render(); }, list);
+    const crossing = () => page.evaluate(() => { const b = [...document.querySelectorAll('#overlay .size')].map((e) => e.getBoundingClientRect()); return b.some((p, i) => b.some((q, k) => k > i && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 4 && q.top < p.bottom - 4)); }), turned = () => page.locator('#overlay .size[transform]').count(), was = await page.evaluate(() => gel().lanes.map((l) => l.name));
+    await put(was.map((_, i) => `Monster met nummer ${i}`)); assert.equal(await crossing(), false); assert.equal(await turned(), 0); await page.screenshot({ path: dir + 'guide-names-two.png' });
+    await put(was.map((_, i) => `Overexpressieconstruct-${i}`)); assert.equal(await crossing(), false); assert.equal(await turned(), was.length); await page.screenshot({ path: dir + 'guide-names-upright.png' });
+    await put(was); await page.click('#next');
+    if (await page.evaluate(() => step) !== 'verify') { await page.click('#next'); await page.click('#next'); }
+  }
   // A band in the negative control and an empty positive control are reported
   const see = await page.evaluate(() => { const g = S.gels[0], [, a, b, c, n] = g.lanes, keep = [a.role, n.role]; const out = [remarks(g).map((r) => r.key)]; a.role = 'neg'; n.role = 'pos'; out.push(remarks(g).map((r) => r.key)); [a.role, n.role] = keep; return out; });
   assert.deepEqual(see, [[], ['negSame', 'posNone']]);
@@ -72,6 +85,10 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
     assert.equal(await page.inputValue('#laneCount'), '8'); const seen = await page.locator('#troubles').innerText(); for (const [n, x] of [[3, 'te veel geladen'], [4, 'smeer']]) assert.match(seen, new RegExp(`Laan ${n}: .*${x}`)); assert.doesNotMatch(seen, /slotje/); // lane 5 has some, but on real gels that remark was never right
     await page.locator('#troubles summary').filter({ hasText: 'smeer' }).click(); assert.match(await page.locator('#troubles details[open]').innerText(), /Voorkomen: .*Bron: Thermo Fisher/s); await page.locator('#troubles').scrollIntoViewIfNeeded(); await page.screenshot({ path: dir + 'guide-wrong.png' });
     await page.click('#next'); await role(6).selectOption('pos'); await role(8).selectOption('neg'); await page.click('#next'); const end = await page.locator('#remarks').innerText(); assert.match(end, /Laan 6, positieve controle: geen/); assert.match(end, /Laan 8, negatieve controle: .*besmetting/); await page.screenshot({ path: dir + 'guide-wrong-end.png' });
+  }
+  { // a photo from the clipboard opens like a file; text in a name field stays text
+    const n = await page.evaluate(() => S.gels.length); await page.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'image.png', { type: 'image/png' })); dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, dna.buffer.toString('base64'));
+    await page.waitForFunction((k) => S.gels.length === k, n + 1, { timeout: 20000 });
   }
   // English on a phone
   const phone = await browser.newContext({ locale: 'en-GB', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), p = await phone.newPage(); p.on('pageerror', (e) => problems.push(e.message));
