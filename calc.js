@@ -698,6 +698,16 @@ const Calc = {
     const strips = [-0.2, 0, 0.2].map((d) => x + d * gap).filter((m) => m > 0.005 && m < 0.995);
     return strips.filter((m) => lift(m) > rise * K.stands).length >= Math.min(all ? 3 : 2, strips.length);
   },
+  // Two bands of protein that touch: the weaker one is only a shoulder of the stronger one. It shows when little of the lane around it counts, at the same height in all three strips. have: the bands already seen.
+  twins(base, dark, x, gap, [from, to], have) {
+    const crisp = (a, b) => {
+      const p = Calc.profile(base, dark, [Math.max(0, a), Math.min(1, b)]), h = p.length, s = Calc.smooth(Calc.smooth(p, h / 1000), h / 1000), wide = Calc.smooth(Calc.smooth(s, h / 130), h / 130), d = s.map((v, i) => v - wide[i]), found = [];
+      for (let y = 3; y < h - 3; y++) if (d[y] >= d[y - 1] && d[y] > d[y + 1] && d[y] > 0) found.push({ y: (y + 0.5) / h, rise: Calc.rise(d, y) });
+      return found;
+    };
+    const strips = [-0.2, 0, 0.2].map((d) => x + d * gap).filter((m) => m > 0.005 && m < 0.995).map((m) => crisp(m - gap * 0.1, m + gap * 0.1)), far = (p) => Math.min(...have.map((q) => Math.abs(q.y - p.y)));
+    return crisp(from, to).filter((p) => far(p) > 0.009 && far(p) < 0.05 && strips.every((list) => list.some((q) => Math.abs(q.y - p.y) < 0.006 && q.rise > p.rise * 0.7)));
+  },
   snap(profile, y, reach = 0.02) { // the top of the band nearest to a click
     const h = profile.length, near = Calc.peaks(profile, 0.01).filter((p) => Math.abs(p.y - y) <= reach).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
     return near ? near.y : Calc.clamp(y, 0.5 / h, 1 - 0.5 / h);
