@@ -1,4 +1,2 @@
-- Bewaar een vaste test met de naam en grootte van elke band, lees een verdunning of gradiënt-PCR af, en zoek op wat er mis kan zijn bij een PCR of eiwit.
-- Het programma kijkt het figuur na voor het opslaan: te kleine letters, tekst over elkaar, dubbele namen, een uitsnede door een band, en een foto of laan die twee keer is gebruikt.
-- Opslaan kan nu ook als Excel, als .eln voor een elektronisch labjournaal, en als PowerPoint waarin de lanen een voor een verschijnen. Bewaarde gels kun je doorzoeken.
-- Oefenen met herkennen wat er mis is, en een gel nabootsen met schuiven. De laatste vijf projecten blijven met foto in je browser; uitzetten kan op het startscherm.
+- Bij SDS-PAGE-gels met donkere banden ziet het programma een paar donkere lanen minder vaak aan voor de hele gel. Op 99 openbare gels kloppen alle lanen nu bij 60 (was 46); geen enkele gel werd slechter.
+- Een gel met donkere banden krijgt niet meer vanzelf een DNA-ladder: het programma stelt er een voor en jij bevestigt die. Bij 6 van 99 openbare eiwitgels stond er ten onrechte een DNA-ladder met maten. Omgekeerd opgeslagen agarosefoto's (donkere banden op wit) vragen daardoor één klik extra.

@@ -281,6 +281,16 @@ test('a light gel that fills the photo stays whole', () => {
   }) }) ?? [[0, 0], [W, 0], [W, H], [0, H]];
   assert.ok(Calc.frameSize(q).reduce((a, b) => a * b) > 0.8 * W * H, `${q.map((c) => c.map(Math.round))}`);
 });
+test('a very narrow frame with dark bands going on beside it is no gel', () => {
+  const W = 400, H = 300, photo = (lanes, dark) => ({ w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => {
+    const x = i % W, y = Math.floor(i / W), band = lanes.some((c) => Math.abs(x - c) < 12) && [90, 150, 210].some((c) => Math.abs(y - c) < 5);
+    return dark ? (band ? 0.3 : 0.9) : band ? 0.7 : 0.1;
+  }) }), all = [40, 80, 120, 160, 200, 240, 280, 320, 360], box = (x0, x1) => [[x0, 40], [x1, 40], [x1, 260], [x0, 260]];
+  assert.equal(Calc.partly(photo(all, true), box(100, 180)), true);
+  assert.equal(Calc.partly(photo([120, 160], true), box(100, 180)), false); // nothing beside it
+  assert.equal(Calc.partly(photo(all, true), box(100, 300)), false); // wide enough to be a gel
+  assert.equal(Calc.partly(photo(all, false), box(100, 180)), false); // light bands: could be a tray
+});
 test('a grey gel in a grainy white photo is still found', () => {
   let seed = 3;
   const W = 840, H = 640, grain = () => (seed = seed * 16807 % 2147483647) / 2147483647, box = [300, 130, 540, 500];
