@@ -439,6 +439,13 @@ test('a remembered ladder does not turn a sample into a ladder lane', () => {
     assert.equal(r.key, 'pp'); assert.deepEqual(r.keys, ['pp', null]);
   }
 });
+test('lanes from the bands and a row of wells: only clearly another step is a disagreement', () => {
+  const lanes = (n, step) => Array.from({ length: n }, (_, i) => 0.05 + i * step);
+  assert.equal(Wells.apart(lanes(15, 0.06), 0.095), true, 'the lanes lie too close together');
+  assert.equal(Wells.apart(lanes(4, 0.2), 0.1), true, 'every second lane was missed');
+  assert.equal(Wells.apart(lanes(9, 0.1), 0.095), false); assert.equal(Wells.apart(lanes(8, 0.117), 0.095), false);
+  assert.equal(Wells.apart([0.5], 0.1), false, 'one lane has no step'); assert.equal(Wells.apart([], 0.1), false);
+});
 test('a gel on its side: a quarter turn only if that alone gives a row of wells at the top', () => {
   const top = { sure: true, top: 0.1 }, low = { sure: true, top: 0.86 }, none = { sure: false, top: 0.1 };
   assert.equal(Wells.aside(1.4, low, (n) => (n > 0 ? top : low)), 1, 'upright only the ruler along the bottom looks like a row');
