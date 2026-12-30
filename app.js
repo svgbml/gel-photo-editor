@@ -169,7 +169,7 @@ function moveFrame(g, quad, was = g.quad) {
 // The frame as small as the lanes, the bands and the user's own marks allow.
 function tighten(g) {
   if (!g.lanes.length && !findLanes(g, null)) return false;
-  const own = JSON.stringify(g.lanes) !== g.auto, w = wellsOf(g), to = Calc.project(g.quad), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null);
+  const own = JSON.stringify(g.lanes) !== g.auto, w = wellsOf(g), to = Calc.project(g.quad), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder).map((k) => k.x));
   const ys = [...g.lanes.flatMap((k) => k.marks.map((m) => m.y)), ...g.notes.flatMap((k) => [k.y, k.y2])], xs = g.notes.flatMap((k) => [k.x, k.x2]);
   const [L, T, R, B] = [Math.min(l, ...xs), Math.min(t, ...ys.map((y) => y - 0.02)), Math.max(r, ...xs), Math.max(b, ...ys.map((y) => y + 0.02))].map((v) => Calc.clamp(v, 0, 1));
   moveFrame(g, [to(L, T), to(R, T), to(R, B), to(L, B)]);

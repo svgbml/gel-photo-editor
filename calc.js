@@ -391,18 +391,21 @@ const Calc = {
     const [p, q] = look;
     return Math.abs(p.c - q.c) < H * 0.05 && p.lead + q.lead >= K.again && Math.min(...p.parts.map((v, i) => v + q.parts[i])) >= K.across ? q.c / H - 0.035 : 0;
   },
-  // The part of the frame with the lanes and all bands: left, top, right, bottom, 0 to 1. Without bands the bottom stays. wells: where the wells lie, if known.
-  tight(base, dark, xs, wells = null) {
+  // The part of the frame with the lanes and all bands: left, top, right, bottom, 0 to 1. Without bands the bottom stays. wells: where the wells lie, if known. ladders: which lanes hold a ladder; its lowest bands are often faint and smudged, so there weaker bands count too.
+  tight(base, dark, xs, wells = null, ladders = []) {
     const all = [...xs].sort((a, b) => a - b), gap = all.length > 1 ? Calc.at(Calc.sort(all.slice(1).map((x, i) => x - all[i])), 0.5) : 0.2, [weak, beside, strong, on] = K.tightly;
     const beams = new Map(), beam = (x) => { if (!beams.has(x)) beams.set(x, x < 0.01 || x > 0.99 ? null : Calc.fine(Calc.profile(base, dark, [Math.max(0, x - gap * 0.08), Math.min(1, x + gap * 0.08)]), 0)); return beams.get(x); };
     // A line that goes on at both sides of the lane is the edge of the gel or a stripe, not a band.
-    const lines = (list, x) => { const next = [x - gap / 2, x + gap / 2].map(beam).filter(Boolean); return Calc.fine(Calc.profile(base, dark, Calc.borders(list, x)), K.least).filter((p) => p.y < K.foot && !(next.length && next.every((n) => n.some((q) => Math.abs(q.y - p.y) < 0.008 && q.rise > on * p.rise)))); };
-    const most = Math.max(0, ...all.flatMap((x) => lines(all, x).map((p) => p.rise))), bands = (list, x, part) => lines(list, x).filter((p) => p.rise > part * most).map((p) => p.y);
+    // If that would leave next to nothing, the bands of the lanes touch each other and it says nothing.
+    const peaks = (list, x) => Calc.fine(Calc.profile(base, dark, Calc.borders(list, x)), K.least).filter((p) => p.y < K.foot), high = (of) => Math.max(0, ...all.flatMap((x) => of(all, x).map((p) => p.rise)));
+    const apart = (list, x) => { const next = [x - gap / 2, x + gap / 2].map(beam).filter(Boolean); return peaks(list, x).filter((p) => !(next.length && next.every((n) => n.some((q) => Math.abs(q.y - p.y) < 0.008 && q.rise > on * p.rise)))); };
+    const lines = high(apart) < 0.1 * high(peaks) ? peaks : apart, most = high(lines), bands = (list, x, part) => lines(list, x).filter((p) => p.rise > part * most).map((p) => p.y);
     for (const d of [-1, 1]) for (let x; (x = (d < 0 ? all[0] : all.at(-1)) + d * gap) > 0 && x < 1 && bands([...all, x].sort((a, b) => a - b), x, beside).length;) d < 0 ? all.unshift(x) : all.push(x); // bands beside the outer lane: a lane that was not found
     // A band is seen in at least two of three narrow strips of its lane, a speck of dust in one. An outer lane with marks from top to bottom, also above the wells, has a ruler in it: there all three.
     const ruler = (x) => { const at = new Set(lines(all, x).map((p) => Math.floor(p.y * 10))); return at.size > 9 || at.size === 9 && at.has(0) && at.has(9); }, need = all.map((x, i) => (i && i < all.length - 1 || !ruler(x) ? 2 : 3));
     const wide = (x, y) => [-0.2, 0, 0.2].filter((d) => beam(x + d * gap)?.some((q) => Math.abs(q.y - y) < 0.012 && q.rise > weak * most * 0.5)).length;
-    const ys = all.flatMap((x, i) => bands(all, x, weak).filter((y) => wide(x, y) >= need[i]));
+    const faint = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(all, x)), K.faintest).filter((p) => p.y < K.foot && p.rise > weak * most && wide(x, p.y) > 1).map((p) => p.y);
+    const ys = [...all.flatMap((x, i) => bands(all, x, weak).filter((y) => wide(x, y) >= need[i])), ...ladders.flatMap(faint)];
     return [Math.max(0, all[0] - gap * 0.6), wells === null ? 0 : Calc.clamp(Math.min(wells, ...all.flatMap((x) => bands(all, x, strong))) - 1.4 * K.spare, 0, 1), Math.min(1, all.at(-1) + gap * 0.6), ys.length ? Math.min(1, Math.max(...ys) + K.spare) : 1];
   },
   // Which part of two rows of lanes has the same places, from 0 to 1: the lower of the two ways round.

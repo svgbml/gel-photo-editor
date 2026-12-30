@@ -481,6 +481,11 @@ test('cropping to the lanes and bands: nothing with a band goes, empty gel does'
   const cut = Calc.tight(draw(440, 40, 740), false, xs, 0.12); assert.ok(cut[1] > 0.045, 'the upper edge of the gel is not a band'); assert.ok(cut[3] < 0.68, 'nor is the lower edge: it goes on between the lanes');
   const ruled = draw(440); for (let y = 10; y < h; y++) for (let x = 153; x < 176; x++) if (y % 20 < 4) ruled.grey[y * w + x] = 0.95;
   assert.ok(Calc.tight(ruled, false, xs, 0.12)[3] < 0.68, 'a ruler in the outer lane is not a lane full of bands');
+  const smudged = draw(440); for (let y = 0; y < h; y++) for (let x = 153; x < 207; x++) smudged.grey[y * w + x] += 0.08 * ((y * 37 % 101) / 101 - 0.5) + ([220, 280, 340, 400, 460].some((v) => Math.abs(y - v) < 4) ? 0.4 : 0) + 0.04 * Math.exp(-(((y - 700) / 6) ** 2));
+  assert.ok(Calc.tight(smudged, false, xs, 0.12)[3] < 0.8, 'too faint to count in a sample'); assert.ok(Calc.tight(smudged, false, xs, 0.12, [xs[0]])[3] > 0.9, 'the lowest band of a ladder stays, also when it is faint and smudged');
+  const touching = draw(440); for (let y = 650; y < 670; y++) for (let x = 100; x < 480; x++) touching.grey[y * w + x] = 0.9;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y < 600) touching.grey[y * w + x] = 0.2 + (touching.grey[y * w + x] - 0.2) * 0.05;
+  assert.ok(Calc.tight(touching, false, xs, 0.12)[3] > 670 / h, 'strong bands that touch each other are no edge of the gel');
   const dusty = draw(440); for (let y = 700; y < 708; y++) for (let x = 320; x < 330; x++) dusty.grey[y * w + x] = 1;
   assert.ok(Calc.tight(dusty, false, xs, 0.12)[3] < 0.68, 'nor is a speck of dust a band');
   const full = draw(440); for (let y = 200; y < h - 60; y++) for (let x = 153; x < 207; x++) if (y % 40 < 4) full.grey[y * w + x] = 0.6;
