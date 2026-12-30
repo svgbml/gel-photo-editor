@@ -114,6 +114,17 @@ main { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto 
 #noteList li { display:flex; justify-content:space-between; align-items:center; gap:.5rem }
 table { border-collapse:collapse; width:100% }
 th, td { text-align:left; padding:.2rem .4rem .2rem 0; border-bottom:1px solid var(--rule) }
+details > :not(summary) { margin-top:.55rem }
+summary { cursor:pointer }
+.plain { list-style:none; margin:0; padding:0 }
+.plain li { display:flex; justify-content:space-between; align-items:center; gap:.5rem }
+#panel .row[data-step] { display:flex }
+#perLane { width:auto } #perLane input { width:4.6rem; padding:.2rem .4rem } #perLane th { vertical-align:bottom }
+#perLane tr > :first-child { position:sticky; left:0; background:var(--paper); padding-right:.5rem }
+.rowHead { display:grid; gap:.2rem; justify-items:end } .rowHead input { font-weight:400 }
+.chip { min-height:28px; padding:0 .45rem; margin:0 .2rem .2rem 0; white-space:nowrap }
+#curve { background:#fff; border-radius:4px } #curve svg { display:block; width:100%; height:auto }
+.aim { stroke:#fff; stroke-width:1.5; stroke-dasharray:8 4; vector-effect:non-scaling-stroke; pointer-events:none }
 .nextRow { margin-top:auto; justify-content:flex-end }
 #hint { position:fixed; inset:0; z-index:9; display:grid; place-items:center; font-size:1.6rem; font-weight:700; color:#fff; background:#0e0d11d9; border:6px solid var(--lamp) }
 dialog { color:var(--ink); background:var(--paper); border:1px solid var(--rule); border-radius:10px; max-width:min(680px,94vw); padding:1.3rem }

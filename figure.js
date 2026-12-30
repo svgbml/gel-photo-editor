@@ -2,6 +2,7 @@
 // Draws the figure as SVG text, in millimetres. The screen, the PNG, the TIFF and the SVG file all come from here.
 // gel: { image (data address), ratio (height / width of the whole cut-out picture), pieces, lanes, notes, ladders: [{ marks, side, name }], unit, head, title, colour, light }
 //   The image holds the pieces next to each other, without gaps.
+//   rows: [{ name, values }] above the lanes and groups: [name], both with one text per lane that is shown; corners: marks the four corners of a cut-out.
 // opt: { width, cols, font (points), angle: 'auto' | '0' | '45' | '90', letters, frame, sizes }
 const Figure = {
   GAP: 1.4, // white space with a line in it, where lanes were left out or moved
@@ -38,19 +39,24 @@ const Figure = {
     });
     let left = 0, right = 0;
     for (const c of columns) if (c.side === 'right') { c.away = right; right += c.room; } else { c.away = left; left += c.room; }
+    // Rows such as + and −, with their name on the left, and above them the names of groups of lanes.
+    const shown = gel.pieces.flatMap((p) => p.lanes), rows = shown.length ? gel.rows ?? [] : [], groups = [], rowH = f * 1.35;
+    shown.forEach((_, i) => { const s = gel.groups?.[i]; if (s && groups.at(-1)?.text === s && groups.at(-1).to === i - 1) groups.at(-1).to = i; else if (s) groups.push({ text: s, from: i, to: i }); });
+    left = Math.max(left, ...rows.map((r) => (r.name ? w(r.name) + 1.5 : 0)));
     const share = gel.pieces.reduce((t, p) => t + p.b - p.a, 0), gaps = (gel.pieces.length - 1) * Figure.GAP;
-    const shown = gel.pieces.flatMap((p) => p.lanes);
     let slack = 0, picW, scale, angle, up = 0, xs;
     for (let round = 0; round < 3; round++) { // slanted names stick out on the right, which leaves less for the picture
       picW = Math.max(5, width - left - Math.max(right, slack, 0.2)); scale = (picW - gaps) / share;
       xs = shown.map((l) => Figure.across(gel.pieces, scale, l.x));
       const long = Math.max(0, ...shown.map((l) => w(l.text))), room = shown.map((l, i) => Math.min(i ? xs[i] - xs[i - 1] : 99, i < xs.length - 1 ? xs[i + 1] - xs[i] : 99)), tight = shown.some((l, i) => w(l.text) + f * 0.3 > room[i]);
-      angle = opt.angle !== 'auto' ? Number(opt.angle) : !tight ? 0 : Math.min(...room) > f * 1.5 && !right ? 45 : 90; // slanted names would run into a column on the right
+      angle = opt.angle !== 'auto' ? Number(opt.angle) : !tight ? 0 : Math.min(...room) > f * 1.5 && !right && !rows.length && !groups.length ? 45 : 90; // slanted names would run into a column on the right
       up = !shown.length ? 0 : angle === 0 ? f * 1.5 : angle === 45 ? (long + f) * 0.72 + f * 0.4 : long + f * 0.6;
       up = Math.max(up, ...columns.map((c) => f * (0.45 + 1.15 * c.head.length)));
       slack = angle === 45 ? Math.max(0, ...shown.map((l, i) => xs[i] + (w(l.text) + f * 0.5) * 0.72 - picW)) : 0;
     }
-    const picH = scale * gel.ratio, title = letter || gel.title ? f * 1.9 : 0, top = title + up + (shown.length ? 0 : f * 0.4), out = [], ink = gel.colour;
+    const picH = scale * gel.ratio, title = letter || gel.title ? f * 1.9 : 0, near = Math.min(99, ...xs.slice(1).map((x, i) => Math.abs(x - xs[i]))), half = (near === 99 ? picW * 0.5 : near) * 0.42;
+    for (const g of groups) { g.a = xs[g.from] - half; g.b = xs[g.to] + half; g.lines = []; for (const s of g.text.split(/ +/)) if (g.lines.length && w(`${g.lines.at(-1)} ${s}`) <= g.b - g.a) g.lines[g.lines.length - 1] += ` ${s}`; else g.lines.push(s); g.small = Math.min(1, (g.b - g.a) / Math.max(...g.lines.map((s) => w(s)))); }
+    const above = rows.length * rowH + (groups.length ? f * (0.75 + 1.15 * Math.max(...groups.map((g) => g.lines.length))) : 0), top = title + above + up + (shown.length ? 0 : f * 0.4), out = [], ink = gel.colour;
     if (letter) out.push(text(letter, 0, f * 1.05, `font-weight="bold" style="font-size:${(f * 1.25).toFixed(3)}px"`));
     if (gel.title) out.push(text(gel.title, letter ? f * 1.8 : 0, f * 1.05, 'font-weight="bold"'));
     // The one image is shown once per piece, each time through a window.
@@ -66,6 +72,17 @@ const Figure = {
       const x = left + xs[i], y = top - f * 0.45;
       out.push(angle === 0 ? text(l.text, x, y, 'text-anchor="middle"') : `<g transform="translate(${(x + f * (angle === 90 ? 0.35 : 0.15)).toFixed(2)} ${y.toFixed(2)}) rotate(${-angle})">${text(l.text, 0, 0)}</g>`);
     });
+    const fitted = (s, x, y, k) => text(s, x, y, `text-anchor="middle"${k < 1 ? ` style="font-size:${(f * k).toFixed(3)}px"` : ''}`);
+    rows.forEach((r, k) => {
+      const y = top - up - f * 0.3 - (rows.length - 1 - k) * rowH;
+      if (r.name) out.push(text(r.name, left - 1.5, y, 'text-anchor="end"'));
+      shown.forEach((_, i) => { const s = r.values[i]; if (s) out.push(fitted(s, left + xs[i], y, Math.min(1, half * 2.2 / w(s)))); });
+    });
+    for (const g of groups) {
+      const y = top - up - rows.length * rowH - f * 0.4;
+      out.push(`<line class="group" x1="${(left + g.a).toFixed(2)}" x2="${(left + g.b).toFixed(2)}" y1="${y.toFixed(2)}" y2="${y.toFixed(2)}" stroke="#000" stroke-width="0.25"/>`);
+      g.lines.forEach((s, i) => out.push(fitted(s, left + (g.a + g.b) / 2, y - f * (0.35 + 1.15 * (g.lines.length - 1 - i)), g.small)));
+    }
     for (const { marks, side, away, head } of columns) {
       const ys = marks.map((m) => top + m.y * picH), small = Math.min(1, Math.max(0.6, (picH - f * 0.9) / Math.max(1, marks.length - 1) / (f * 1.05))), put = Figure.spread(ys, f * 1.05 * small, top + f * 0.9, top + picH), d = side === 'right' ? 1 : -1, edge = d < 0 ? left - away : left + picW + away, anchor = d < 0 ? 'end' : 'start';
       head.forEach((line, i) => out.push(text(line, edge + d * 2.2, top - f * (0.45 + 1.15 * (head.length - 1 - i)), `text-anchor="${anchor}"`)));
@@ -87,7 +104,7 @@ const Figure = {
         out.push(`<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${(x2 - s * 0.7 * Math.cos(a)).toFixed(2)}" y2="${(y2 - s * 0.7 * Math.sin(a)).toFixed(2)}" stroke="${ink}" stroke-width="0.45"/><polygon points="${x2.toFixed(2)},${y2.toFixed(2)} ${p(s, 0.4)} ${p(s, -0.4)}" fill="${ink}"/>`);
       }
     }
-    return { svg: out.join('\n'), h: top + picH + 0.8 };
+    return { svg: out.join('\n'), h: top + picH + 0.8, pic: [left, top, picW, picH] };
   },
   build(gels, opt, measure) {
     const cols = Math.min(opt.cols, gels.length), between = 6, each = (opt.width - (cols - 1) * between) / cols, parts = [];

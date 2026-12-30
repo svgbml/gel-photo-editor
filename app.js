@@ -21,7 +21,14 @@ addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 // ---------- undo ----------
 const snapshot = () => JSON.stringify(S);
 function remembered(old) { if (old !== snapshot()) { past.push(old); if (past.length > 100) past.shift(); future = []; } }
-function change(fn) { const old = snapshot(); fn(); remembered(old); captionEdited = false; render(); }
+function change(fn) { const old = snapshot(), at = fields().indexOf(lastField); fn(); remembered(old); captionEdited = false; render(); if (at >= 0) keepPlace(at); }
+// Drawing the panel again makes new fields. Tab and a click then still go to the field they were meant for.
+const FIELDS = 'input, select, textarea, button, summary', fields = () => [...$('panel').querySelectorAll(FIELDS)].filter((e) => e.offsetParent && !e.disabled);
+let lastField = null, way = 0, hit = -1;
+$('panel').addEventListener('focusin', (e) => { lastField = e.target; });
+addEventListener('keydown', (e) => { hit = -1; way = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0; }, true);
+addEventListener('pointerdown', (e) => { way = 0; hit = fields().indexOf(e.target.closest?.(FIELDS)); }, true);
+function keepPlace(at) { const to = hit >= 0 ? hit : way ? at + way : -1; if (to >= 0) setTimeout(() => { if (document.activeElement === document.body) fields()[to]?.focus(); }); }
 function travel(from, to) { if (!from.length) return; to.push(snapshot()); S = JSON.parse(from.pop()); if (!gel()) now = S.gels[0]?.id ?? null; render(); }
 // A slider or a drag is one step back, however many places it passes.
 const hold = () => { held ??= snapshot(); };
@@ -56,7 +63,7 @@ function setTone(g, fresh) { // chooses the settings that suit the photo; the co
 async function addPhoto(name, raw, bytes, quad = null) {
   const id = nextId++, pic = Calc.picture(raw), sha = crypto.subtle && bytes ? [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('') : '';
   photos.set(id, { name, bytes, pic, sha });
-  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], noteColour: 'auto', title: '', detail: '', auto: '', expect: '', done: false };
+  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], noteColour: 'auto', title: '', detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, capture: '' };
   g.quad = quad ?? whole(g);
   setTone(g, true);
   setKind(g, g.tone.dark ? 'protein' : 'dna');
@@ -156,16 +163,18 @@ async function openProject(text, name) {
 // A project file can come from someone else: only known fields of the right type are taken over.
 const pick = (from, like) => Object.fromEntries(Object.entries(like).filter(([k, v]) => from?.[k] !== undefined && typeof from[k] === typeof v && (typeof v !== 'number' || Number.isFinite(from[k]))).map(([k]) => [k, from[k]]));
 function tidy(g, own) {
-  const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined, others: undefined }), id: own.id };
+  const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined, others: undefined, rows: undefined, top: undefined, front: undefined }), id: own.id };
   out.kind = g.kind === 'protein' ? 'protein' : 'dna';
   out.turn = ((Math.round(nr(g.turn)) % 4) + 4) % 4;
   out.tone = { ...own.tone, ...pick(g.tone, own.tone) };
   out.tone.gamma = Calc.clamp(out.tone.gamma, 0.2, 5);
   if (!['colour', 'grey', 'r', 'g', 'b'].includes(out.tone.channel)) out.tone.channel = 'grey';
   out.others = (Array.isArray(g.others) ? g.others : []).filter((k) => typeof k === 'string' && Object.hasOwn(Ladders, k));
+  out.rows = (Array.isArray(g.rows) ? g.rows : []).slice(0, 8).map((r) => String(r ?? ''));
+  for (const k of ['top', 'front']) out[k] = Number.isFinite(g[k]) ? g[k] : null;
   const q = Array.isArray(g.quad) && g.quad.length === 4 ? g.quad.map((p) => [nr(p?.[0]), nr(p?.[1])]) : null;
   out.quad = q && Calc.convex(q) ? q : whole(out);
-  out.lanes = (Array.isArray(g.lanes) ? g.lanes : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), 0, 1), name: String(l.name ?? ''), show: l.show !== false, role: ROLES.includes(l.role) ? l.role : '', ladder: !!l.ladder, key: typeof l.key === 'string' && (l.key === 'custom' || Object.hasOwn(Ladders, l.key)) ? l.key : '', marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => ({ y: Calc.clamp(nr(m.y), 0, 1), ...(m.size > 0 ? { size: Number(m.size) } : {}) })) }));
+  out.lanes = (Array.isArray(g.lanes) ? g.lanes : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), 0, 1), name: String(l.name ?? ''), show: l.show !== false, role: ROLES.includes(l.role) ? l.role : '', expect: String(l.expect ?? ''), group: String(l.group ?? ''), vals: out.rows.map((_, i) => String(l.vals?.[i] ?? '')), ladder: !!l.ladder, key: typeof l.key === 'string' && (l.key === 'custom' || Object.hasOwn(Ladders, l.key)) ? l.key : '', marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => ({ y: Calc.clamp(nr(m.y), 0, 1), ...(m.size > 0 ? { size: Number(m.size) } : {}) })) }));
   out.notes = (Array.isArray(g.notes) ? g.notes : []).slice(0, 100).filter((n) => ['arrow', 'text', 'box'].includes(n.kind)).map((n) => ({ kind: n.kind, x: nr(n.x), y: nr(n.y), x2: nr(n.x2, n.x), y2: nr(n.y2, n.y), text: String(n.text ?? '') }));
   if (!COLOURS[out.noteColour] && out.noteColour !== 'auto') out.noteColour = 'auto';
   return out;
@@ -176,6 +185,7 @@ function tidy(g, own) {
 function moveFrame(g, quad, was = g.quad) {
   const from = Calc.project(was), to = Calc.project(quad), move = (x, y) => to.back(...from(x, y));
   g.quad = quad;
+  for (const k of ['top', 'front']) if (g[k] !== null) g[k] = move(0.5, g[k])[1];
   g.lanes = g.lanes.map((l) => ({ ...l, x: move(l.x, 0.5)[0], marks: l.marks.map((m) => ({ ...m, y: move(l.x, m.y)[1] })).filter((m) => m.y >= 0 && m.y <= 1) })).filter((l) => l.x > 0 && l.x < 1);
   g.notes = g.notes.map((n) => { const [x, y] = move(n.x, n.y), [x2, y2] = move(n.x2, n.y2); return { ...n, x, y, x2, y2 }; });
 }
@@ -208,14 +218,14 @@ function quarter(g, n, flip = false) {
   if (flip) { g.quad = [q[1], q[0], q[3], q[2]].map(([x, y]) => [W - x, y]); g.flip = !g.flip; for (const l of g.lanes) l.x = 1 - l.x; g.lanes.reverse(); for (const k of g.notes) { k.x = 1 - k.x; k.x2 = 1 - k.x2; } return; }
   if (n === 1) { const p = q.map(([x, y]) => [H - y, x]); g.quad = [p[3], p[0], p[1], p[2]]; } else { const p = q.map(([x, y]) => [y, W - x]); g.quad = [p[1], p[2], p[3], p[0]]; }
   g.turn = (g.turn + (n === 1 ? 1 : 3) + 4) % 4;
-  g.lanes = []; g.notes = []; g.upside = false;
+  g.lanes = []; g.notes = []; g.upside = false; g.top = g.front = null;
 }
 
 // ---------- lanes, ladder, bands ----------
 const natural = (g) => [...g.lanes].sort((a, b) => a.x - b.x);
 const numberOf = (g, l) => natural(g).indexOf(l) + 1;
 const ladderOf = (g, l) => l?.key || g.ladder; // a lane can have another ladder than the rest of the gel
-const sizesOf = (g, l) => (ladderOf(g, l) === 'custom' ? [...new Set(g.custom.split(/[\s;/]+|,(?!\d)/).map(Kit.number).filter((x) => x > 0))].sort((a, b) => b - a) : Ladders[ladderOf(g, l)]?.sizes ?? []);
+const sizesOf = (g, l) => (ladderOf(g, l) === 'custom' ? [...new Set(sizeList(g.custom))].sort((a, b) => b - a) : Ladders[ladderOf(g, l)]?.sizes ?? []);
 const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? t('customLadder') : Ladders[ladderOf(g, l)]?.name ?? '');
 const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind === g.kind).map(([k, l]) => [k, l.name]), ['custom', t('customLadder')]];
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
@@ -254,9 +264,9 @@ function splitRows(g) {
   const at = secondRow(g) || g.two, to = Calc.project(g.quad), copy = (id, top, bottom) => {
     const k = { ...JSON.parse(JSON.stringify(g)), id };
     moveFrame(k, [to(0, top), to(1, top), to(1, bottom), to(0, bottom)]);
-    Object.assign(k, { notes: k.notes.filter((n) => n.y >= 0 && n.y <= 1), others: [], two: 0 });
+    Object.assign(k, { notes: k.notes.filter((n) => n.y >= 0 && n.y <= 1), others: [], two: 0, top: null, front: null });
     setTone(k);
-    k.lanes = k.lanes.map((l) => ({ ...l, name: '', ladder: false, key: '', marks: [] })); // one comb made both rows, so the lanes of the whole gel hold for each
+    k.lanes = k.lanes.map((l) => ({ ...l, name: '', expect: '', group: '', vals: [], ladder: false, key: '', marks: [] })); // one comb made both rows, so the lanes of the whole gel hold for each
     guessLadder(k);
     k.auto = JSON.stringify(k.lanes);
     return k;
@@ -367,7 +377,7 @@ const measured = (g) => kept(`trouble ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} 
 const wideOf = (g) => { if (!g.loose || String(g.tightened) !== String(g.quad)) return g; const k = JSON.parse(JSON.stringify(g)); moveFrame(k, g.loose); return k.lanes.length === g.lanes.length ? k : g; };
 function remarks(gelNow, known = true) {
   const g = wideOf(gelNow);
-  const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), want = Kit.number(g.expect) * (g.unit === 'kb' ? 1000 : 1), near = (b) => b.size && !b.size.limit && Math.abs(Math.log(b.size.size / want)) < 0.15, sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
+  const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), hoped = [...new Set([...sizeList(g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)), ...g.lanes.flatMap((l) => wantsOf(g, l))])], sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
   const faint = g.lanes.length > 0 && [...ms.values()][0].scale < L.faint, found = shown.map((l) => [l, l.ladder ? [] : Trouble.name(ms.get(l.x), g.kind === 'dna')]), smears = found.filter(([, f]) => f.includes('smear')).length;
   if (!g.lanes.length) add('noLanes', {}, 'faint');
   if (overOf(g).share > L.over) add('over', { p: percent(overOf(g).share) }, 'over');
@@ -379,11 +389,11 @@ function remarks(gelNow, known = true) {
     const role = roleOf(l), n = numberOf(g, l), bands = bandsIn(g, l), size = bands.map((b) => sizeText(g, l, b, true)).filter((x) => x !== '?').slice(0, 3).join(', ') || t('sizeUnknown');
     if (role === 'neg' && bands.length) {
       const low = g.kind === 'dna' && bands.every((b) => b.size && (b.size.limit === '<' || b.size.size <= 100)); // small and low: rather primers than a product
-      if (low) add('negDimer', { n, size }, 'dimer'); else if (want > 0 && sized && bands.some(near)) add('negSame', { n }, 'contamination'); else add('negBand', { n, size }, 'contamination');
+      if (low) add('negDimer', { n, size }, 'dimer'); else if (sized && bands.some((b) => hoped.some((x) => nearTo(b.size, x)))) add('negSame', { n }, 'contamination'); else add('negBand', { n, size }, 'contamination');
     }
     if (role === 'empty' && bands.length) add('emptyBand', { n, size }, 'spill');
     if ((role === 'sample' || role === 'pos') && !bands.length && !found.find(([k]) => k === l)[1].includes('smear')) add(role === 'pos' ? 'posNone' : 'sampleNone', { n }, 'none');
-    else if (role === 'pos' && want > 0 && sized && !bands.some(near)) add('posOther', { n, size: g.expect + ' ' + g.unit }, 'other');
+    else if (role === 'pos' && wantsOf(g, l).length && sized && !bands.some((b) => wantsOf(g, l).some((x) => nearTo(b.size, x)))) add('posOther', { n, size: `${l.expect || g.expect} ${g.unit}` }, 'other');
   }
   return out;
 }
@@ -428,7 +438,7 @@ function figureOf(most) {
     return {
       id: `gel${g.id}`, image: image.url, ratio: image.ratio, pieces: pieces.map((p) => ({ a: p.a, b: p.b, lanes: p.lanes.map((l) => lanes.get(l)) })), unit: g.unit, title: g.title, notes: g.notes, light,
       colour: COLOURS[g.noteColour] ?? (light ? '#fff' : '#000'),
-      ladders: columnsOf(g, shown, withMarks),
+      ladders: columnsOf(g, shown, withMarks), ...rowsOf(g, shown),
     };
   });
   const { width, cols, font, labelAngle, letters, frame, sizes } = S.fig;
@@ -439,14 +449,8 @@ function photoDpi() { // the lowest resolution of the photos at the size they ha
   return Math.round(Math.min(...S.gels.map((g) => Calc.frameSize(g.quad)[0] * Calc.pieces(g.lanes).reduce((s, p) => s + p.b - p.a, 0) / (each * 0.9 / 25.4))));
 }
 async function drawn() { // the figure as pixels
-  const f = figureOf(6000), k = S.fig.dpi / 25.4, w = Math.round(f.w * k), h = Math.round(f.h * k), image = new Image();
-  const url = URL.createObjectURL(new Blob([f.svg.replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${w}" height="${h}"`)], { type: 'image/svg+xml' }));
-  image.src = url;
-  await image.decode();
-  const c = Object.assign(document.createElement('canvas'), { width: w, height: h }), p = c.getContext('2d');
-  p.fillStyle = '#fff'; p.fillRect(0, 0, w, h); p.drawImage(image, 0, 0, w, h);
-  URL.revokeObjectURL(url);
-  return c;
+  const f = figureOf(6000), k = S.fig.dpi / 25.4;
+  return raster(f.svg, Math.round(f.w * k), Math.round(f.h * k));
 }
 const pngOf = async (c) => Calc.pngWithDpi(fromBase64(c.toDataURL('image/png').split(',')[1]), S.fig.dpi);
 async function saveFigure(kind) {
@@ -535,7 +539,7 @@ function render() {
 }
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function go(s) {
-  step = s; before = false; zoom = 1;
+  step = s; before = false; zoom = 1; aim = null;
   const g = gel();
   if (g && s !== 'crop' && g.loose && String(g.tightened) === String(g.quad) && s === 'check') { const old = snapshot(); moveFrame(g, g.loose); setTone(g); g.loose = null; remembered(old); } // the wells back in sight
   if (['lanes', 'bands', ...GUIDE].includes(s) && g && !g.lanes.length) {
@@ -618,6 +622,7 @@ function lanesPanel(g) {
     up.disabled = !i; down.disabled = i === g.lanes.length - 1;
     return el('li', { className: l.show ? '' : 'off' }, check, el('b', {}, String(n)), name, el('label', { className: 'mini' }, lad, t('laneLadder')), up, down, button('×', t('laneRemove', { n }), () => change(() => { g.lanes.splice(i, 1); })));
   }));
+  if (step === 'lanes') perLanePanel(g);
   $('allLanes').disabled = !g.lanes.length || (g.lanes.every((l) => l.show) && natural(g).every((l, i) => l === g.lanes[i]));
 }
 function checkPanel(g) {
@@ -627,6 +632,7 @@ function checkPanel(g) {
   $('ladderLanes').replaceChildren(...natural(g).map((l, i) => { const b = button(String(i + 1), t('ladderLane', { n: i + 1 }), () => { change(() => setRole(g, l, l.ladder ? '' : 'ladder')); $('ladderLanes').children[i]?.focus(); }); b.setAttribute('aria-pressed', l.ladder); return b; }));
 }
 function fillPanel(g) {
+  perLanePanel(g);
   $('expect').value = g.expect; $('expectUnit').textContent = g.unit;
   $('roles').replaceChildren(...natural(g).map((l, i) => {
     const n = i + 1, role = roleOf(l), pick = el('select', {}, ...['sample', 'neg', 'pos', 'own', 'empty', 'ladder'].map((r) => el('option', { value: r }, t('role_' + r)))), name = el('input', { type: 'text', value: l.name, placeholder: role === 'own' ? t('ownHint') : labelOf(g, l) });
@@ -640,7 +646,7 @@ function fillPanel(g) {
   }));
 }
 function verifyPanel(g) {
-  figurePanel(g);
+  figurePanel(g); resultPanel(g); curvePanel(g);
   const rows = S.gels.flatMap((k, i) => remarkList(k, true, S.gels.length > 1 ? String.fromCharCode(65 + i) + ': ' : ''));
   rows.push(el('li', { className: 'dim' }, t(S.gels.some((k) => k.lanes.some((l) => ['neg', 'pos'].includes(l.role))) ? 'see_limit' : 'see_noControls')));
   $('remarks').replaceChildren(...rows);
@@ -655,6 +661,7 @@ function pasteNames(e, g, lanes, i) { // a list, one name per lane
   change(() => list.forEach((s, k) => { if (lanes[i + k]) lanes[i + k].name = s.trim(); }));
 }
 function bandsPanel(g) {
+  curvePanel(g);
   const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
   options('ladder', ladderKinds(g), g.ladder);
   $('keepLadder').hidden = !g.picked || !Ladders[g.ladder] || recall('my-ladders', []).includes(g.ladder); // only on request: a wrong ladder in the list costs more names than a right one gains
@@ -686,6 +693,7 @@ function bandsPanel(g) {
     rows.push(el('tr', {}, el('td', {}, name), el('td', {}, value), el('td', {}, button('×', t('bandRemove'), () => change(() => { l.marks.splice(l.marks.indexOf(m), 1); })))));
   });
   $('marks').replaceChildren(...(rows.length ? [el('tr', {}, el('th', {}, t('colLane')), el('th', {}, t('colSize')), el('th', {}))] : []), ...rows);
+  $('measureNone').disabled = !g.lanes.some((l) => !l.ladder && l.marks.length);
   $('saveSizes').disabled = !g.lanes.some((l) => !l.ladder && l.marks.length);
 }
 function notesPanel(g) {
@@ -697,7 +705,7 @@ function notesPanel(g) {
 function figurePanel(g) {
   allowSave();
   const f = S.fig;
-  $('gelTitle').value = g.title; $('detail').value = g.detail; $('detail').placeholder = t('detailExample_' + g.kind);
+  $('gelTitle').value = g.title; $('detail').value = g.detail; $('detail').placeholder = t('detailExample_' + g.kind); $('capture').value = g.capture; $('capture').placeholder = t('captureExample');
   options('width', [85, 120, 160, 174].map((w) => [w, `${w} mm`]), f.width); options('cols', [1, 2, 3].map((n) => [n, n]), f.cols); options('font', [6, 7, 8, 9, 10, 12].map((n) => [n, `${n} pt`]), f.font);
   options('labelAngle', [['auto', t('angleAuto')], ['0', t('angle0')], ['45', t('angle45')], ['90', t('angle90')]], f.labelAngle); options('dpi', [150, 300, 600].map((n) => [n, `${n} dpi`]), f.dpi);
   $('cols').parentElement.hidden = $('letters').parentElement.hidden = S.gels.length < 2;
@@ -767,6 +775,7 @@ function drawOverlay() {
         kids.push(svg('text', { x: l.x * W, y: m.y * H - 4 * s, 'font-size': 12 * s, 'text-anchor': 'middle', class: 'size' }, l.ladder ? (m.size ? show(g, m.size) : '?') : sizeText(g, l, m)));
       }
     }
+    if (['lanes', 'bands'].includes(view())) for (const k of ['top', 'front']) if (g[k] !== null) kids.push(svg('line', { x1: 0, x2: W, y1: g[k] * H, y2: g[k] * H, class: 'aim' }), svg('text', { x: 4 * s, y: g[k] * H - 4 * s, 'font-size': 12 * s, class: 'size' }, t('line_' + k)));
     if (view() === 'notes') for (const n of g.notes) kids.push(...noteShape(n, W, H, s, COLOURS[g.noteColour] ?? (lightOnDark(g) ? '#fff' : '#000')));
   }
   o.replaceChildren(...kids);
@@ -853,6 +862,7 @@ function order(g) { const before = JSON.parse(held).gels.find((k) => k.id === g.
 // A single click adds something. A finger that scrolls the page does not count as a click.
 $('overlay').addEventListener('click', (e) => {
   const g = gel(), [x, y] = place(e);
+  if (g && aim && !before) { const what = aim; aim = null; say(null); change(() => { g[what] = Calc.clamp(y, 0, 1); }); return; }
   if (!g || before || e.target.dataset?.h) return;
   if (view() === 'bands') addBand(g, x, y);
   else if (step === 'fill') { const xs = g.lanes.map((l) => l.x), at = natural(g).findIndex((l) => { const [a, b] = Calc.borders(xs, l.x); return x >= a && x < b; }); $('roles').children[at]?.querySelector('select').focus(); }

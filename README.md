@@ -38,6 +38,11 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Aanvinken welke ladders je lab gebruikt; lijken twee ladders op elkaar, dan kiest het programma eerst uit deze. Een ladder die je zelf kiest, zet je daar met één klik bij
 - Herkent het programma één ladder, dan zoekt het daarmee ook andere soorten ladders in dezelfde DNA-gel
 - Pijlen, tekst en kaders
+- Alle banden van een gel in één keer meten en weghalen wat geen band is
+- Per laan een verwachte grootte invullen en in een tabel zien wat is gevonden; de tabel gaat ook als CSV op te slaan
+- Rijen boven de lanen, bijvoorbeeld met + en −, en groepsnamen over meer lanen; plakken uit Excel kan
+- Een ijklijn met vergelijking en R², tegen Rf als je de slots en het kleurstoffront aanwijst, op te slaan als PNG, SVG of CSV
+- Een bijlage als PDF met de hele, onbijgesneden foto, de laannamen, de laddermaten en de SHA-256 van het bestand, zoals [PLOS ONE](https://journals.plos.org/plosone/s/figures) vraagt
 - Meer gels in één figuur, met A, B, C
 - Opslaan als PNG, TIFF of SVG met de juiste maat in mm en dpi, of kopiëren naar Word
 - Een bijschrift en een verslag van alle bewerkingen
@@ -52,6 +57,8 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - **Controleer de ladder altijd.** Welke waarde bij welke band hoort is vaak niet zeker uit de foto af te leiden, zeker als er banden ontbreken of een andere ladder is gekozen. Met twee knoppen schuif je alle waarden een band op.
 - Een grootte is een schatting: een rechte lijn in de logaritme tussen de twee dichtstbijzijnde ladderbanden, afgerond op twee cijfers. Bij SDS-PAGE noemt Bio-Rad een [fout van ongeveer 10%](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf). Buiten de ladder geeft het programma geen getal, alleen groter of kleiner.
+- *Alle banden meten* mist vaak zwakke banden, en ook banden vlak bij de boven- en onderrand. Soms zet het een maat bij iets dat geen band is. Kijk elke meting na en haal weg wat niet klopt. De tabel noemt een band gevonden als de grootte minder dan ongeveer 15% afwijkt; die grens heeft Claude gekozen.
+- De ijklijn is een rechte lijn door de logaritme van de groottes. Aan de uiteinden van een ladder klopt die vaak niet; kies dan een kleiner bereik. De maten in het figuur komen niet uit deze lijn.
 - Klopt het aantal lanen niet, vul het dan in. Tel alle slotjes mee, ook de lege: het programma zoekt dan de rij met precies dat aantal. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
 - Meldt het programma twee rijen slots, klik dan bij *Lanen* op *In twee gels splitsen* en controleer beide kaders. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
@@ -110,6 +117,7 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   Deze tabel is gemeten met 1.10.0.
 
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
+- Alle banden meten, de tabel, de ijklijn en de bijlage zijn alleen op de twee verzonnen gels getest. De pixels in de bijlage zijn daar gelijk aan die van het bestand.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
 - Versie 1.12.1 zoekt lanen en ladders nog net zo als 1.12.0. Alleen het bijsnijden verandert: loopt er een liniaal door de buitenste laan, dan blijft die vaker buiten beeld. Van 341 agarosegels worden er 33 kleiner bijgesneden, van 127 SDS-PAGE-gels geen; er valt geen aangewezen laan of ladderband af.
@@ -129,7 +137,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
@@ -137,6 +145,7 @@ node build.js      # maakt dist/Gel-Photo-Editor.html
 node look.js       # schermafbeeldingen in beide talen (heeft Playwright nodig)
 node look-gel.js   # werkt het programma door in een echte browser (heeft Playwright nodig)
 node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opslaan
+node look-extras.js # hetzelfde voor rijen, verwachte groottes, ijklijn en bijlage
 ```
 
 Nieuwe versie uitbrengen: verhoog `version` in `tool.js`, schrijf in `release-notes.md` wat er nieuw is en start bij *Actions* de workflow *Release*.

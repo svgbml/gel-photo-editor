@@ -97,6 +97,7 @@
         <p id="ladderNote" class="warn"></p>
         <details><summary data-t="myLadders"></summary><p class="dim" data-t="myLaddersHint"></p><div id="myLadders"></div></details>
         <div class="scroll" data-step="bands"><table id="marks"></table></div>
+        <div class="row" data-step="bands"><button type="button" id="measureAll" data-t="measureAll"></button><button type="button" id="measureNone" data-t="measureNone"></button></div>
         <button type="button" id="saveSizes" data-step="bands" data-t="saveSizes"></button>
       </div>
       <div data-step="notes" hidden>
@@ -113,12 +114,41 @@
         <label class="field"><span><span data-t="expect"></span> (<span id="expectUnit"></span>)</span><input type="text" id="expect" inputmode="decimal"></label>
         <p class="dim" data-t="expectHint"></p>
       </div>
+      <div data-step="fill lanes" hidden>
+        <details><summary data-t="perLaneTitle"></summary>
+          <p class="dim" data-t="perLaneHint"></p>
+          <div class="scroll"><table id="perLane"></table></div>
+          <button type="button" id="addRow" data-t="addRow"></button>
+        </details>
+        <details><summary data-t="groupsTitle"></summary>
+          <ul id="groupList" class="plain"></ul>
+          <label class="field"><span data-t="groupName"></span><input type="text" id="groupName"></label>
+          <div class="row"><label class="inline"><span data-t="groupFrom"></span><input type="number" id="groupFrom" min="1"></label><label class="inline"><span data-t="groupTo"></span><input type="number" id="groupTo" min="1"></label><button type="button" id="addGroup" data-t="addGroup"></button></div>
+        </details>
+      </div>
       <div data-step="verify" hidden>
         <h2 data-t="verify"></h2>
         <p data-t="verifyHint"></p>
         <h3 data-t="remarksTitle"></h3>
         <ul id="remarks" class="seen"></ul>
+        <details id="resultBox"><summary data-t="resultTitle"></summary>
+          <p class="dim" data-t="resultHint"></p>
+          <div class="row"><button type="button" id="measureAll2" data-t="measureAll"></button><button type="button" id="measureNone2" data-t="measureNone"></button></div>
+          <div class="scroll"><table id="results"></table></div>
+          <button type="button" id="saveResults" data-t="saveResults"></button>
+        </details>
         <label class="check"><input type="checkbox" id="verified"><span data-t="verified"></span></label>
+      </div>
+      <div data-step="bands check verify" hidden>
+        <details id="curveBox"><summary data-t="curveTitle"></summary>
+          <p class="dim" data-t="curveHint"></p>
+          <label class="field" id="curveLaneRow"><span data-t="ladder"></span><select id="curveLane"></select></label>
+          <div class="pair" id="curveRange"><label class="field"><span data-t="fitFrom"></span><select id="fitFrom"></select></label><label class="field"><span data-t="fitTo"></span><select id="fitTo"></select></label></div>
+          <div class="row" data-step="bands check"><button type="button" id="aimTop" data-t="aimTop"></button><button type="button" id="aimFront" data-t="aimFront"></button><button type="button" id="aimClear" data-t="aimClear"></button></div>
+          <div id="curve"></div>
+          <p id="curveNote" class="dim"></p>
+          <div class="row"><button type="button" id="curvePng">PNG</button><button type="button" id="curveSvg">SVG</button><button type="button" id="curveCsv">CSV</button></div>
+        </details>
       </div>
       <div data-step="figure verify" hidden>
         <h2 data-step="figure" data-t="figure"></h2>
@@ -136,6 +166,9 @@
         <h3 id="captionName" data-t="caption"></h3><textarea id="caption" aria-labelledby="captionName" rows="6"></textarea>
         <h3 id="reportName" data-t="report"></h3><p class="dim" data-t="reportHint"></p><textarea id="report" aria-labelledby="reportName" rows="9" readonly></textarea>
         <button type="button" id="saveReport" data-t="saveReport"></button>
+        <h3 data-t="sheetHead"></h3><p class="dim" data-t="sheetHint"></p>
+        <label class="field"><span data-t="capture"></span><input type="text" id="capture"></label>
+        <button type="button" id="sheetPdf" data-t="sheetPdf"></button>
       </div>
       <div class="row nextRow"><button type="button" id="next" class="act"></button></div>
     </aside>
@@ -167,6 +200,8 @@
 <script src="figure.js"></script>
 <script src="example.js"></script>
 <script src="text.js"></script>
+<script src="extras.js"></script>
+<script src="more.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
