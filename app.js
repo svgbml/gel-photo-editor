@@ -208,9 +208,18 @@ const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind 
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder
+// The user gives the number: the row with that many wells, if at least half of the lanes with clear bands lie on it. Else that many lanes from the bands alone.
+// If a clear row has more wells and the shorter one would leave out clear bands, only the filled lanes were counted: then those with the clearest bands.
+function countedLanes(g, count) {
+  const base = baseOf(g), { dark } = g.tone, all = wellsOf(g), inside = all.sure ? all.filter((x) => x > 0 && x < 1) : [], row = kept(`count ${count} ${flatKey(g, 0)}`, () => Wells.comb(Wells.net(Wells.look(viewOf(g), g.quad, false), Wells.plain), count));
+  const highs = (xs) => xs.map((x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, Calc.borders(xs, x))).map((p) => p.rise))), clear = (xs) => { const high = highs(xs); return xs.filter((_, i) => high[i] > Calc.K.loud * Math.max(...high)); }, on = (list) => list.filter((x) => row.some((w) => Math.abs(w - x) < row.pitch * 0.25)).length;
+  if (row.length && inside.length > count) { const list = clear(inside); if (on(list) < list.length) { const high = highs(inside), least = [...high].sort((a, b) => b - a)[count - 1]; return inside.filter((_, i) => high[i] >= least).slice(0, count); } }
+  const xs = Calc.lanes(base, dark, count), list = clear(xs);
+  return row.length && on(list) >= list.length * 0.5 ? [...row] : xs;
+}
 function findLanes(g, count) {
   const base = baseOf(g), { dark } = g.tone, wells = count ? [] : wellsOf(g), inside = wells.sure ? wells.filter((x) => x > 0 && x < 1) : [], old = natural(g);
-  const found = count ? Calc.lanes(base, dark, count) : Calc.steady(base, dark), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
+  const found = count ? countedLanes(g, count) : Calc.steady(base, dark), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
@@ -293,7 +302,7 @@ function guessLadder(g, other = null) { // other: lanes that were possible too
   if (r.kind === 'dna' && !g.tone.dark && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
     if (l.ladder) return;
     const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key);
-    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest)) });
+    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest), dna[hit.key].bright) });
   });
 }
 function findLadder(g, only = null) {

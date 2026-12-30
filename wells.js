@@ -46,25 +46,40 @@ const Wells = {
     });
     return input[0];
   },
+  // The ten lines at this slope with the most that looks like a well: use(running sum along the line, height).
+  lines(s, slope, use) {
+    const { W, H } = Wells, line = new Float32Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) line[y * W + x] = s[Calc.clamp(y + Math.round(slope * (x - W / 2)), 0, H - 1) * W + x];
+    const l = Wells.mean(line, W, H, 1, false), rows = Array.from({ length: H }, (_, y) => { let t = 0; for (let x = 0; x < W; x++) t += Math.max(0, l[y * W + x]); return [t, y]; }).sort((a, b) => b[0] - a[0]).slice(0, 10);
+    for (const [, y] of rows) { const c = new Float64Array(W + 1); for (let x = 0; x < W; x++) c[x + 1] = c[x] + l[y * W + x]; use(c, y); }
+  },
   // The row, spacing, place and number of wells that explain the scores best; between the wells it may not look like a well.
   row(score) {
     const { W, H } = Wells, s = score.map((v) => Calc.clamp(v, -5, 5));
     let best = { gain: 0 };
-    for (const slope of [-0.02, -0.01, 0, 0.01, 0.02]) {
-      const line = new Float32Array(W * H);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) line[y * W + x] = s[Calc.clamp(y + Math.round(slope * (x - W / 2)), 0, H - 1) * W + x];
-      const l = Wells.mean(line, W, H, 1, false), rows = Array.from({ length: H }, (_, y) => { let t = 0; for (let x = 0; x < W; x++) t += Math.max(0, l[y * W + x]); return [t, y]; }).sort((a, b) => b[0] - a[0]).slice(0, 10);
-      for (const [, y] of rows) {
-        const c = new Float64Array(W + 1), sum = (a, b) => c[Calc.clamp(Math.round(b), 0, W)] - c[Calc.clamp(Math.round(a), 0, W)];
-        for (let x = 0; x < W; x++) c[x + 1] = c[x] + l[y * W + x];
-        for (let p = 8.5; p < 46; p += 0.5) for (let x0 = 0; x0 < p; x0++) for (let x = x0, run = 0, from = x0; x < W; x += p) {
-          const well = sum(x - 0.3 * p, x + 0.3 * p);
-          if (run <= 0) { run = well; from = x; } else run += well - sum(x - 0.6 * p, x - 0.4 * p);
-          if (run > best.gain) best = { gain: run, p, from, to: x, y, slope };
-        }
+    for (const slope of [-0.02, -0.01, 0, 0.01, 0.02]) Wells.lines(s, slope, (c, y) => {
+      const sum = (a, b) => c[Calc.clamp(Math.round(b), 0, W)] - c[Calc.clamp(Math.round(a), 0, W)];
+      for (let p = 8.5; p < 46; p += 0.5) for (let x0 = 0; x0 < p; x0++) for (let x = x0, run = 0, from = x0; x < W; x += p) {
+        const well = sum(x - 0.3 * p, x + 0.3 * p);
+        if (run <= 0) { run = well; from = x; } else run += well - sum(x - 0.6 * p, x - 0.4 * p);
+        if (run > best.gain) best = { gain: run, p, from, to: x, y, slope };
       }
-    }
+    });
     return best;
+  },
+  // The row with exactly this many wells, all in the frame: the user has counted them.
+  comb(score, count) {
+    const { W, H, M } = Wells, own = (v) => v / W * (1 + 2 * M) - M, s = score.map((v) => Calc.clamp(v, -5, 5)), low = M / (1 + 2 * M) * W, high = W - low;
+    let best = { gain: -Infinity };
+    for (const slope of [-0.02, -0.01, 0, 0.01, 0.02]) Wells.lines(s, slope, (c, y) => {
+      const sum = (a, b) => c[Calc.clamp(Math.round(b), 0, W)] - c[Calc.clamp(Math.round(a), 0, W)];
+      for (let p = 6; p < 46; p += 0.25) for (let x0 = Math.ceil(low - 0.3 * p); x0 + (count - 1) * p <= high + 0.3 * p; x0++) {
+        let gain = 0;
+        for (let i = 0, x = x0; i < count; i++, x += p) gain += sum(x - 0.3 * p, x + 0.3 * p) - (i ? sum(x - 0.6 * p, x - 0.4 * p) : 0);
+        if (gain > best.gain) best = { gain, p, from: x0 };
+      }
+    });
+    return Object.assign(best.p ? Array.from({ length: count }, (_, i) => Calc.clamp(own(best.from + i * best.p), 0.005, 0.995)) : [], { pitch: best.p / W * (1 + 2 * M) || 0 });
   },
   // Where the second row starts, or 0. Faint wells need the bands (from: where those start again) to agree on the place.
   second(w, from) { if (w.two || !w.maybe) return w.two; const y = from(); return y && Math.abs(y - w.maybe) < 0.06 ? y : 0; },

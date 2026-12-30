@@ -441,6 +441,12 @@ test('the row of wells: every well of an invented gel is found, also the empty o
   const raw = Example.agarose(), pic = Calc.picture(raw), frame = Calc.gel(pic) ?? [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]];
   for (const size of [0.96, 0.98, 1, 1.02, 1.04]) { const g = Wells.find(pic, Calc.grow(frame, size), false); assert.ok(g.sure); assert.equal(g.two, 0, `bands at the same height in many lanes are not a second row (${size})`); }
 });
+test('with a given number the row of wells has exactly that many, inside the frame', () => {
+  const { W, H, M } = Wells, score = new Float32Array(W * H).fill(-4), at = (x) => (x + M) / (1 + 2 * M) * W, wells = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
+  for (const x of wells) for (let y = 40; y < 44; y++) for (let i = Math.round(at(x) - 7); i < at(x) + 7; i++) score[y * W + i] = x === 0.4 ? -1 : 3; // one well can hardly be seen
+  const row = Wells.comb(score, 8); assert.equal(row.length, 8); row.forEach((x, i) => close(x, wells[i], 0.015)); close(row.pitch, 0.1, 0.005);
+  const six = Wells.comb(score, 6); assert.equal(six.length, 6); assert.ok(six.every((x) => x > 0 && x < 1)); assert.equal(Wells.comb(score, 60).length, 0, 'more than fit: no row');
+});
 test('a ladder whose lowest band is only a speck is reported, because then all sizes can be one band off', () => {
   const sizes = Ladders.neb100.sizes, h = 1000, lane = (last) => { const p = new Float64Array(h); sizes.forEach((s, i) => { const y = 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8)), r = i === sizes.length - 1 ? last : 1; for (let k = 0; k < h; k++) p[k] += r * Math.exp(-(((k - y) / 3) ** 2)); }); return p; }, seen = (last) => Calc.which([lane(last)], { neb100: Ladders.neb100 }, Calc.CURVE.dna);
   assert.equal(seen(1).key, 'neb100'); assert.equal(seen(1).speck, false); assert.equal(seen(0.1).speck, true);
