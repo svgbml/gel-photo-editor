@@ -1,3 +1,3 @@
 - Eindigt het gevonden kader net binnen de buitenste laan van een eiwitgel, vaak de ladder, dan wordt het nu vanzelf breder. Een kader dat je zelf hebt verschoven, blijft staan.
 - Een laan met duidelijke banden naast de rij slots wordt bij eiwitgels niet meer overgeslagen.
-- Op 99 openbare SDS-PAGE-gels kloppen alle lanen nu bij 73 (was 69); geen gel die goed was werd slechter.
+- Op 99 openbare SDS-PAGE-gels kloppen alle lanen nu bij 72 (was 69); geen gel die goed was werd slechter.
