@@ -64,7 +64,7 @@ function setTone(g, fresh) { // chooses the settings that suit the photo; the co
 async function addPhoto(name, raw, bytes, quad = null) {
   const id = nextId++, pic = Calc.picture(raw), sha = await shaOf(bytes);
   photos.set(id, { name, bytes, pic, sha });
-  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, shot: 0, under: -1, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', side: '', hide: [], detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, type: '', method: 'near', bend: [], plasmid: 0, capture: '' };
+  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, shot: 0, under: -1, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', side: '', hide: [], detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, type: '', method: 'near', bend: [], plasmid: 0, capture: '', targets: '', acryl: 0 };
   g.quad = quad ?? whole(g);
   setTone(g, true);
   setKind(g, g.tone.dark ? 'protein' : 'dna');
@@ -150,26 +150,31 @@ function projectText() {
 }
 function saveProject() {
   const name = fileName(t('projectFile'), 'gelproject');
-  download(name, projectText(), 'application/json');
+  const text = projectText();
+  download(name, text, 'application/json'); keepRecent(name, text);
   safe = snapshot();
   say('saved', { name });
 }
+// The gels of a project file, with their photos in photos.
+async function unpack(p) {
+  if (p.kind !== 'gel-photo-editor' || !Array.isArray(p.state?.gels) || !Array.isArray(p.photos)) throw new Error('kind');
+  const ids = new Map(), fresh = [];
+  for (const f of p.photos) {
+    const raw = f.example ? Example[f.example === 'agarose' ? 'agarose' : 'protein']() : await decode(f.name, fromBase64(f.bytes)), g = await addPhoto(String(f.name), raw, f.example ? null : fromBase64(f.bytes));
+    if (f.example) photos.get(g.id).example = f.example;
+    for (const m of Array.isArray(f.more) ? f.more.slice(0, 200) : []) await addShot(photos.get(g.id), { name: String(m.name), page: Math.max(0, Math.round(Number(m.page)) || 0), bytes: m.bytes ? fromBase64(m.bytes) : null });
+    ids.set(f.id, g);
+  }
+  for (const g of p.state.gels) fresh.push(tidy(g, ids.get(g.id)));
+  return fresh;
+}
 async function openProject(text, name) {
   try {
-    const p = JSON.parse(text);
-    if (p.kind !== 'gel-photo-editor' || !Array.isArray(p.state?.gels) || !Array.isArray(p.photos)) throw new Error('kind');
-    const ids = new Map(), fresh = [];
-    for (const f of p.photos) {
-      const raw = f.example ? Example[f.example === 'agarose' ? 'agarose' : 'protein']() : await decode(f.name, fromBase64(f.bytes)), g = await addPhoto(String(f.name), raw, f.example ? null : fromBase64(f.bytes));
-      if (f.example) photos.get(g.id).example = f.example;
-      for (const m of Array.isArray(f.more) ? f.more.slice(0, 200) : []) await addShot(photos.get(g.id), { name: String(m.name), page: Math.max(0, Math.round(Number(m.page)) || 0), bytes: m.bytes ? fromBase64(m.bytes) : null });
-      ids.set(f.id, g);
-    }
-    for (const g of p.state.gels) fresh.push(tidy(g, ids.get(g.id)));
+    const p = JSON.parse(text), fresh = await unpack(p);
     S = { gels: fresh, fig: cleanFig(p.state.fig, S.fig) };
     past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'figure' : 'crop'; safe = snapshot();
     render();
-    say('opened', { name });
+    say('opened', { name }); keepRecent(name, text);
   } catch { render(); say('badProject', { name }); }
 }
 // A project file can come from someone else: only known fields of the right type are taken over.
@@ -179,7 +184,7 @@ function tidy(g, own) {
   out.kind = g.kind === 'protein' ? 'protein' : 'dna';
   if (TYPES[out.type] !== out.kind) out.type = '';
   const last = photos.get(own.id)?.more?.length ?? 0; out.shot = Calc.clamp(Math.round(out.shot), 0, last); out.under = Calc.clamp(Math.round(out.under), -1, last);
-  out.method = out.method === 'line' ? 'line' : 'near'; out.plasmid = Math.max(0, out.plasmid);
+  if (!['line', 'curve'].includes(out.method)) out.method = 'near'; out.acryl = Calc.clamp(out.acryl, 0, 50); out.plasmid = Math.max(0, out.plasmid);
   out.bend = (Array.isArray(g.bend) ? g.bend : []).filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).slice(0, 40).map(({ x, y }) => ({ x, y }));
   out.turn = ((Math.round(nr(g.turn)) % 4) + 4) % 4;
   out.tone = { ...own.tone, ...pick(g.tone, own.tone) };
@@ -526,7 +531,7 @@ function reportText(l = lang) {
     if (tone.gamma !== 1) out.push(t('rep_gamma', { v: num(tone.gamma, 2) }));
     if (tone.invert) out.push(t('rep_invert'));
     for (const n of g.notes.filter((k) => k.kind === 'zoom')) out.push(t('rep_zoom', { x: num(Math.abs(n.x2 - n.x) * 100, 0), y: num(Math.abs(n.y2 - n.y) * 100, 0) }));
-    if (laddersOf(g).length) out.push(t(g.method === 'line' ? 'rep_line' : 'rep_near')); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
+    if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? 'rep_near')); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
     if (stripsOf(g).length) out.push(t('rep_strips', { list: stripsOf(g).map((s) => `${num(s.a * 100, 0)}–${num(s.b * 100, 0)}${s.name ? ` (${Figure.plain(s.name)})` : ''}`).join(', ') }));
     out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
     const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = natural(g).filter((l) => !l.show);
@@ -546,7 +551,7 @@ function render() {
   $('start').hidden = !!g; $('work').hidden = $('history').hidden = !g; $('clear').disabled = !g;
   $('status').textContent = message?.[0] ? t(...message) : '';
   $('sources').replaceChildren(...TEXT[lang].sources.map(([name, url]) => el('li', {}, el('a', { href: url, target: '_blank', rel: 'noreferrer' }, name))));
-  if (!g) { drawStart(); layoutPanel(); if (tourAt >= 0) endTour(); return; }
+  if (!g) { drawStart(); layoutPanel(); recentPanel(); if (tourAt >= 0) endTour(); return; }
   document.body.dataset.kind = g.kind;
   $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   renderRack();
@@ -669,7 +674,7 @@ function lanesPanel(g) {
     up.disabled = !i; down.disabled = i === g.lanes.length - 1;
     return el('li', { className: l.show ? '' : 'off' }, check, el('b', {}, String(n)), name, el('label', { className: 'mini' }, lad, t('laneLadder')), up, down, button('×', t('laneRemove', { n }), () => change(() => { g.lanes.splice(i, 1); })));
   }));
-  if (step === 'lanes') { perLanePanel(g); bulkPanel(g); calcPanel(g); layoutPanel(); }
+  if (step === 'lanes') { perLanePanel(g); bulkPanel(g); calcPanel(g); layoutPanel(); assayPanels(g); namesPanel(g); }
   $('evenLanes').disabled = g.lanes.length < 3;
   $('allLanes').disabled = !g.lanes.length || (g.lanes.every((l) => l.show) && natural(g).every((l, i) => l === g.lanes[i]));
 }
@@ -692,16 +697,17 @@ function fillPanel(g) {
     name.onpaste = (e) => pasteNames(e, g, natural(g), i);
     return el('li', {}, el('b', {}, String(n)), pick, name);
   }));
+  assayPanels(g); namesPanel(g);
 }
 function verifyPanel(g) {
-  figurePanel(g); resultPanel(g); curvePanel(g);
+  figurePanel(g); resultPanel(g); curvePanel(g); assayPanels(g);
   const rows = S.gels.flatMap((k, i) => remarkList(k, true, S.gels.length > 1 ? String.fromCharCode(65 + i) + ': ' : ''));
   rows.push(el('li', { className: 'dim' }, t(S.gels.some((k) => k.lanes.some((l) => ['neg', 'pos'].includes(l.role))) ? 'see_limit' : 'see_noControls')));
   $('remarks').replaceChildren(...rows); nextPanel();
   $('verified').checked = verified === snapshot();
   allowSave();
 }
-function allowSave() { for (const id of ['savePng', 'saveTiff', 'saveSvg', 'savePdf', 'saveDocx', 'savePptx', 'copy', 'saveEach', 'saveAll']) $(id).disabled = step === 'verify' && !$('verified').checked; }
+function allowSave() { for (const id of ['savePng', 'saveTiff', 'saveSvg', 'savePdf', 'saveDocx', 'savePptx', 'savePptxSteps', 'saveXlsx', 'saveEln', 'copy', 'saveEach', 'saveAll']) $(id).disabled = step === 'verify' && !$('verified').checked; }
 function pasteNames(e, g, lanes, i) { // a list, one name per lane
   const list = (e.clipboardData?.getData('text') ?? '').replace(/\r/g, '').replace(/\n+$/, '').split(/[\n\t]/);
   if (list.length < 2) return;
@@ -709,7 +715,7 @@ function pasteNames(e, g, lanes, i) { // a list, one name per lane
   change(() => list.forEach((s, k) => { if (lanes[i + k]) lanes[i + k].name = s.trim(); }));
 }
 function bandsPanel(g) {
-  curvePanel(g); sizingPanel(g); $('formsBox').hidden = !g.lanes.some((l) => formsOf(g, l).length);
+  curvePanel(g); sizingPanel(g); assayPanels(g); $('formsBox').hidden = !g.lanes.some((l) => formsOf(g, l).length);
   const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
   options('ladder', ladderKinds(g), ladderValue(g, g.ladder));
   $('keepLadder').hidden = !g.picked || !['dna', 'protein'].includes(Ladders[g.ladder]?.kind) || recall('my-ladders', []).includes(g.ladder); // only on request: a wrong ladder in the list costs more names than a right one gains

@@ -1,1 +1,4 @@
-- Bij agarose meldt het programma minder vaak onterecht dat er te veel is geladen: op 42 nieuwe gels nog 1 keer op 277 lanen (was 3). Het vindt daar 8 van de 15 te vol geladen lanen (was 9).
+- Bewaar een vaste test met de naam en grootte van elke band, lees een verdunning of gradiënt-PCR af, en zoek op wat er mis kan zijn bij een PCR of eiwit.
+- Het programma kijkt het figuur na voor het opslaan: te kleine letters, tekst over elkaar, dubbele namen, een uitsnede door een band, en een foto of laan die twee keer is gebruikt.
+- Opslaan kan nu ook als Excel, als .eln voor een elektronisch labjournaal, en als PowerPoint waarin de lanen een voor een verschijnen. Bewaarde gels kun je doorzoeken.
+- Oefenen met herkennen wat er mis is, en een gel nabootsen met schuiven. De laatste vijf projecten blijven met foto in je browser; uitzetten kan op het startscherm.
