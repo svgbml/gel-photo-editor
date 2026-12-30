@@ -304,12 +304,17 @@ function findLanes(g, count) {
     for (let f; (f = at(other[0] - again.pitch)); ) other.unshift(f);
     for (let f; (f = at(other.at(-1) + again.pitch)); ) other.push(f);
   }
-  const xs = other.length ? Object.assign(other, { unsure: true }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
+  let xs = other.length ? Object.assign(other, { unsure: true }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
+  const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
+  const unsure = !!xs.unsure || alone || !count && dark && Calc.sparse(xs);
+  if (unsure && !count) { // the network for the lanes decides; they stay marked as uncertain, and the ladder is only certain if both give the same one
+    const seen = kept(`tracks ${flatKey(g, 0)} ${dark}`, () => Wells.tracks.find(viewOf(g), g.quad, dark));
+    if (seen.sure) xs = Object.assign([...seen], { other: xs.other ?? [...xs] });
+  }
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
   if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
-  const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
-  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure || alone || !count && dark && Calc.sparse(xs); // only a warning, the lanes stay
+  g.auto = JSON.stringify(g.lanes); g.unsure = unsure; // only a warning, the lanes stay
   return xs.length;
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
