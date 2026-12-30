@@ -17,13 +17,20 @@ Maakt van een gelfoto een figuur voor je labjournaal of verslag, voor agarosegel
 5. Kies per laan wat erin zit: monster, negatieve controle, positieve controle, leeg, of iets wat je zelf invult.
 6. Het programma zet de namen en de ladder erbij en snijdt de foto bij. Kijk het figuur en de meldingen na en sla het op.
 
-Wil je alles met de hand instellen, klik dan op *Alles zelf instellen*. Je krijgt dan zes tabbladen, van *Uitsnede* tot *Figuur*.
+Wil je alles met de hand instellen, klik dan op *Alles zelf instellen*. Je krijgt dan zeven tabbladen, van *Uitsnede* tot *Figuur*.
 
-Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
+Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met een rondleiding.
 
 ## Wat het kan
 
-- TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, en PNG, JPEG, WebP en BMP; een schermafdruk plakken met Ctrl+V
+- TIFF openen met 8, 16 of 32 bit, .scn van Bio-Rad Image Lab, .1sc van Bio-Rad Quantity One, PNG (ook met 16 bit), JPEG, WebP en BMP; een schermafdruk plakken met Ctrl+V
+- Een gelfoto uit een Word-, PowerPoint-, Excel- of PDF-bestand halen, of een foto maken met de camera, met een raster en een waarschuwing voor schittering
+- Kiezen welk beeld je gebruikt uit een TIFF met meer beelden
+- Meer belichtingen van dezelfde blot naast elkaar houden, met een voorstel voor de beste, en het signaal over de foto met de gekleurde ladder leggen
+- Een hele map nakijken: een lijst met welke gels goed lijken en welke je moet nakijken
+- Vooraf een pipetteerschema maken en dat later bij de foto invullen
+- Waarschuwen bij een schermafdruk, een foto uit een chat of document en een sterk samengeperste JPEG
+- Leren: een rondleiding, bij elke stap waarom die er is, getekende voorbeelden van problemen, oefenen met een getekende gel, en een lijst met adviezen voor de volgende gel
 - De gel opzoeken in de foto en rechtzetten; draaien, spiegelen en uitsnijden kan ook met de hand, en een schuin genomen foto corrigeer je via de vier hoeken
 - Een SDS-PAGE-gel die ondersteboven ligt vanzelf omdraaien, als de ladder daarna zeker is
 - Zwartpunt, witpunt, gamma, omkeren en ongelijke belichting corrigeren; bij een kleurenfoto kiest het de kleur met het meeste contrast
@@ -43,9 +50,28 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - Rijen boven de lanen, bijvoorbeeld met + en −, en groepsnamen over meer lanen; plakken uit Excel kan
 - Een ijklijn met vergelijking en R², tegen Rf als je de slots en het kleurstoffront aanwijst, op te slaan als PNG, SVG of CSV
 - Een bijlage als PDF met de hele, onbijgesneden foto, de laannamen, de laddermaten en de SHA-256 van het bestand, zoals [PLOS ONE](https://journals.plos.org/plosone/s/figures) vraagt
-- Meer gels in één figuur, met A, B, C
-- Opslaan als PNG, TIFF of SVG met de juiste maat in mm en dpi, of kopiëren naar Word
-- Een bijschrift en een verslag van alle bewerkingen
+- Kiezen wat voor gel het is: agarose, RNA, DNA in polyacrylamide, Southern, Northern, SDS-PAGE, native PAGE of western blot, met drie RNA-ladders. Op een native gel zet het geen massa's
+- Ongeknipt plasmide een eigen rol geven: de banden heten dan OC, L en SC en krijgen geen grootte. Bij RNA krijgen de twee sterkste banden de namen 28S en 18S, met hun verhouding
+- Kromme banden (smile) corrigeren in de groottes, zonder de foto te veranderen
+- Groottes berekenen tussen de twee dichtstbijzijnde ladderbanden of met een lijn door de hele ladder, met een marge (±)
+- Verwachte groottes uitrekenen: knippen met een van 72 restrictie-enzymen, een PCR-product uit een sequentie en twee primers, of de massa van een eiwit; en welk gelpercentage daarbij past
+- Lanen vergelijken, ook tussen gels: lichtkrommes over elkaar, een virtuele gel naast de echte, de som van de fragmenten tegen de grootte van het plasmide, een 1/0-tabel, een boom (Dice, UPGMA), lanen naast elkaar op grootte en gemiddeldes van herhalingen
+- Meer gels in één figuur, met A, B, C, of elke gel als los figuur in één ZIP
+- Banden, lanen, pijlen en teksten verslepen of met de pijltjes schuiven, met een vergrootglas; Delete haalt weg
+- Meer lanen tegelijk invullen, verplaatsen of gelijk verdelen, en namen naar een andere gel kopiëren
+- Zoomen met het muiswiel of twee vingers, volledig scherm, en een schuif tussen de foto met en zonder bewerking
+- Eigen ladders met een naam, en de gegevens van de vorige gel met één klik
+- Opslaan als PNG, TIFF, SVG of PDF met de juiste maat in mm en dpi, als Word-bestand met bijschrift, tabel en bewerkingen, of als PowerPoint-dia waarin elke naam een eigen tekstvak is; kopiëren naar Word kan ook
+- Alles in één ZIP: de originele foto's, het figuur, het project, de bewerkingen en de bandgroottes
+- Instellingen van een tijdschrift (zie *Maten van tijdschriften*), vier lettertypen, en eigen stijlen die je als bestand kunt delen
+- Alleen stroken van een gel tonen, zoals bij western blots gebruikelijk is, met een naam links; het bijschrift zegt dat de rest is weggelaten
+- Een deel van de gel vergroot ernaast zetten, met de factor erin
+- Tekens zoals \* en † bij een band, met de betekenis in het bijschrift; accolades, polen, slots, kleurstoffront en een pijl op de verwachte grootte naast de gel
+- Griekse letters, cursief, en hoger of lager geplaatste tekens
+- Op een naam of titel in het figuur klikken om hem te wijzigen
+- Witte letters zonder achtergrond, voor donkere dia's
+- Laddermaten weglaten uit het figuur, en een melding als er geen enkele maat bij staat
+- Een bijschrift, een zin voor de methode en een verslag van alle bewerkingen, in het Nederlands, Engels of allebei
 - Het werk opslaan als project en later verdergaan; de originele foto zit erin en verandert nooit
 - Vragen of je zeker weet dat je weggaat, als er werk is dat nog niet is opgeslagen
 
@@ -53,12 +79,45 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 
 Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de foto. Elke aanpassing geldt voor de hele gel. Laat je een laan weg of verplaats je er een, dan komt er altijd een lijn op die plek. Dat volgt de regels uit [Rossner en Yamada 2004](https://doi.org/10.1083/jcb.200406019) en van [Nature](https://www.nature.com/authors/policies/image.html).
 
+## Maten van tijdschriften
+
+Gelezen op 29 december 2026. Kijk altijd zelf na wat jouw tijdschrift vraagt.
+
+| Keuze | Breedte | Letters | Resolutie | Bron |
+|---|---|---|---|---|
+| Nature, 1 of 2 kolommen | 89 of 183 mm | 5 tot 7 pt, Arial of Helvetica | minstens 300 dpi | [Nature](https://www.nature.com/nature/for-authors/final-submission) |
+| JCB, volle breedte | hoogstens 175 mm | 8 pt | 600 dpi bij foto met tekst | [JCB](https://rupress.org/jcb/pages/fig-vid-guidelines) |
+| PLOS, tekstkolom of volle breedte | 132 of 190 mm | 8 tot 12 pt, Arial, Times of Symbol | 300 tot 600 dpi, TIFF of EPS | [PLOS Medicine](https://journals.plos.org/plosmedicine/s/figures) |
+
+## Waar de getallen vandaan komen
+
+| Wat | Bron |
+|---|---|
+| Percentage agarose | [Qiagen](https://www.qiagen.com/br/knowledge-and-support/knowledge-hub/bench-guide/plasmid/analyzing-dna/dna-analysis-using-analytical-gels) |
+| Percentage polyacrylamide voor DNA | [Thermo Fisher](https://commerce.thermofisher.com/in/en/home/references/ambion-tech-support/rna-electrophoresis-markers/general-articles/gel-electrophoresis-tables.html) |
+| Percentage SDS-PAGE, en waar kleurstoffen lopen | [Promega](https://webpages.charlotte.edu/~jweller2/pages/BINF8350f2011/BINF8350_Presentations/Promega_DyeMigrationAgarAcrylGels.pdf) |
+| RNA-ladders | [RiboRuler High Range](https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0013096_RiboRuler_HighRange_RNA_Ladder_UG.pdf), [RiboRuler Low Range](https://www.thermofisher.com/order/catalog/product/de/en/SM1831), [NEB Low Range ssRNA](https://www.neb.com/en-us/products/n0364-low-range-ssrna-ladder) |
+| 28S en 18S, ongeveer 2 op 1 bij heel RNA | [Thermo Fisher](https://www.thermofisher.com/br/en/home/references/ambion-tech-support/rna-isolation/tech-notes/is-your-rna-intact.html) |
+| Vormen van ongeknipt plasmide | [BiteSize Bio](https://bitesizebio.com/13524/how-to-identify-supercoils-nicks-and-circles-in-plasmid-preps/) |
+| Minstens 10% marge bij SDS-PAGE | [Bio-Rad](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf) |
+
+De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https://github.com/itsayellow/biorad1sc_doc); Bio-Rad heeft er zelf geen openbaar gemaakt. Het advies tegen JPEG en schermafdrukken komt van het [Journal of Cell Biology](https://rupress.org/jcb/pages/fig-vid-guidelines).
+
 ## Waar je op moet letten
 
 - **Controleer de ladder altijd.** Welke waarde bij welke band hoort is vaak niet zeker uit de foto af te leiden, zeker als er banden ontbreken of een andere ladder is gekozen. Met twee knoppen schuif je alle waarden een band op.
-- Een grootte is een schatting: een rechte lijn in de logaritme tussen de twee dichtstbijzijnde ladderbanden, afgerond op twee cijfers. Bij SDS-PAGE noemt Bio-Rad een [fout van ongeveer 10%](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf). Buiten de ladder geeft het programma geen getal, alleen groter of kleiner.
-- *Alle banden meten* mist vaak zwakke banden, en ook banden vlak bij de boven- en onderrand. Soms zet het een maat bij iets dat geen band is. Kijk elke meting na en haal weg wat niet klopt. De tabel noemt een band gevonden als de grootte minder dan ongeveer 15% afwijkt; die grens heeft Claude gekozen.
-- De ijklijn is een rechte lijn door de logaritme van de groottes. Aan de uiteinden van een ladder klopt die vaak niet; kies dan een kleiner bereik. De maten in het figuur komen niet uit deze lijn.
+- Een grootte is een schatting: een rechte lijn in de logaritme tussen de twee dichtstbijzijnde ladderbanden, afgerond op twee cijfers. Bij SDS-PAGE noemt Bio-Rad een [fout van ongeveer 10%](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf). Kies je de lijn door de hele ladder, dan staat dat in het bijschrift. Buiten de ladder geeft het programma geen getal, alleen groter of kleiner.
+- *Alle banden meten* mist vaak zwakke banden en zet soms een maat bij iets dat geen band is, zoals een stofje of een rand (zie *Waarop het is getest*). Kijk elke meting na en haal in de tabel weg wat niet klopt. De tabel noemt een band gevonden als de grootte minder dan ongeveer 15% afwijkt; die grens heeft Claude gekozen.
+- De ijklijn is een rechte lijn door de logaritme van de groottes. Aan de uiteinden van een ladder klopt die vaak niet; kies dan een kleiner bereik. De maten in het figuur komen alleen uit deze lijn als je dat kiest.
+- De marge (±) komt uit de ladder zelf: elke ladderband wordt voorspeld met de andere, en twee ladders in een gel worden met elkaar vergeleken. Fouten door zout, lading of een scheef monster zitten er niet in.
+- De namen OC, L, SC, 28S en 18S zijn een voorstel op volgorde en sterkte. Alleen een geknipte controle of een ladder voor supercoiled DNA maakt een vorm zeker.
+- Banden heten gelijk als de groottes minder dan 5% verschillen, en banden te dicht op elkaar als ze minder dan 1,5% van de gelhoogte schelen. Die grenzen heeft Claude gekozen; de eerste kun je aanpassen.
+- Een PCR-product verschijnt alleen als de laatste 15 letters van elke primer precies passen. Het zegt niets over de annealingtemperatuur.
+- De rekenhulp knipt op elke herkenningsplek en houdt geen rekening met methylering. DpnI knipt alleen gemethyleerd DNA.
+- *Lijkt goed* in de lijst van een map betekent alleen dat het programma nergens aan twijfelt. Kijk elke gel zelf na.
+- Leg je twee foto's over elkaar, dan moeten ze vanaf precies dezelfde plek zijn gemaakt. Het programma schuift ze niet op elkaar. Het bijschrift vermeldt dat het er twee zijn.
+- De beste belichting is de foto met het sterkste signaal zonder overbelichte plekken (hoogstens 0,05% van het kader). De waarschuwing voor JPEG komt onder kwaliteit 80. Beide grenzen heeft Claude gekozen.
+- Beveiligde PDF's gaan niet open. Beelden in een PDF met een kleurtabel worden overgeslagen; het programma zegt het als dat zo is.
 - Klopt het aantal lanen niet, vul het dan in. Tel alle slotjes mee, ook de lege: het programma zoekt dan de rij met precies dat aantal. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
 - Meldt het programma twee rijen slots, klik dan bij *Lanen* op *In twee gels splitsen* en controleer beide kaders. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
@@ -117,7 +176,19 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   Deze tabel is gemeten met 1.10.0.
 
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
-- Alle banden meten, de tabel, de ijklijn en de bijlage zijn alleen op de twee verzonnen gels getest. De pixels in de bijlage zijn daar gelijk aan die van het bestand.
+- Alle banden meten: op 20 echte labgels die niet zijn gebruikt om de grenzen te kiezen, is geteld wat de knop vindt in versie 1.12.0.
+
+  | | Agarose | SDS-PAGE |
+  |---|---|---|
+  | Duidelijke banden gemeten | 25 van 34 | 95 van 105 |
+  | Zwakke banden gemeten | 15 van 31 | 59 van 128 |
+  | Streep waar geen band is | 21 | 13 |
+- De restrictie-enzymen geven op willekeurige sequenties dezelfde knipplekken als Biopython (7.332 knipplekken; PmeI kwam daarin niet voor). De massa's van eiwitten schelen hoogstens 0,4 Da met ProtParam in Biopython.
+- De soorten gels, de smile-correctie, de marge, de namen van banden en het vergelijken van lanen zijn alleen op verzonnen gels getest.
+- De tabel, de ijklijn en de bijlage zijn alleen op de twee verzonnen gels getest. De pixels in de bijlage zijn daar gelijk aan die van het bestand.
+- .1sc: vijf voorbeeldbestanden uit [biorad1sc_reader](https://github.com/itsayellow/biorad1sc_reader) geven precies dezelfde pixels als de TIFF uit Image Lab, alleen omgekeerd: hier zijn de banden licht.
+- PNG met 16 bit, foto's uit Word, PowerPoint en PDF, meer belichtingen, een hele map en de oefengels zijn alleen met zelfgemaakte bestanden getest. De camera is alleen getest met het testbeeld van Chromium, niet met een echte telefoon.
+- De Word- en PowerPoint-bestanden zijn geopend in LibreOffice en niet in Microsoft Office.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
 - Versie 1.12.1 zoekt lanen en ladders nog net zo als 1.12.0. Alleen het bijsnijden verandert: loopt er een liniaal door de buitenste laan, dan blijft die vaker buiten beeld. Van 341 agarosegels worden er 33 kleiner bijgesneden, van 127 SDS-PAGE-gels geen; er valt geen aangewezen laan of ladderband af.
@@ -137,7 +208,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `read.js` rekent aan groottes, sequenties en vergelijkingen, `study.js` is het scherm daarvan, `sources.js` leest .1sc, PNG met 16 bit en foto's in andere bestanden, `photos.js` is het scherm daarvan, `learn.js` tekent de oefengels en `lessons.js` is het scherm om te leren, `office.js` schrijft Word en PowerPoint, `words.js` heeft de teksten bij de nieuwe onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
@@ -145,6 +216,11 @@ node build.js      # maakt dist/Gel-Photo-Editor.html
 node look.js       # schermafbeeldingen in beide talen (heeft Playwright nodig)
 node look-gel.js   # werkt het programma door in een echte browser (heeft Playwright nodig)
 node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opslaan
+node look-handy.js # hetzelfde voor kiezen, verslepen, zoomen en sneltoetsen
+node look-finish.js # hetzelfde voor stijlen, stroken, tekens, Word, PowerPoint en PDF
+node look-study.js  # hetzelfde voor soorten gels, groottes, sequenties en vergelijken
+node look-photos.js # hetzelfde voor documenten, belichtingen, camera, mappen en schema's
+node look-lessons.js # hetzelfde voor de rondleiding, voorbeelden en oefenen
 node look-extras.js # hetzelfde voor rijen, verwachte groottes, ijklijn en bijlage
 ```
 

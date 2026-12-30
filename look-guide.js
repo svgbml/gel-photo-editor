@@ -75,7 +75,7 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   const two = await page.locator('#figure').innerText(); for (const x of ['M1', 'M2', 'GeneRuler', 'Plus']) assert.ok(two.includes(x), x); assert.match(await page.inputValue('#caption'), /M1: GeneRuler 1 kb \(bp\); M2: GeneRuler 1 kb Plus \(bp\)/); await page.screenshot({ path: dir + 'guide-ladders.png' });
   await page.evaluate(() => { const g = gel(), l = g.lanes[5]; setRole(g, l, 'ladder'); l.key = 'neb1k'; l.marks = [{ y: 0.3, size: 3000 }, { y: 0.5, size: 1000 }]; render(); }); assert.ok((await page.locator('#figure').innerText()).includes('M3')); await page.screenshot({ path: dir + 'guide-ladders3.png' });
   // Keeps the choice between route and tabs, and the project file keeps what is in the lanes
-  await page.click('#mode'); assert.equal(await page.locator('#steps button').count(), 6); await page.click('#mode'); assert.equal(await page.evaluate(() => step), 'verify');
+  await page.click('#mode'); assert.equal(await page.locator('#steps button').count(), 7); await page.click('#mode'); assert.equal(await page.evaluate(() => step), 'verify');
   const [d] = await Promise.all([page.waitForEvent('download'), page.click('#saveProject')]); await d.saveAs(dir + 'guide.gelproject');
   const report = await page.inputValue('#report'); await page.reload(); await page.setInputFiles('#files', dir + 'guide.gelproject'); await page.waitForSelector('#work:not([hidden])');
   assert.equal(await page.inputValue('#report'), report); fs.unlinkSync(dir + 'guide.gelproject');

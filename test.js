@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'text']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'learn', 'text', 'words', 'read', 'sources', 'office']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -128,13 +128,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('more.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('more.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('every field has a name for a screen reader', () => {
@@ -578,3 +578,146 @@ test('the appendix PDF points to every object, and lanes and bands get their pla
   assert.ok(text.includes('/Title <feff00dc006e0061006c>')); assert.ok(text.includes('/Count 2'));
   const to = Calc.project([[20, 10], [80, 10], [80, 90], [20, 90]]); assert.ok(Math.abs(Extras.laneTop(to, 0.5, 100) - 0.5) < 1e-9 && Math.abs(Extras.bandSide(to, 0.5, true, 100, 100) - 0.5) < 1e-9);
 });
+
+test('a ZIP file opens in another program, with accents and double names', () => {
+  const dir = fs.mkdtempSync(`${require('node:os').tmpdir()}/gel-`), text = Buffer.from('één gel'), zip = Extras.zip([{ name: 'A gél.txt', data: text }, { name: 'A gél.txt', data: Buffer.alloc(3000, 7) }]);
+  assert.equal(Extras.crc(Buffer.from('123456789')), 0xcbf43926);
+  fs.writeFileSync(`${dir}/x.zip`, zip);
+  const out = execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist())); print(z.read(z.namelist()[0]).decode())', `${dir}/x.zip`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+  fs.rmSync(dir, { recursive: true });
+  assert.equal(out, 'A gél.txt|A gél 2.txt\néén gel\n');
+});
+
+test('signs in a text: italic, above and below the line, and nothing else', () => {
+  assert.deepEqual(Figure.parts('*lacZ*^+^ H~2~O').map((p) => [p.text, p.kind]), [['lacZ', 'i'], ['+', 'up'], [' H', ''], ['2', 'down'], ['O', '']]);
+  for (const s of ['5 * 3', 'a*b', '~', '* p < 0,05', '**']) assert.equal(Figure.plain(s), s);
+  assert.equal(Figure.plain('*lacZ*^+^'), 'lacZ+');
+});
+
+const small = (more) => ({ id: 'g1', image: 'data:,', ratio: 1, pieces: [{ a: 0, b: 1, lanes: [{ i: 0, x: 0.5, text: 'A' }] }], lanes: [], notes: [], ladders: [{ marks: [{ y: 0.2, text: '100' }, { y: 0.8, text: '10' }], side: 'left', name: 'L' }], unit: 'kDa', title: '', colour: '#000', light: false, ...more });
+const plainOpt = { width: 100, cols: 1, font: 8, angle: '0', letters: false, frame: true, sizes: true, face: 'arial' }, wide = (s, size) => s.length * size * 0.55;
+test('strips: only those heights are drawn, at the scale of the whole gel, and sizes outside them are left out', () => {
+  const all = Figure.build([small()], plainOpt, wide), some = Figure.build([small({ strips: [{ a: 0.7, b: 0.9, name: 'actine', i: 0 }] })], plainOpt, wide);
+  assert.ok(some.h < all.h * 0.5); assert.match(some.svg, />actine</); assert.match(some.svg, />10</); assert.doesNotMatch(some.svg, />100</);
+  const view = some.svg.match(/viewBox="0\.000 ([\d.]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number); assert.deepEqual(view, [700, 1000, 200]);
+});
+test('an enlarged area is as much larger in width as in height, and the factor stands in it', () => {
+  const f = Figure.build([small({ notes: [{ kind: 'zoom', x: 0.4, y: 0.4, x2: 0.6, y2: 0.5, text: '' }] })], plainOpt, wide), z = f.svg.match(/class="zoom" x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)" viewBox="\S+ \S+ (\S+) (\S+)"/).slice(1).map(Number);
+  assert.ok(Math.abs(z[0] / z[2] - z[1] / z[3]) < 1e-3 * z[0] / z[2] + 1e-3); assert.equal(f.info[0].big.length, 1); assert.match(f.svg, new RegExp(`>${f.info[0].big[0].toFixed(1).replace(/\.0$/, '')}×<`));
+});
+test('Word and PowerPoint files hold the texts, with special characters made safe', () => {
+  const read = (b) => new TextDecoder().decode(b);
+  const word = read(Office.docx([{ heading: 'A & B' }, { text: '*lacZ* <1>\nx' }, { rows: [['a', 'b'], ['1', '2']] }]));
+  assert.match(word, /A &amp; B/); assert.match(word, /<w:i\/><\/w:rPr><w:t xml:space="preserve">lacZ/); assert.match(word, /&lt;1&gt;/); assert.equal(word.match(/<w:tr>/g).length, 2);
+  const slide = read(Office.pptx({ w: 100, h: 50, images: {}, shapes: [{ kind: 'text', x: 10, y: 10, turn: -90, size: 3, anchor: 'middle', colour: '#000', runs: [{ text: 'P&Q' }] }] }, wide, {}));
+  assert.match(slide, /<a:t>P&amp;Q<\/a:t>/); assert.match(slide, /rot="16200000"/);
+});
+
+// ---------- reading a gel ----------
+const rungs = (sizes, a = 0.1, b = 0.9) => { const [hi, lo] = [Math.log(sizes[0]), Math.log(sizes.at(-1))]; return sizes.map((size) => ({ size, y: a + (hi - Math.log(size)) / (hi - lo) * (b - a) })); };
+test('a curved run is taken out of the size, and only of the size', () => {
+  const marks = rungs([10000, 5000, 2000, 1000, 500, 250]), smile = (x, y) => y - 0.2 * (x - 0.5) ** 2 * y / 0.8 * 1, at = marks[3].y; // the outer lanes run less far
+  const ladder = { x: 0.05, marks: marks.map((m) => ({ ...m, y: smile(0.05, m.y) })) }, points = [0.05, 0.3, 0.5, 0.7, 0.95].map((x) => ({ x, y: smile(x, 0.8) }));
+  const plain = Read.size([ladder], 0.5, at).size, better = Read.size([ladder], 0.5, at, { points }).size;
+  assert.ok(Math.abs(plain / 1000 - 1) > 0.05, `without: ${plain}`); close(better, 1000, 12);
+  assert.equal(Read.bend([{ x: 0.1, y: 0.5 }, { x: 0.1, y: 0.6 }, { x: 0.5, y: 0.5 }]), null, 'two places are no curve');
+  assert.deepEqual(Read.size([ladder], 0.5, at), Calc.sizeIn([ladder], 0.5, at), 'without choices nothing changes');
+});
+test('the line through all ladder bands, the margin, and two ladders that disagree', () => {
+  const marks = rungs([1000, 700, 500, 300, 100]); close(Read.size([{ x: 0, marks }], 0.5, 0.5, { method: 'line' }).size, Math.sqrt(1000 * 100), 1);
+  assert.equal(Read.size([{ x: 0, marks }], 0.5, 0.95, { method: 'line' }).limit, '<');
+  close(Read.spread(marks), 0, 1e-9); const bent = marks.map((m, i) => ({ ...m, y: m.y + (i === 2 ? 0.03 : 0) })); assert.ok(Read.spread(bent) > 0.03); assert.ok(Read.spread(bent, 'line') > 0.01); assert.equal(Read.spread(marks.slice(0, 3)), null, 'one band says nothing');
+  const other = marks.map((m) => ({ ...m, y: m.y + 0.06 })), s = Read.size([{ x: 0, marks }, { x: 1, marks: other }], 0.5, 0.5); assert.ok(s.apart > 0.1); close(Read.size([{ x: 0, marks }, { x: 1, marks }], 0.5, 0.5).apart, 0, 1e-9);
+  assert.deepEqual([57.3, 143, 0.62, 8.9, 17].map(Read.roughly), [60, 140, 0.6, 9, 17]);
+});
+test('digests: linear and circular, across the start, on both strands, and more enzymes', () => {
+  const fill = (n) => 'ACCTG'.repeat(n / 5), seq = fill(100) + 'GAATTC' + fill(200) + 'GGATCC' + fill(50);
+  assert.deepEqual(Read.digest(seq, ['EcoRI'], false).sizes, [261, 101]); assert.deepEqual(Read.digest(seq, ['EcoRI'], true).sizes, [362]);
+  assert.deepEqual(Read.digest(seq, ['EcoRI', 'BamHI'], true).sizes, [206, 156]); assert.deepEqual(Read.digest(seq, ['NotI'], true), { cuts: [], sizes: [362] });
+  assert.deepEqual(Read.cuts('TTC' + fill(20) + 'GAA', ['EcoRI'], true), [24], 'a site over the start'); assert.deepEqual(Read.cuts('TTC' + fill(20) + 'GAA', ['EcoRI'], false), []);
+  assert.deepEqual(Read.cuts(fill(20) + 'GGTCTC' + fill(20), ['BsaI'], false), [27]); assert.deepEqual(Read.cuts(fill(20) + 'GAGACC' + fill(20), ['BsaI'], false), [15]);
+  assert.equal(Read.enzyme('ecori-HF'), 'EcoRI'); assert.equal(Read.enzyme('EcoR1'), 'EcoRI'); assert.equal(Read.enzyme('nope'), undefined);
+  assert.deepEqual(Read.letters('>plasmid 1\nacg t\n10 ttt\n>two\nGGG'), { seq: 'ACGTTTT', several: true });
+});
+test('PCR: the size counts a tail on the primer, and a circular template goes past the start', () => {
+  let s = 7; const seq = Array.from({ length: 1000 }, () => 'ACGT'[(s = (s * 1103515245 + 12345) % 2147483648) >> 16 & 3]).join(''), one = seq.slice(100, 120), two = Read.reverse(seq.slice(480, 500));
+  assert.deepEqual(Read.pcr(seq, one, two, false).products.map((p) => p.size), [400]); assert.deepEqual(Read.pcr(seq, 'GGGGAATTC' + one, two, false).products.map((p) => p.size), [409]);
+  assert.deepEqual(Read.pcr(seq, two, one, false).products.map((p) => p.size), [400], 'the order does not matter');
+  const back = [seq.slice(900, 920), Read.reverse(seq.slice(80, 100))]; assert.deepEqual(Read.pcr(seq, ...back, false).products, []); assert.deepEqual(Read.pcr(seq, ...back, true).products.map((p) => p.size), [200]);
+  assert.deepEqual(Read.pcr(seq, one.slice(0, -1) + (one.at(-1) === 'A' ? 'C' : 'A'), two, false).products, [], 'the last letter must fit');
+});
+test('protein mass: ubiquitin, and letters that are no amino acid', () => { // UniProt P0CG48, residues 1 to 76: 8.565 kDa
+  close(Read.mass('MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG').kda, 8.565, 0.002); assert.deepEqual(Read.mass('MABZ').odd, ['B', 'Z']);
+});
+test('comparing lanes: shared bands, the Dice formula and the tree', () => {
+  const lanes = [[1000, 500, 300], [1010, 495], [2000, 150], [2030, 151, 990]], c = Read.classes(lanes, 0.05);
+  assert.deepEqual(c.map((k) => k.has.map(Number)), [[0, 0, 1, 1], [1, 1, 0, 1], [1, 1, 0, 0], [1, 0, 0, 0], [0, 0, 1, 1]]); close(Read.dice(c, 0, 1), 0.8, 1e-9); close(Read.dice(c, 2, 3), 0.8, 1e-9); close(Read.dice(c, 0, 2), 0, 1e-9);
+  const t = Read.tree(4, (i, j) => Read.dice(c, i, j)); assert.deepEqual([[...t.a.list].sort(), [...t.b.list].sort()], [[0, 1], [2, 3]]); close(t.at, (0 + 1 / 3 + 0 + 2 / 5) / 4, 1e-9);
+  assert.deepEqual(Read.mean([1, 2, 3]), { n: 3, mean: 2, sd: 1 }); assert.equal(Read.mean([4]).sd, null); assert.equal(Read.dice(Read.classes([[], []], 0.05), 0, 1), null);
+});
+test('the shadow of a dye: darker than the gel between the lanes, in most lanes', () => {
+  const h = 600, make = (f) => Float32Array.from({ length: h }, (_, y) => 0.2 + f(y / h)), hole = (y) => -0.08 * Math.exp(-(((y - 0.6) / 0.03) ** 2)), band = (at) => (y) => 0.6 * Math.exp(-(((y - at) / 0.006) ** 2)), gaps = [1, 2, 3, 4].map(() => make(() => 0));
+  const found = Read.shadows([0.3, 0.4, 0.5, 0.35].map((at) => make((y) => band(at)(y) + hole(y))), gaps); assert.equal(found.length, 1); close(found[0], 0.6, 0.01);
+  assert.deepEqual(Read.shadows([0.3, 0.4, 0.5, 0.35].map((at) => make(band(at))), gaps), [], 'the space between bands is no shadow');
+  assert.deepEqual(Read.shadows([0.3, 0.4, 0.5, 0.35].map((at, i) => make((y) => band(at)(y) + (i ? 0 : hole(y)))), gaps), [], 'one lane is not enough');
+});
+
+// ---------- where a photo comes from ----------
+const zlib = require('node:zlib'), cut = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+function png16(w, h, type, values, filter = 0, lace = 0) { // values: per row, per sample, 16 bits
+  const spp = { 0: 1, 2: 3, 4: 2, 6: 4 }[type], row = w * spp * 2, raw = Buffer.alloc((row + 1) * h), flat = Buffer.alloc(row * h); values.forEach((v, i) => flat.writeUInt16BE(v, i * 2));
+  for (let y = 0; y < h; y++) { raw[y * (row + 1)] = filter; for (let x = 0; x < row; x++) raw[y * (row + 1) + 1 + x] = flat[y * row + x] - (filter === 1 ? (x >= spp * 2 ? flat[y * row + x - spp * 2] : 0) : filter === 2 ? (y ? flat[(y - 1) * row + x] : 0) : 0); }
+  const part = (name, data) => { const b = Buffer.alloc(12 + data.length); b.writeUInt32BE(data.length); b.write(name, 4); data.copy(b, 8); return b; }, head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head.set([16, type, 0, 0, lace], 8); const z = zlib.deflateSync(raw);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('IDAT', z.subarray(0, 9)), part('IDAT', z.subarray(9)), part('IEND', Buffer.alloc(0))]);
+}
+test('16-bit PNG at full depth', async () => {
+  const v = [0, 65535, 258, 40000, 1, 513];
+  for (const f of [0, 1, 2]) { const r = await Sources.png16(cut(png16(3, 2, 0, v, f))); assert.deepEqual([r.w, r.h, r.channels, r.bits, [...r.data]], [3, 2, 1, 16, v]); }
+  assert.deepEqual([...(await Sources.png16(cut(png16(2, 1, 2, v, 1)))).data], v); assert.deepEqual([...(await Sources.png16(cut(png16(2, 1, 4, [500, 65535, 500, 0])))).data], [500, 65535], 'transparent is white');
+  assert.equal(await Sources.png16(cut(png16(3, 2, 0, v, 0, 1))), null); assert.deepEqual(Sources.hints('a.png', png16(3, 2, 0, v, 0, 1)), [['copyBits', {}]]); assert.equal(await Sources.png16(new ArrayBuffer(50)), null);
+  await assert.rejects(Sources.png16(cut(png16(3, 2, 0, v)).slice(0, 60)), { code: 'broken' });
+});
+test('.1sc of Quantity One: the picture is upside down in the file', () => {
+  const make = (size = '(2 x 3)', n = 12) => { const b = Buffer.alloc(400); b.writeUInt16LE(0xafaf); b.write('Intel Format', 32); b.write('Bio-Rad Scan File', 56); b.writeUInt32LE(220, 148); [[142, 1], [130, 1], [0, 0]].forEach(([type, long], i) => { b.writeUInt16LE(type, 160 + i * 20); b.writeUInt16LE(long, 162 + i * 20); }); b.writeUInt32LE(300, 188); b.writeUInt32LE(n, 192); b.write(`Number Of Pixels: ${size}`, 230); [1, 2, 3, 4, 5, 60000].forEach((v, i) => b.writeUInt16LE(v, 300 + i * 2)); return cut(b); };
+  assert.ok(Sources.is1sc(new Uint8Array(make()))); const r = Sources.read1sc(make()); assert.deepEqual([r.w, r.h, [...r.data]], [2, 3, [5, 60000, 3, 4, 1, 2]]);
+  assert.throws(() => Sources.read1sc(make('(2 x 4)')), { code: 'kind' }); assert.throws(() => Sources.read1sc(make().slice(0, 305)), { code: 'broken' }); assert.equal(Sources.is1sc(new Uint8Array(300)), false);
+});
+test('photos in Word and PowerPoint', async () => {
+  const zip = Extras.zip([['word/document.xml', 'x'], ['word/media/image10.png', 'ten'], ['word/media/image2.jpeg', 'two'], ['word/media/image3.emf', 'no'], ['other/media/image1.png', 'no']].map(([name, s]) => ({ name, data: Buffer.from(s) }))), r = await Sources.office(cut(zip));
+  assert.deepEqual(r.list.map((f) => [f.name, Buffer.from(f.bytes).toString()]), [['image2.jpeg', 'two'], ['image10.png', 'ten']]); assert.equal(r.other, 1); await assert.rejects(Sources.office(new ArrayBuffer(40)), { code: 'broken' });
+});
+test('photos in a PDF: JPEG as it is, pixels as TIFF with the same values', async () => {
+  const px = Buffer.from(Array.from({ length: 70 * 60 }, (_, i) => i * 7 % 256)), obj = (n, head, data) => Buffer.concat([Buffer.from(`${n} 0 obj\n<<${head}>>\nstream\r\n`), data, Buffer.from('\nendstream\nendobj\n')]), z = zlib.deflateSync(px), base = '/Type/XObject/Subtype/Image/Width 70/Height 60/BitsPerComponent 8';
+  const rows = Buffer.concat(Array.from({ length: 60 }, (_, y) => Buffer.concat([Buffer.from([0]), px.subarray(y * 70, y * 70 + 70)])));
+  const file = (extra = '') => Buffer.concat([Buffer.from('%PDF-1.5\n1 0 obj\n<</Type/Catalog>>\nendobj\n'), obj(2, `${base}/ColorSpace/DeviceGray/Filter/FlateDecode/SMask 5 0 R/Length 9 0 R`, z), Buffer.from(`9 0 obj\n${z.length}\nendobj\n`), obj(3, `${base}/Filter/DCTDecode/Length 5`, Buffer.from([255, 216, 1, 2, 3])), obj(4, `${base}/ColorSpace/DeviceGray/Filter[/FlateDecode]/DecodeParms<</Predictor 15/Columns 70>>/Length 1`, zlib.deflateSync(rows)), obj(5, `${base}/ColorSpace/DeviceGray/Filter/FlateDecode/Length ${z.length}`, z), obj(6, `${base}/ColorSpace[/Indexed/DeviceRGB 255 7 0 R]/Filter/FlateDecode/Length ${z.length}`, z), Buffer.from(extra)]);
+  const r = await Sources.pdf(cut(file())); assert.deepEqual(r.list.map((f) => f.name), ['1.tif', '2.jpg', '3.tif']); assert.equal(r.other, 1); assert.deepEqual([...r.list[1].bytes], [255, 216, 1, 2, 3]);
+  for (const i of [0, 2]) { const t = await Tiff.read(Tiff.open(cut(r.list[i].bytes)), 0); assert.deepEqual([t.w, t.h, t.channels], [70, 60, 1]); assert.ok(px.equals(Buffer.from(t.data))); }
+  await assert.rejects(Sources.pdf(cut(file('trailer <</Encrypt 8 0 R>>'))), { code: 'locked' });
+  const colour = Buffer.from(Array.from({ length: 24 }, (_, i) => i)), t = await Tiff.read(Tiff.open(cut(Sources.tiff(colour, 2, 2, 3, 16))), 0); assert.deepEqual([t.channels, t.bits, t.data[1]], [3, 16, 2 * 256 + 3]);
+});
+test('warnings about the quality of a copy', () => {
+  const jpeg = (step) => Uint8Array.from([255, 216, 255, 219, 0, 67, 0, ...Array(64).fill(step), 255, 218, 0, 2]); assert.equal(Sources.jpegQuality(jpeg(1)), 99); assert.ok(Sources.jpegQuality(jpeg(58)) === 50); assert.equal(Sources.jpegQuality(new Uint8Array(9)), null);
+  const keys = (name, b) => Sources.hints(name, b).map(([k]) => k); assert.deepEqual(keys('gel.jpg', jpeg(58)), ['copyJpeg']); assert.deepEqual(keys('gel.jpg', jpeg(1)), []); assert.deepEqual(keys('verslag.docx · image1.png'), ['copyDoc']); assert.deepEqual(keys('Schermafbeelding 2026.png'), ['copyScreen']); assert.deepEqual(keys('IMG-20260102-WA0003.jpg'), ['copyChat']); assert.deepEqual(keys('gel.tif'), []);
+});
+test('exposures: the strongest one without overexposed bands; and a signal over another photo', () => {
+  const plane = (k) => Float32Array.from({ length: 1000 }, (_, i) => Math.min(1, (i % 100 < 5 ? 0.6 : 0.05) * k)), list = [0.5, 1, 1.5, 3].map((k) => Sources.exposure(plane(k), false)); close(list[1].signal, 0.55, 1e-6); close(list[3].full, 0.05, 1e-9); assert.equal(Sources.bestExposure(list, 0.0005), 2); assert.equal(Sources.bestExposure([{ full: 0.3, signal: 1 }, { full: 0.1, signal: 1 }], 0.0005), 1);
+  const signal = { w: 100, h: 10, ch: 1, data: plane(1) }, under = { w: 50, h: 5, ch: 3, data: new Float32Array(750).fill(0.8) }, m = Sources.merge(under, signal, false); assert.deepEqual([m.w, m.h, m.ch], [100, 10, 3]); close(m.data[0], 0, 1e-6); close(m.data[60 * 3], 0.8, 1e-6);
+  const dark = Sources.merge({ ...under, data: under.data.map(() => 0.1) }, signal, false); close(dark.data[0], 1, 1e-6); close(dark.data[180], 0.1, 1e-6);
+});
+test('a lane layout made beforehand', () => {
+  assert.deepEqual(Sources.layout('M\nWT; 1500\nKO\t620\nNTC\n-\npos. controle; 800\n\n'), [['M', '', 'ladder'], ['WT', '1500', ''], ['KO', '620', ''], ['NTC', '', 'neg'], ['', '', 'empty'], ['pos. controle', '800', 'pos']].map(([name, expect, role]) => ({ name, expect, role }))); assert.deepEqual(Sources.layout(''), []);
+});
+
+// ---------- learning ----------
+test('drawn problem gels: every one has its text and advice, and shows what it says', () => {
+  for (const T of [TEXT.nl, TEXT.en]) for (const p of Learn.PROBLEMS) { assert.ok(T['prob_' + p] && T['probSee_' + p], p); if (p !== 'good') assert.ok(T.advice[Learn.ADVICE[p]], p); }
+  const seen = (name, lane) => { const { rgba, w, h } = Learn.draw(Learn.problem(name)), x = Math.round(Learn.laneX(lane, 6) * w); return Array.from({ length: h }, (_, y) => rgba[(y * w + x) * 4]); }, y = (bp) => Math.round(Example.dnaAt(bp) * 420), low = (a) => Math.max(...a.slice(60));
+  assert.ok(low(seen('good', 4)) < 60 && low(seen('good', 1)) > 150); assert.ok(seen('contamination', 4)[y(1500)] > 80); assert.ok(seen('spill', 3)[y(1500)] > 60); assert.ok(low(seen('none', 2)) < 60); assert.ok(low(seen('faint', 1)) < 60);
+  const wide = (a) => a.filter((v) => v > 100).length; assert.ok(wide(seen('overload', 1)) > 2 * wide(seen('good', 1))); assert.ok(seen('over', 1).filter((v) => v === 255).length > 5); assert.ok(seen('smear', 1)[y(3000)] > 90); const top = (a) => a.indexOf(Math.max(...a)); assert.ok(top(seen('smile', 2)) > top(seen('smile', 1)) + 5);
+});
+test('practice gels have answers that can be found, and the judging is right', () => {
+  for (let s = 1; s < 300; s++) { const g = Learn.puzzle(s * 7919), n = g.lanes.length, { sizes } = Ladders[g.ladder]; assert.ok(n >= 6 && n <= 10 && g.lanes[g.ladderLane].bands.length === sizes.length); for (const l of g.lanes) for (const [y] of l.bands) assert.ok(y > 0.1 && y < 0.95, `${s} ${y}`); for (const b of g.asked) { assert.ok(b.lane !== g.ladderLane && b.size > sizes.at(-1) && b.size < sizes[0], `${s} ${b.size}`); const marks = sizes.map((size, i) => ({ size, y: g.lanes[g.ladderLane].bands[i][0] })); assert.ok(Learn.judgeSize(Read.size([{ x: 0, marks }], 0.5, b.y).size, b.size), `${s}: ${b.size} can be read from the ladder`); } }
+  assert.deepEqual(Learn.puzzle(5), Learn.puzzle(5)); const at = [0, 1, 2, 3, 4, 5].map((i) => Learn.laneX(i, 6)); assert.deepEqual(Learn.judgeLanes(at, 6), { right: 6, wrong: 0, missed: 0 }); assert.deepEqual(Learn.judgeLanes([at[0], at[0] + 0.01, at[1] + 0.07], 6), { right: 1, wrong: 2, missed: 5 });
+  assert.deepEqual([540, 551, 0, null].map((v) => Learn.judgeSize(v, 500)), [true, false, false, false]);
+});
+test('every step says why it is there', () => { for (const T of [TEXT.nl, TEXT.en]) assert.deepEqual(Object.keys(T.why).sort(), ['bands', 'check', 'compare', 'crop', 'figure', 'fill', 'lanes', 'light', 'notes', 'verify']); });

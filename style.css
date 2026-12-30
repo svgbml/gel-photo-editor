@@ -49,7 +49,9 @@ input[type=checkbox], input[type=radio] { width:18px; height:18px; flex:none; ma
 #bar { display:flex; flex-wrap:wrap; gap:.5rem .9rem; align-items:center; padding:.5rem .9rem; background:var(--paper); border-bottom:1px solid var(--rule) }
 #bar .end { margin-left:auto }
 #bar select { width:auto }
-#status { flex:1 1 10rem; color:var(--dim); font-size:.92rem; overflow-wrap:anywhere }
+/* A long message hangs over the gel instead of pushing the page down. */
+.say { flex:1 1 10rem; position:relative; height:2.7rem }
+#status { position:absolute; inset:0 0 auto; min-height:100%; z-index:6; display:flex; align-items:center; max-width:none; color:var(--dim); background:var(--paper); font-size:.92rem; line-height:1.35; overflow-wrap:anywhere; border-radius:0 0 6px 6px }
 #update { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; padding:.6rem .9rem; background:var(--wash) }
 main { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto }
 
@@ -76,9 +78,25 @@ main { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto 
 #sheet { position:relative; margin:auto; flex:none }
 #photo { width:100%; height:100%; display:block }
 #overlay { position:absolute; inset:0; width:100%; height:100%; overflow:visible; cursor:crosshair }
-#overlay.grab, #overlay .handle { touch-action:none }
+#stage, #overlay { touch-action:pan-x pan-y }
+#overlay.grab, #overlay .handle, #overlay .grip { touch-action:none }
+.grip { stroke:transparent; stroke-width:14; fill:none; pointer-events:stroke; vector-effect:non-scaling-stroke; cursor:ns-resize } .grip.any { cursor:move }
+text.grip { fill:transparent; stroke:none; pointer-events:all }
+.grip:focus-visible { outline:none; stroke:var(--lamp); stroke-opacity:.45 }
+.picked.band { stroke:#fff; stroke-width:3 } .lane.picked rect:first-child { fill-opacity:.3; stroke-width:2.5; stroke-opacity:1 }
+#lens { position:fixed; z-index:8; pointer-events:none; border:2px solid var(--lamp); border-radius:50%; width:150px; height:150px }
+#split { flex:1 1 8rem; max-width:14rem }
+#table:fullscreen { background:var(--wall) }
+.last { text-align:left; font-size:.88rem }
+.thumbRow[draggable=true] { cursor:grab } .thumbRow.over { outline:2px dashed var(--act); outline-offset:2px }
+#noteList input { flex:1 }
 #figure { margin:auto; background:#fff }
-#figure svg { display:block }
+#figure { position:relative } #figure.clear { background:none }
+#figure > svg { display:block }
+#figure [data-e] { cursor:text } #figure [data-e]:hover { fill:var(--act) }
+#figure > input { position:absolute; min-height:34px; z-index:3 }
+#signs button { min-width:34px }
+#hideSizes { display:grid; grid-template-columns:repeat(3,1fr) }
 .shade { fill:#0e0d11; fill-opacity:.62; pointer-events:none }
 .frame { fill:transparent; stroke:var(--lamp); stroke-width:2; vector-effect:non-scaling-stroke; cursor:move }
 .guide { stroke:var(--lamp); stroke-opacity:.55; stroke-dasharray:4 5; vector-effect:non-scaling-stroke; pointer-events:none }
@@ -148,3 +166,35 @@ dialog form { margin-top:1rem; text-align:right }
   header .row { flex-wrap:nowrap; overflow-x:auto; max-width:100% }
   header .row > * { flex:none }
 }
+.drawing svg, .drawing canvas { display:block; width:100%; height:auto; background:#fff }
+#beside canvas { width:auto; max-width:100% }
+.aim[fill=none] { fill:none }
+#profileLanes button[aria-pressed=true], #besideLanes button[aria-pressed=true] { outline:2px solid var(--act) }
+
+/* opening photos */
+dialog.big { max-width:min(1100px,96vw) }
+dialog form.row { justify-content:flex-end; text-align:left }
+#pickList { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.7rem; margin:.8rem 0; max-height:60vh; overflow:auto }
+.card { display:flex; flex-direction:column; gap:.3rem; border:1px solid var(--rule); border-radius:8px; padding:.5rem; cursor:pointer; overflow-wrap:anywhere }
+.card:has(input:checked) { outline:3px solid var(--lamp) }
+.card canvas { width:100%; height:110px; object-fit:contain; background:#0e0d11 }
+#camView { position:relative; background:#0e0d11; border-radius:8px; overflow:hidden; line-height:0 }
+#camView video { width:100%; max-height:60vh; object-fit:fill }
+#camView svg { position:absolute; inset:0; width:100%; height:100% }
+#folderList td:nth-child(2) { overflow-wrap:anywhere }
+#folderList .look td:first-child, #exposures .best td:first-child { font-weight:600 }
+#folderList td { vertical-align:top; padding:.35rem .5rem }
+#layoutBox { text-align:left; max-width:460px; margin:0 }
+#layoutText { width:100% }
+
+/* learning */
+#galleryList { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:1.3rem }
+#galleryList section { scroll-margin-top:1rem } #galleryList p { margin:.4rem 0 }
+.learnt, #quizGel { width:100%; height:auto; border-radius:6px; display:block }
+#quizGel { max-width:760px; margin:.6rem auto; cursor:crosshair }
+#quizSaid { list-style:none; padding:0 } #quizSaid .ok::before { content:'✓ ' } #quizSaid .off::before { content:'✗ ' }
+#quizSizes input { width:7rem }
+#tour { position:fixed; left:1rem; bottom:1rem; z-index:5; width:min(400px,calc(100vw - 2rem)); padding:1rem; background:var(--paper); border:2px solid var(--act); border-radius:10px; box-shadow:0 8px 30px #0006 }
+#tour[hidden] { display:none } #tour p { margin:0 0 .6rem }
+.lit { outline:3px solid var(--lamp); outline-offset:4px; border-radius:6px }
+#nextList p { margin:.2rem 0 .6rem }

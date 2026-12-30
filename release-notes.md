@@ -1,1 +1,4 @@
-- SDS-PAGE: liggen de gevonden lanen verder uit elkaar dan slots normaal liggen, dan vraagt het programma je de lanen na te kijken. Vaak is er dan een laan gemist.
+- Gel lezen: alle banden in één keer meten, een verwachte grootte per laan, een ijklijn, meer soorten gels en lanen vergelijken. Kijk elke gemeten band na: zwakke banden worden vaak gemist en sommige strepen zijn geen band.
+- Openen en opslaan: .1sc, 16-bit PNG, foto's uit Word, PowerPoint, Excel en PDF, en een hele map nakijken. Het figuur gaat ook naar Word, PowerPoint, PDF of ZIP, met rijen boven de lanen en een bijlage met de onbewerkte foto.
+- Makkelijker werken: banden en lanen verslepen, zoomen met het muiswiel, sneltoetsen en een waarschuwing voor je werk verloren gaat.
+- Leren: een rondleiding, uitleg bij elke stap, voorbeelden van mislukte gels en oefenen met een getekende gel.
