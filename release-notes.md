@@ -1,4 +1,3 @@
-- Een gel die op zijn kant in de foto ligt, wordt bij het openen rechtop gezet als de slots dat duidelijk laten zien.
-- Een smal kader om een paar donkere lanen wordt vaker herkend: op 99 openbare SDS-PAGE-gels kloppen alle lanen nu bij 69 (was 60); geen enkele gel werd slechter.
-- Past geen enkele ladder goed, dan wijst het programma bij agarose toch vaker de ladderlaan aan. Er komen dan nog geen maten bij: jij kiest de ladder.
-- Een eiwitgel met de slots duidelijk bovenaan wordt niet meer ten onrechte op zijn kop gedraaid.
+- Eindigt het gevonden kader net binnen de buitenste laan van een eiwitgel, vaak de ladder, dan wordt het nu vanzelf breder. Een kader dat je zelf hebt verschoven, blijft staan.
+- Een laan met duidelijke banden naast de rij slots wordt bij eiwitgels niet meer overgeslagen.
+- Op 99 openbare SDS-PAGE-gels kloppen alle lanen nu bij 73 (was 69); geen gel die goed was werd slechter.
