@@ -199,7 +199,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     await go('bands'); await page.click('summary[data-t=myLadders]');
     const ticked = () => page.locator('#myLadders input:checked').count(), box = (k) => page.locator(`#myLadders input[value=${k}]`);
     assert.equal(await ticked(), 0); assert.equal(await page.locator('#myLadders input').count(), await page.evaluate(() => Object.values(Ladders).filter((l) => l.kind !== 'rna').length));
-    const own = () => page.evaluate(() => { const real = Calc.which, seen = {}; Calc.which = (list, ladders, c) => { for (const k in ladders) if (ladders[k].own) seen[k] = 1; return real(list, ladders, c); }; const keep = JSON.stringify(gel()), g = gel(); g.chosen = g.picked = false; guessLadder(g); Calc.which = real; Object.assign(g, JSON.parse(keep)); return Object.keys(seen).sort(); });
+    const own = () => page.evaluate(() => { const real = Calc.which, blue = Calc.isBlue, seen = {}; Calc.isBlue = () => false; /* a blue gel only asks for protein ladders */ Calc.which = (list, ladders, c) => { for (const k in ladders) if (ladders[k].own) seen[k] = 1; return real(list, ladders, c); }; const keep = JSON.stringify(gel()), g = gel(); g.chosen = g.picked = false; guessLadder(g); Calc.which = real; Calc.isBlue = blue; Object.assign(g, JSON.parse(keep)); return Object.keys(seen).sort(); });
     await page.evaluate(() => { remember('ladder-dna', 'neb100'); remember('ladder-protein', 'pp'); }); assert.deepEqual(await own(), ['pp'], 'one DNA ladder chosen before gives no lead');
     const lanes = () => page.evaluate(() => { const g = gel(); return JSON.stringify([g.ladder, g.lanes]); });
     await page.evaluate(() => { gel().picked = true; }); const before = await lanes();
