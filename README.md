@@ -35,7 +35,8 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - De naam van de ladder boven de maten zetten, en meer dan één soort ladder in een gel aan
 - Per laan melden wat er mis lijkt: te veel geladen, een smeer (alleen DNA), een band in een lege laan of negatieve controle, of geen band in een positieve controle. Bij de meeste meldingen staan een mogelijke oorzaak, hoe je het voorkomt en de bron
 - Dertien DNA- en eiwitladders, of je eigen ladder, en de grootte van een band schatten
-- Aanvinken welke ladders je lab gebruikt; lijken twee ladders op elkaar, dan kiest het programma eerst uit deze
+- Aanvinken welke ladders je lab gebruikt; lijken twee ladders op elkaar, dan kiest het programma eerst uit deze. Een ladder die je zelf kiest, zet je daar met één klik bij
+- Herkent het programma één ladder, dan zoekt het daarmee ook andere soorten ladders in dezelfde DNA-gel
 - Pijlen, tekst en kaders
 - Meer gels in één figuur, met A, B, C
 - Opslaan als PNG, TIFF of SVG met de juiste maat in mm en dpi, of kopiëren naar Word

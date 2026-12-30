@@ -193,7 +193,14 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     assert.equal(await page.evaluate(() => document.activeElement.value), 'neb1k', 'the tick box keeps the focus');
     assert.deepEqual(await own(), ['neb100', 'neb1k', 'pp']); await box('pr').check(); assert.deepEqual(await own(), ['neb100', 'neb1k', 'pr'], 'ticks go before the last choice');
     await page.locator('#myLadders').scrollIntoViewIfNeeded(); await page.screenshot({ path: dir + 'walk-my-ladders.png' });
-    for (const k of ['neb100', 'neb1k', 'pr']) await box(k).uncheck(); assert.equal(await ticked(), 0); await page.evaluate(([, dna, protein]) => { gel().picked = false; remember('ladder-dna', dna); remember('ladder-protein', protein); }, was); await go(was[0]);
+    for (const k of ['neb100', 'neb1k', 'pr']) await box(k).uncheck(); assert.equal(await ticked(), 0);
+    { // a ladder the user picked can be kept with one click; without that click nothing is remembered
+      const keep = await page.evaluate(() => { gel().picked = false; render(); return JSON.stringify([gel(), lang]); }), mine = () => page.evaluate(() => recall('my-ladders', [])); assert.ok(await page.isHidden('#keepLadder'), 'nothing picked yet');
+      const key = await page.evaluate(() => [...$('ladder').options].map((o) => o.value).find((v) => Ladders[v] && v !== gel().ladder)); await page.selectOption('#ladder', key);
+      assert.ok(await page.isVisible('#keepLadder')); assert.deepEqual(await mine(), []); await page.click('#keepLadder'); assert.deepEqual(await mine(), [key]); assert.equal(await ticked(), 1);
+      assert.ok(await page.isHidden('#keepLadder')); assert.equal(await page.evaluate(() => document.activeElement.id), 'ladder'); await box(key).uncheck(); assert.ok(await page.isVisible('#keepLadder'), 'it can be undone');
+      await page.evaluate((old) => { Object.assign(gel(), JSON.parse(old)[0]); render(); }, keep);
+    } await page.evaluate(([, dna, protein]) => { gel().picked = false; remember('ladder-dna', dna); remember('ladder-protein', protein); }, was); await go(was[0]);
   }
   await page.evaluate(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); g.upside = true; render(); }); assert.ok(await page.locator('#upside').isVisible()); await page.screenshot({ path: dir + 'walk-upside.png' });
   await page.evaluate(() => { const g = gel(); g.upside = false; g.others = ['pp']; for (const l of g.lanes) l.marks = []; render(); }); await go('bands'); assert.match(await page.innerText('#ladderNote'), /niet.*zeker|zeker is het niet/); assert.equal(await page.locator('#marks select').count(), 0, 'no sizes while it is not certain');

@@ -629,6 +629,7 @@ function pasteNames(e, g, lanes, i) { // a list, one name per lane
 function bandsPanel(g) {
   const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
   options('ladder', ladderKinds(g), g.ladder);
+  $('keepLadder').hidden = !g.picked || !Ladders[g.ladder] || recall('my-ladders', []).includes(g.ladder); // only on request: a wrong ladder in the list costs more names than a right one gains
   $('myLadders').replaceChildren(...['dna', 'protein'].map((kind) => el('fieldset', {}, el('legend', {}, t(kind === 'dna' ? 'kindDna' : 'kindProtein')), ...Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => {
     const check = el('input', { type: 'checkbox', value: k, checked: recall('my-ladders', []).includes(k) });
     return el('label', { className: 'check' }, check, el('span', {}, l.name));
@@ -944,6 +945,7 @@ $('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null
 $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => findLanes(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
 $('ladder').onchange = () => { const g = gel(); remember('ladder-' + g.kind, $('ladder').value); change(() => { g.ladder = $('ladder').value; g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); };
+$('keepLadder').onclick = () => { const g = gel(); remember('my-ladders', [...recall('my-ladders', []), g.ladder]); render(); say('ladderKept', { name: ladderName(g) }); $('ladder').focus(); };
 $('myLadders').onchange = (e) => {
   const at = e.target.value;
   remember('my-ladders', [...$('myLadders').querySelectorAll('input:checked')].map((c) => c.value));
