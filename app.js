@@ -275,15 +275,16 @@ function findLanes(g, count) {
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
   if (!found.unsure && found.length >= inside.length && loud > (dark ? 0 : 1)) inside.length = 0; // lanes that are not certain themselves, or fewer than the wells, prove nothing
   // The wells are not certain: a second network looks once more. If the lanes are not certain either, its row counts, and stays marked as uncertain.
-  const agree = (row) => { const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)); return strong.filter((f) => row.some((x) => Math.abs(f - x) < row.pitch * 0.25)).length >= strong.length * 0.7; }; // most lanes with clear bands must lie on the row
-  const again = !count && !wells.sure ? kept(`plain ${flatKey(g, 0)}`, () => Wells.find(viewOf(g), g.quad, false, Wells.plain)) : [], other = found.unsure && again.sure && agree(again) ? again.filter((x) => x > 0 && x < 1) : [];
+  const agree = (row, part = 0.7) => { const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)); return strong.filter((f) => row.some((x) => Math.abs(f - x) < row.pitch * 0.25)).length >= strong.length * part; }; // most lanes with clear bands must lie on the row
+  // With dark bands that row also counts if the lanes have clearly another step: then more than half of the clear ones on the row is enough, and the ladder is only certain if both give the same one.
+  const again = !count && !wells.sure ? kept(`plain ${flatKey(g, 0)}`, () => Wells.find(viewOf(g), g.quad, false, Wells.plain)) : [], apart = dark && again.sure && Wells.apart(found, again.pitch), other = again.sure && (found.unsure && agree(again) || apart && agree(again, 0.51)) ? again.filter((x) => x > 0 && x < 1) : [];
   // With dark bands that row can miss a lane at the side: a lane with clear bands that lies one step further belongs to it.
   if (other.length && dark) {
     const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)), at = (x) => strong.find((f) => Math.abs(f - x) < again.pitch * Calc.K.nextTo && Math.min(f, 1 - f) > again.pitch / 2); // half a step from the edge there is no room for a lane
     for (let f; (f = at(other[0] - again.pitch)); ) other.unshift(f);
     for (let f; (f = at(other.at(-1) + again.pitch)); ) other.push(f);
   }
-  const xs = other.length ? Object.assign(other, { unsure: true }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
+  const xs = other.length ? Object.assign(other, { unsure: true }, apart && { other: [...found] }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
   if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
