@@ -35,7 +35,8 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld.
 - De naam van de ladder boven de maten zetten, en meer dan één soort ladder in een gel aan
 - Per laan melden wat er mis lijkt: te veel geladen, een smeer (alleen DNA), een band in een lege laan of negatieve controle, of geen band in een positieve controle. Bij de meeste meldingen staan een mogelijke oorzaak, hoe je het voorkomt en de bron
 - Dertien DNA- en eiwitladders, of je eigen ladder, en de grootte van een band schatten
-- Aanvinken welke ladders je lab gebruikt; lijken twee ladders op elkaar, dan kiest het programma eerst uit deze
+- Aanvinken welke ladders je lab gebruikt; lijken twee ladders op elkaar, dan kiest het programma eerst uit deze. Een ladder die je zelf kiest, zet je daar met één klik bij
+- Herkent het programma één ladder, dan zoekt het daarmee ook andere soorten ladders in dezelfde DNA-gel
 - Pijlen, tekst en kaders
 - Meer gels in één figuur, met A, B, C
 - Opslaan als PNG, TIFF of SVG met de juiste maat in mm en dpi, of kopiëren naar Word
@@ -51,7 +52,7 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
 
 - **Controleer de ladder altijd.** Welke waarde bij welke band hoort is vaak niet zeker uit de foto af te leiden, zeker als er banden ontbreken of een andere ladder is gekozen. Met twee knoppen schuif je alle waarden een band op.
 - Een grootte is een schatting: een rechte lijn in de logaritme tussen de twee dichtstbijzijnde ladderbanden, afgerond op twee cijfers. Bij SDS-PAGE noemt Bio-Rad een [fout van ongeveer 10%](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf). Buiten de ladder geeft het programma geen getal, alleen groter of kleiner.
-- Klopt het aantal lanen niet, vul het dan in. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
+- Klopt het aantal lanen niet, vul het dan in. Tel alle slotjes mee, ook de lege: het programma zoekt dan de rij met precies dat aantal. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
 - Meldt het programma twee rijen slots, klik dan bij *Lanen* op *In twee gels splitsen* en controleer beide kaders. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
 - Wil je banden meten (densitometrie), gebruik dan [Blotmeter](https://github.com/svgbml/western-blot-measurer) op de originele foto, niet op dit figuur.
@@ -84,6 +85,17 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   Bij twee SDS-PAGE-gels die al fout waren, vindt 1.11.0 minder lanen dan 1.10.0. Beide krijgen een waarschuwing.
 
   Bij SDS-PAGE is dus ongeveer 3 op de 10 gels niet helemaal goed. In versie 1.9.0 klopte daar ook ruim een kwart van de ingevulde laddermaten niet (68 van 261), vooral als het programma de verkeerde ladder kiest. Kies daar altijd zelf je ladder, of vink bij Mijn ladders aan welke je lab gebruikt.
+- Versie 1.12.0 zoekt de lanen vanzelf nog net zo als 1.11.0; de tabellen hierboven veranderen niet. Wel anders, op gels waarmee ook keuzes zijn gemaakt:
+
+  | | 1.11.0 | 1.12.0 |
+  |---|---|---|
+  | Rij slots goed na zelf tellen van alle slots, agarose | 175 van 292 gels | 284 |
+  | Hetzelfde, SDS-PAGE | 74 van 127 gels | 98 |
+  | Ladderlanen met de juiste naam, 185 agarosegels | 94 van 188 | 104 |
+  | Ladderlanen met een verkeerde naam, dezelfde gels | 1 | 1 |
+
+  Tel je alleen de gevulde lanen, dan gaat het bij de meeste gels nog mis (goed bij 123 van 255 agarosegels en 35 van 123 SDS-PAGE-gels).
+- Banden zonder naam: in 46 gels heeft Claude eerst zelf de banden aangewezen. In de 26 gels waarmee de grens is gekozen, daalde het aantal onterechte banden van 34 naar 20 (agarose) en van 3 naar 0 (SDS-PAGE). In 20 nieuwe gels was de winst klein: van 16 naar 15 en van 12 naar 8. Daar verdwenen bij SDS-PAGE ook 1 duidelijke en 2 zwakke banden. Van de duidelijke banden ziet het programma er in de eerste 26 gels 54 van 65 (agarose) en 95 van 198 (SDS-PAGE).
 - Een ladderlaan die nog niet als ladder is aangewezen, krijgt soms de melding dat er te veel is geladen. Die verdwijnt als je de laan als ladder aanwijst.
 - Meldingen over wat er mis is: Claude heeft 60 echte gels per laan op het oog beoordeeld. Met 40 daarvan zijn de grenzen ingesteld, de andere 20 zijn één keer getest. Twijfelgevallen telden niet mee.
 
@@ -95,10 +107,12 @@ Het programma heeft geen gum, kloonstempel of helderheid voor een deel van de fo
   | Band gezien in een lege laan, agarose | | 8 van 51 lanen |
   | Band gezien in een lege laan, SDS-PAGE | | 2 van 21 lanen |
 
+  Deze tabel is gemeten met 1.10.0.
+
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
 - Strak bijsnijden: op 60 agarosegels en 34 SDS-PAGE-gels viel geen nagekeken laan of ladderband buiten het kader. Van de meeste monsterlanen zijn de banden niet stuk voor stuk nagekeken.
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
-- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0 en 1.12.0. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
