@@ -8,16 +8,11 @@ const sizeList = (text) => String(text ?? '').split(/[\s;/]+|,(?!\d)/).map(Kit.n
 const wantsOf = (g, l) => (l.ladder || l.role === 'empty' || (l.role === 'neg' && !l.expect) ? [] : sizeList(l.expect || g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)));
 const nearTo = (size, want) => !!size && !size.limit && Math.abs(Math.log(size.size / want)) < 0.15;
 const sizeWords = (g, s) => (s ? (s.limit || '') + show(g, s.limit ? s.size : Calc.round(s.size)) : '?');
-// Between two strong bands the search for fine bands can see one that is not there. A real band also stands out in the light of the lane itself.
-const realBands = (g, l) => {
-  const p = profileOf(g, l), h = p.length, s = Calc.smooth(Calc.smooth(p, h / 1000), h / 1000), reach = Math.max(1, Math.round(h * 0.004));
-  return bandsIn(g, l).filter((b) => { let at = Math.round(b.y * h - 0.5); for (let y = Math.max(0, at - reach), end = Math.min(h - 1, at + reach); y <= end; y++) if (s[y] > s[at]) at = y; return Calc.rise(s, at) > b.rise * 0.15; });
-};
 // The bands of a lane: those the user marked, or else those the program sees.
 function foundIn(g, l) {
   if (l.marks.length) return [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ mark: m, size: Calc.sizeIn(laddersOf(g), l.x, m.y) }));
   const w = wideOf(g);
-  return realBands(w, w.lanes[g.lanes.indexOf(l)]);
+  return bandsIn(w, w.lanes[g.lanes.indexOf(l)]);
 }
 function verdictOf(g, l, bands = foundIn(g, l)) {
   const want = wantsOf(g, l), extra = bands.filter((b) => !want.some((x) => nearTo(b.size, x))).length;
@@ -45,7 +40,7 @@ function saveResults() {
 // ---------- measure all bands ----------
 // Bands are looked for in the frame from before the crop, because the wells and the edges are needed to judge them.
 function measureAll(g) {
-  const w = wideOf(g), from = Calc.project(w.quad), to = Calc.project(g.quad), list = w.lanes.map((l) => (l.ladder || !l.show || l.role === 'empty' ? [] : realBands(w, l).map((b) => (w === g ? b.y : to.back(...from(l.x, b.y))[1]))));
+  const w = wideOf(g), from = Calc.project(w.quad), to = Calc.project(g.quad), list = w.lanes.map((l) => (l.ladder || !l.show || l.role === 'empty' ? [] : bandsIn(w, l, true).map((b) => (w === g ? b.y : to.back(...from(l.x, b.y))[1]))));
   let n = 0;
   g.lanes.forEach((l, i) => { for (const y of list[i]) if (y > 0 && y < 1 && !l.marks.some((m) => Math.abs(m.y - y) < 0.012)) { l.marks.push({ y }); n++; } });
   return n;
