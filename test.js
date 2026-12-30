@@ -486,6 +486,10 @@ test('cropping to the lanes and bands: nothing with a band goes, empty gel does'
   const touching = draw(440); for (let y = 650; y < 670; y++) for (let x = 100; x < 480; x++) touching.grey[y * w + x] = 0.9;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y < 600) touching.grey[y * w + x] = 0.2 + (touching.grey[y * w + x] - 0.2) * 0.05;
   assert.ok(Calc.tight(touching, false, xs, 0.12)[3] > 670 / h, 'strong bands that touch each other are no edge of the gel');
+  const long = draw(440); for (let y = 10; y < h; y++) for (let x = 153; x < (y % 80 < 40 ? 200 : 180); x++) if (y % 40 < 4) long.grey[y * w + x] = 0.95;
+  assert.ok(Calc.tight(long, false, xs, 0.12)[3] < 0.68, 'nor is a ruler with marks across the lane');
+  for (let y = 660; y < 668; y++) for (let x = 153; x < 207; x++) long.grey[y * w + x] = 0.95;
+  assert.ok(Calc.tight(long, false, xs, 0.12)[3] > 0.83, 'but a band between the marks counts');
   const dusty = draw(440); for (let y = 700; y < 708; y++) for (let x = 320; x < 330; x++) dusty.grey[y * w + x] = 1;
   assert.ok(Calc.tight(dusty, false, xs, 0.12)[3] < 0.68, 'nor is a speck of dust a band');
   const full = draw(440); for (let y = 200; y < h - 60; y++) for (let x = 153; x < 207; x++) if (y % 40 < 4) full.grey[y * w + x] = 0.6;

@@ -403,9 +403,16 @@ const Calc = {
     for (const d of [-1, 1]) for (let x; (x = (d < 0 ? all[0] : all.at(-1)) + d * gap) > 0 && x < 1 && bands([...all, x].sort((a, b) => a - b), x, beside).length;) d < 0 ? all.unshift(x) : all.push(x); // bands beside the outer lane: a lane that was not found
     // A band is seen in at least two of three narrow strips of its lane, a speck of dust in one. An outer lane with marks from top to bottom, also above the wells, has a ruler in it: there all three.
     const ruler = (x) => { const at = new Set(lines(all, x).map((p) => Math.floor(p.y * 10))); return at.size > 9 || at.size === 9 && at.has(0) && at.has(9); }, need = all.map((x, i) => (i && i < all.length - 1 || !ruler(x) ? 2 : 3));
+    // Marks at even distances over the whole height are the ruler itself, also where they run across the lane. Half the distance fits as well, so the largest one that fits counts.
+    const even = (ys, p) => { let c = 0, s = 0; for (const y of ys) { c += Math.cos(2 * Math.PI * y / p); s += Math.sin(2 * Math.PI * y / p); } return { p, fit: Math.hypot(c, s) / ys.length, at: Math.atan2(s, c) / 2 / Math.PI }; };
+    const ticks = all.map((x, i) => {
+      if (need[i] < 3) return () => false;
+      const ys = lines(all, x).map((p) => p.y), tries = Array.from({ length: 188 }, (_, k) => even(ys, 0.13 * 0.99 ** k)), top = Math.max(...tries.map((q) => q.fit)), first = tries.find((q) => q.fit > top - 0.1).p, best = tries.filter((q) => q.p <= first && q.p > first * 0.9).reduce((a, b) => (b.fit > a.fit ? b : a));
+      return (y) => top > 0.6 && Math.abs(y / best.p - best.at - Math.round(y / best.p - best.at)) < 0.2;
+    });
     const wide = (x, y) => [-0.2, 0, 0.2].filter((d) => beam(x + d * gap)?.some((q) => Math.abs(q.y - y) < 0.012 && q.rise > weak * most * 0.5)).length;
     const faint = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(all, x)), K.faintest).filter((p) => p.y < K.foot && p.rise > weak * most && wide(x, p.y) > 1).map((p) => p.y);
-    const ys = [...all.flatMap((x, i) => bands(all, x, weak).filter((y) => wide(x, y) >= need[i])), ...ladders.flatMap(faint)];
+    const ys = [...all.flatMap((x, i) => bands(all, x, weak).filter((y) => wide(x, y) >= need[i] && !ticks[i](y))), ...ladders.flatMap(faint)];
     return [Math.max(0, all[0] - gap * 0.6), wells === null ? 0 : Calc.clamp(Math.min(wells, ...all.flatMap((x) => bands(all, x, strong))) - 1.4 * K.spare, 0, 1), Math.min(1, all.at(-1) + gap * 0.6), ys.length ? Math.min(1, Math.max(...ys) + K.spare) : 1];
   },
   // Which part of two rows of lanes has the same places, from 0 to 1: the lower of the two ways round.
