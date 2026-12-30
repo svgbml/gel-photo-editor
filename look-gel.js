@@ -51,6 +51,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   assert.equal(await page.inputValue('#laneList li:nth-child(7) input[type=text]'), 'K4');
   await go('bands');
   assert.equal(await page.locator('#marks select').count(), 28);
+  { const [usual, weak] = await page.evaluate(() => [false, true].map((w) => gel().lanes.map((l) => bandsIn(gel(), l, w).map((b) => b.y)))); assert.ok(usual.flat().length > 20 && usual.every((ys, i) => ys.every((y) => weak[i].includes(y))), 'measuring weak bands too loses none of the others'); }
   const lane = async (n) => page.evaluate((k) => gel().lanes[k].x, n - 1);
   await page.mouse.click(...await at(await lane(2), Example.dnaAt(1480) + 0.012)); // a little beside the band
   assert.match(await page.innerText('#marks tr:nth-child(16)'), /2 · WT\s+1\.500 bp/);

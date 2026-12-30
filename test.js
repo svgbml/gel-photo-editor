@@ -454,6 +454,7 @@ test('a band stands out from its own lane: no specks, no bump between two strong
   assert.ok(on(0.3, 0.5)); assert.ok(on(0.7, 0.5), 'an overloaded band with a flat top'); assert.ok(on(0.662, 0.3), 'and the edge of that top'); assert.ok(on(0.85, 0.03), 'a weak band');
   assert.ok(!on(0.85, 0.2), 'much lower than it looked');
   assert.ok(!on(0.36, 0.08), 'flat gel between two strong bands'); assert.ok(!on(0.55, 0.06), 'a speck of dust in one of the three strips');
+  put(620, 4, 0.05, 142, 180); assert.ok(on(0.62, 0.05), 'most of the lane'); assert.ok(!Calc.stands(base, false, x, gap, { y: 0.62, rise: 0.05 }, true), 'a weak band has to run across the whole lane'); assert.ok(Calc.stands(base, false, x, gap, { y: 0.85, rise: 0.03 }, true));
   const dark = { w, h, grey: grey.map((v) => 1 - v) }; assert.ok(Calc.stands(dark, true, x, gap, { y: 0.3, rise: 0.5 }) && !Calc.stands(dark, true, x, gap, { y: 0.36, rise: 0.08 }), 'the same for dark bands');
 });
 test('a ladder whose lowest band is only a speck is reported, because then all sizes can be one band off', () => {
