@@ -429,6 +429,15 @@ test('a remembered ladder does not turn a sample into a ladder lane', () => {
     assert.equal(r.key, 'pp'); assert.deepEqual(r.keys, ['pp', null]);
   }
 });
+test('a gel on its side: a quarter turn only if that alone gives a row of wells at the top', () => {
+  const top = { sure: true, top: 0.1 }, low = { sure: true, top: 0.86 }, none = { sure: false, top: 0.1 };
+  assert.equal(Wells.aside(1.4, low, (n) => (n > 0 ? top : low)), 1, 'upright only the ruler along the bottom looks like a row');
+  assert.equal(Wells.aside(1.4, none, (n) => (n > 0 ? low : top)), -1);
+  assert.equal(Wells.aside(1.4, top, (n) => (n > 0 ? top : low)), 0, 'the wells already lie at the top');
+  assert.equal(Wells.aside(1.4, low, (n) => (n > 0 ? top : top)), 0, 'both ways fit: the user decides');
+  assert.equal(Wells.aside(1.4, low, (n) => (n > 0 ? none : low)), 0, 'no way fits');
+  assert.equal(Wells.aside(0.7, low, (n) => (n > 0 ? top : low)), 0, 'a gel that is higher than wide lies right');
+});
 test('the row of wells: every well of an invented gel is found, also the empty ones, and noise is not a row', () => {
   const w = 900, h = 640, wells = Array.from({ length: 8 }, (_, i) => 180 + i * 70), draw = (row, again) => {
     let r = 7; const noise = () => (r = (r * 16807) % 2147483647) / 2147483647 - 0.5, data = new Float32Array(w * h);

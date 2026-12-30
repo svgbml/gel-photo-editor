@@ -125,6 +125,18 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   await page.click('#auto');
   await go('lanes'); assert.equal(await page.inputValue('#laneCount'), '9'); await page.screenshot({ path: dir + 'walk-protein.png' });
   assert.ok(await page.locator('#upside').isHidden(), 'upright, so no suggestion');
+  { // a photo of a gel on its side is turned when it is opened, both ways; an upright one stays. An invented gel with eight wells
+    const turns = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], w = 760, h = 520, grey = new Float32Array(w * h), out = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const gel = x > 60 && x < 700 && y > 90 && y < 430, row = Math.floor((y - 112) / 38), at = (y - 112) % 38, well = x > 100 && x < 114 && row >= 0 && row < 8 && at < 26, band = x > 260 && x < 268 && row === 2 && at < 26; grey[y * w + x] = gel ? (well ? 60 : band ? 220 : 90) : 10; }
+      const lying = { w, h, ch: 1, data: grey };
+      for (const n of [0, 2, 1]) { // wells on the left, on the right, at the top
+        const p = Calc.turn(lying, n, false), g = await addPhoto('side', { w: p.w, h: p.h, channels: 1, bits: 8, data: Uint8Array.from(p.data) }, null); S.gels = [g]; now = g.id; findGel(g); out.push([g.turn, wellsOf(g).sure, wellsOf(g).length]);
+      }
+      [S.gels, now, past, future] = keep; go(keep[4]); return out;
+    });
+    assert.deepEqual(turns, [[1, true, 8], [3, true, 8], [0, true, 8]]);
+  }
   { // a gel that lies upside down is turned over, once: undo and the user's own turning stay. The kind is chosen here: without that this example, upside down, looks more like a DNA ladder
     const has = await page.evaluate(async () => {
       const keep = [S.gels, now, past, future, step], raw = Example.protein(), n = raw.data.length / raw.channels, data = raw.data.slice(), out = [];

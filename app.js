@@ -92,8 +92,11 @@ function findGel(g) {
     const back = Calc.project(g.quad), mid = 0.1; // the same wells, seen from the new frame
     kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, top: w.top }));
   }
+  const [p0, p1, , p3] = g.quad, shape = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
+  const side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
+  if (side) { quarter(g, side); setTone(g, true); }
   setKind(g, g.tone.dark ? 'protein' : 'dna');
-  return -slope(q);
+  return side * 90 - slope(q);
 }
 async function decode(name, bytes) {
   const head = new Uint8Array(bytes); if (Sources.is1sc(head)) return Sources.read1sc(bytes);
