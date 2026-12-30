@@ -72,7 +72,7 @@ function emptySides(g) {
 }
 $('dropSides').onclick = () => change(() => { for (const l of emptySides(gel())) l.show = false; });
 function finishPanel(g, info) {
-  stylePanel();
+  stylePanel(); checkPanel_();
   $('side').value = g.side;
   const idle = emptySides(g); $('sides').hidden = !idle.length; $('sidesText').textContent = t('sidesEmpty', { list: idle.map((l) => numberOf(g, l)).sort((a, b) => a - b).join(', ') });
   const tight = info.some((k) => k.wide < 20); $('tight').hidden = !tight; $('tight').textContent = t('gelSmall', { mm: num(Math.min(...info.map((k) => k.wide)), 0) });
@@ -135,7 +135,7 @@ function methodsText(l) {
   if (tone((k) => k.gamma !== 1)) list.push(say('met_gamma', { v: [...new Set(S.gels.filter((g) => g.tone.gamma !== 1).map((g) => numIn(l, g.tone.gamma)))].join(', ') }));
   if (tone((k) => k.invert)) list.push(say('met_invert'));
   const pieces = has((g) => { const p = Calc.pieces(g.lanes); return p.length > 1 || p[0].b - p[0].a < 1; }), sizes = has((g) => laddersOf(g).length && g.lanes.some((k) => !k.ladder && k.marks.length));
-  return [say(list.length ? 'met_main' : 'met_same', { v: TOOL.version, list: list.join(', ') }), pieces ? say('met_lanes') : '', sizes ? say(has((g) => g.method === 'line') ? 'met_line' : 'met_sizes') : '', sizes && has((g) => Read.bend(g.bend)) ? say('met_bend') : '', say('met_none')].filter(Boolean).join(' ');
+  return [say(list.length ? 'met_main' : 'met_same', { v: TOOL.version, list: list.join(', ') }), pieces ? say('met_lanes') : '', sizes ? say(has((g) => g.method === 'curve') ? 'met_curve' : has((g) => g.method === 'line') ? 'met_line' : 'met_sizes') : '', sizes && has((g) => Read.bend(g.bend)) ? say('met_bend') : '', say('met_none')].filter(Boolean).join(' ');
 }
 $('reportLang').onchange = () => { remember('report-lang', $('reportLang').value); render(); };
 

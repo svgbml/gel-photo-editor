@@ -36,7 +36,9 @@
     <p data-t="startText"></p>
     <div class="row"><button type="button" id="example" class="act" data-t="example"></button><button type="button" id="startTour" data-t="startTour"></button><button type="button" id="camera" data-t="camera"></button><label class="file"><span data-t="folderPick"></span><input type="file" id="folderFiles" webkitdirectory multiple></label></div>
     <p class="dim" data-t="privacy"></p>
-    <div class="row"><button type="button" id="startQuiz" data-t="startQuiz"></button><button type="button" id="openGallery" data-t="openGallery"></button></div>
+    <div class="row"><button type="button" id="startQuiz" data-t="startQuiz"></button><button type="button" id="startRiddle" data-t="startRiddle"></button><button type="button" id="startSim" data-t="startSim"></button><button type="button" id="openGallery" data-t="openGallery"></button><button type="button" id="openShelf" data-t="openShelf"></button></div>
+    <div id="recentBox"><div id="recent" hidden><h3 data-t="recentTitle"></h3><div id="recentList" class="cards"></div></div>
+      <p class="dim" data-t="recentHint"></p><div class="row"><label class="check"><input type="checkbox" id="recentOn"><span data-t="recentOn"></span></label><button type="button" id="recentAll" data-t="recentAll"></button></div></div>
     <details id="layoutBox"><summary data-t="layoutTitle"></summary>
       <p class="dim" data-t="layoutHint"></p>
       <label class="field"><span data-t="layoutEdit"></span><select id="layoutEdit"></select></label>
@@ -44,6 +46,9 @@
       <label class="field"><span id="layoutTextName" data-t="layoutText"></span><textarea id="layoutText" aria-labelledby="layoutTextName" rows="8" placeholder="M&#10;WT; 1500&#10;KO; 620&#10;NTC"></textarea></label>
       <p id="layoutSay" class="dim" role="status"></p>
       <div class="row"><button type="button" id="layoutKeep" class="act" data-t="layoutKeep"></button><button type="button" id="layoutForget" data-t="layoutForget"></button></div>
+      <h3 data-t="pipTitle"></h3><p class="dim" data-t="pipHint"></p>
+      <div class="pair"><label class="field"><span data-t="pipNg"></span><input type="text" id="pipNg" inputmode="decimal"></label><label class="field"><span data-t="pipConc"></span><input type="text" id="pipConc" inputmode="decimal"></label><label class="field"><span data-t="pipTotal"></span><input type="text" id="pipTotal" inputmode="decimal"></label><label class="field"><span data-t="pipStrength"></span><input type="text" id="pipStrength" inputmode="decimal" value="6"></label></div>
+      <div class="scroll"><table id="pipTable"></table></div><button type="button" id="pipCsv" data-t="pipCsv"></button>
     </details>
   </section>
   <div id="work" hidden>
@@ -157,6 +162,23 @@
           <div class="scroll"><table id="alike"></table></div>
           <div class="row"><button type="button" id="treePng">PNG</button><button type="button" id="treeSvg">SVG</button><button type="button" id="treeCsv">CSV</button></div>
         </details>
+        <details><summary data-t="famTitle"></summary>
+          <p class="dim" data-t="famHint"></p>
+          <div class="pair"><label class="field"><span data-t="famChild"></span><select id="famChild"></select></label><label class="field"><span data-t="famMother"></span><select id="famMother"></select></label><label class="field"><span data-t="famMan"></span><select id="famMan"></select></label></div>
+          <div class="scroll"><table id="family"></table></div>
+          <p id="famSay" role="status"></p>
+        </details>
+        <details><summary data-t="fergTitle"></summary>
+          <p class="dim" data-t="fergHint"></p>
+          <label class="field"><span data-t="fergHere"></span><input type="text" id="fergHere" inputmode="decimal"></label>
+          <button type="button" id="fergTake" data-t="fergTake"></button>
+          <label class="field"><span data-t="fergPercents"></span><input type="text" id="fergPercents" placeholder="6 8 10 12"></label>
+          <label class="field"><span id="fergTextName" data-t="fergText"></span><textarea id="fergText" aria-labelledby="fergTextName" rows="5" placeholder="BSA; 66; 0,62 0,48 0,37 0,29"></textarea></label>
+          <p id="fergSay" class="dim" role="status"></p>
+          <div id="ferguson" class="drawing"></div>
+          <div class="scroll"><table id="fergTable"></table></div>
+          <div class="row"><button type="button" id="fergPng">PNG</button><button type="button" id="fergSvg">SVG</button><button type="button" id="fergCsv">CSV</button></div>
+        </details>
         <details><summary data-t="besideTitle"></summary>
           <p class="dim" data-t="besideHint"></p>
           <div class="row" id="besideLanes"></div>
@@ -197,6 +219,32 @@
           <label class="field"><span data-t="groupName"></span><input type="text" id="groupName"></label>
           <div class="row"><label class="inline"><span data-t="groupFrom"></span><input type="number" id="groupFrom" min="1"></label><label class="inline"><span data-t="groupTo"></span><input type="number" id="groupTo" min="1"></label><button type="button" id="addGroup" data-t="addGroup"></button></div>
         </details>
+      </div>
+      <div data-step="fill lanes" hidden>
+        <details><summary data-t="assayTitle"></summary>
+          <p class="dim" data-t="assayHint"></p>
+          <label class="field"><span data-t="assayPick"></span><select id="assayPick"></select></label>
+          <label class="field"><span data-t="assayName"></span><input type="text" id="assayName"></label>
+          <label class="field"><span id="assayTextName" data-t="assayText"></span><textarea id="assayText" aria-labelledby="assayTextName" rows="4" placeholder="wzx O45; 890&#10;stx1; 655"></textarea></label>
+          <p id="assaySay" class="dim" role="status"></p>
+          <div class="row"><button type="button" id="assayUse" class="act" data-t="assayUse"></button><button type="button" id="assayKeep" data-t="assayKeep"></button><button type="button" id="assayForget" data-t="assayForget"></button></div>
+        </details>
+        <details><summary data-t="seriesTitle"></summary>
+          <p class="dim" data-t="seriesHint"></p>
+          <label class="field"><span data-t="seriesKind"></span><select id="seriesKind"></select></label>
+          <div class="pair"><label class="field"><span id="seriesFirst"></span><input type="text" id="seriesA" inputmode="decimal"></label><label class="field"><span id="seriesSecond"></span><input type="text" id="seriesB" inputmode="decimal"></label></div>
+          <div class="row"><label class="inline"><span data-t="groupFrom"></span><input type="number" id="seriesFrom" min="1"></label><label class="inline"><span data-t="groupTo"></span><input type="number" id="seriesTo" min="1"></label></div>
+          <label class="field"><span data-t="seriesName"></span><input type="text" id="seriesName"></label>
+          <p id="seriesNote" class="dim" data-t="seriesNote"></p>
+          <button type="button" id="seriesDo" data-t="seriesDo"></button>
+        </details>
+        <details><summary data-t="namesTitle"></summary>
+          <p class="dim" data-t="namesHint"></p>
+          <label class="file"><span data-t="namesFile"></span><input type="file" id="namesFile" accept=".txt,.csv,.tsv,.xlsx"></label>
+          <label class="field"><span id="namesTextName" data-t="namesText"></span><textarea id="namesText" aria-labelledby="namesTextName" rows="4"></textarea></label>
+          <p id="namesSay" class="dim" role="status"></p>
+          <div class="row"><button type="button" id="namesFill" data-t="namesFill"></button><button type="button" id="namesDrop" data-t="namesDrop"></button></div>
+        </details><datalist id="nameList"></datalist>
       </div>
       <div data-step="fill lanes" hidden>
         <div id="layoutUseRow"><label class="field"><span data-t="layoutPick"></span><select id="layoutPick"></select></label><button type="button" id="layoutUse" data-t="layoutUse"></button></div>
@@ -246,6 +294,27 @@
         </details>
         <label class="check"><input type="checkbox" id="verified"><span data-t="verified"></span></label>
       </div>
+      <div data-step="verify compare" hidden>
+        <details><summary data-t="seriesReadTitle"></summary>
+          <p id="seriesNone" class="dim" data-t="seriesNone"></p>
+          <label class="field" id="seriesRowBox"><span data-t="seriesRow"></span><select id="seriesRow"></select></label>
+          <ul id="seriesSay"></ul>
+        </details>
+        <details><summary data-t="faultTitle"></summary>
+          <p class="dim" data-t="faultHint"></p>
+          <label class="field"><span data-t="faultKind"></span><select id="faultKind"></select></label>
+          <ul id="faultFirst"></ul>
+          <table id="faultList"></table>
+          <p id="faultFrom" class="dim"></p>
+        </details>
+        <details><summary data-t="closeTitle"></summary>
+          <p class="dim" data-t="closeHint"></p>
+          <p id="closeNone" class="dim" data-t="closeNone"></p>
+          <label class="field" id="closeRow"><span data-t="closeLane"></span><select id="closeLane"></select></label>
+          <canvas id="closeUp" role="img"></canvas>
+          <p id="closeSay" role="status"></p>
+        </details>
+      </div>
       <div data-step="bands check verify" hidden>
         <details id="curveBox"><summary data-t="curveTitle"></summary>
           <p class="dim" data-t="curveHint"></p>
@@ -255,6 +324,7 @@
           <div id="curve"></div>
           <p id="curveNote" class="dim"></p>
           <div class="row"><button type="button" id="curvePng">PNG</button><button type="button" id="curveSvg">SVG</button><button type="button" id="curveCsv">CSV</button></div>
+          <h3 data-t="ladderOffTitle"></h3><p class="dim" data-t="ladderOffHint"></p><div class="scroll"><table id="ladderOff"></table></div><p id="ladderOffNote" class="dim"></p>
           <div data-step="bands check"><label class="field"><span data-t="method"></span><select id="method"></select></label>
           <p id="marginNote" class="dim"></p>
           <h3 data-t="bendTitle"></h3><p class="dim" data-t="bendHint"></p>
@@ -291,9 +361,10 @@
           <label class="field"><span data-t="styleName"></span><input type="text" id="styleName"></label>
           <button type="button" id="styleSave" data-t="styleSave"></button>
         </details>
+        <h3 data-t="chkTitle"></h3><ul id="figureCheck" class="plain"></ul><p id="figureCheckNote" class="dim"></p>
         <h3 data-t="save"></h3>
         <label class="field"><span data-t="dpi"></span><select id="dpi"></select></label>
-        <div class="row"><button type="button" id="savePng" class="act">PNG</button><button type="button" id="saveTiff">TIFF</button><button type="button" id="saveSvg">SVG</button><button type="button" id="savePdf">PDF</button><button type="button" id="saveDocx">Word</button><button type="button" id="savePptx">PowerPoint</button><button type="button" id="copy" data-t="copy"></button><button type="button" id="saveEach" data-t="saveEach"></button></div>
+        <div class="row"><button type="button" id="savePng" class="act">PNG</button><button type="button" id="saveTiff">TIFF</button><button type="button" id="saveSvg">SVG</button><button type="button" id="savePdf">PDF</button><button type="button" id="saveDocx">Word</button><button type="button" id="savePptx">PowerPoint</button><button type="button" id="savePptxSteps" data-t="savePptxSteps"></button><button type="button" id="saveXlsx" data-t="saveXlsx"></button><button type="button" id="saveEln" data-t="saveEln"></button><button type="button" id="copy" data-t="copy"></button><button type="button" id="saveEach" data-t="saveEach"></button></div>
         <div><button type="button" id="saveAll" data-t="saveAll"></button><p class="dim" data-t="saveAllHint"></p></div>
         <p id="saveNote" class="dim"></p>
         <h3 id="captionName" data-t="caption"></h3><textarea id="caption" aria-labelledby="captionName" rows="6"></textarea>
@@ -331,6 +402,15 @@
 <section id="tour" aria-labelledby="tourCount" hidden><p id="tourCount" class="dim"></p><p id="tourSay" role="status"></p><div class="row"><button type="button" id="tourStop" data-t="tourStop"></button><button type="button" id="tourBack" data-t="tourBack"></button><button type="button" id="tourNext" class="act"></button></div></section>
 <dialog id="gallery" class="big" aria-labelledby="galleryTitle"><h2 id="galleryTitle" data-t="openGallery"></h2><p class="dim" data-t="galleryHint"></p><div id="galleryList"></div><form method="dialog"><button class="act" data-t="close"></button></form></dialog>
 <dialog id="quiz" class="big" aria-labelledby="quizTitle"><h2 id="quizTitle" data-t="startQuiz"></h2><p id="quizAsk" role="status"></p><canvas id="quizGel"></canvas><label class="field" id="quizLadder"><span data-t="ladder"></span><select id="quizKey"></select></label><div id="quizSizes" class="row"></div><ul id="quizSaid"></ul><p class="dim" data-t="quizHint"></p><form method="dialog" class="row"><button data-t="close"></button><button type="button" id="quizNew" data-t="quizNew"></button><button type="button" id="quizCheck" class="act" data-t="quizCheck"></button></form></dialog>
+<dialog id="riddle" class="big" aria-labelledby="riddleTitle"><h2 id="riddleTitle" data-t="startRiddle"></h2><p id="riddleAsk" role="status"></p><canvas id="riddleGel"></canvas><div id="riddleNames" class="row"></div><div id="riddleSaid"></div><p class="dim" data-t="riddleHint"></p><form method="dialog" class="row"><button data-t="close"></button><button type="button" id="riddleNew" class="act" data-t="quizNew"></button></form></dialog>
+<dialog id="sim" class="big" aria-labelledby="simTitle"><h2 id="simTitle" data-t="startSim"></h2><p class="dim" data-t="simHint"></p><div class="beside"><canvas id="simGel"></canvas><div>
+  <label class="slide" for="simPercent"><span data-t="simPercent"></span><output id="simPercentOut"></output><input type="range" id="simPercent" min="3" max="20" value="10"></label>
+  <label class="slide" for="simField"><span data-t="simField"></span><output id="simFieldOut"></output><input type="range" id="simField" min="2" max="30" value="10"></label>
+  <label class="slide" for="simTime"><span data-t="simTime"></span><output id="simTimeOut"></output><input type="range" id="simTime" min="10" max="240" step="5" value="90"></label>
+  <label class="field"><span data-t="ladder"></span><select id="simLadder"></select></label>
+  <label class="field"><span data-t="simSizes"></span><input type="text" id="simSizes" value="1500 620" inputmode="decimal"></label>
+  <ul id="simSay"></ul></div></div><p class="dim" data-t="simModel"></p><form method="dialog"><button class="act" data-t="close"></button></form></dialog>
+<dialog id="shelf" class="big" aria-labelledby="shelfTitle"><h2 id="shelfTitle" data-t="openShelf"></h2><p class="dim" data-t="shelfHint"></p><div class="row"><label class="file"><span data-t="shelfPick"></span><input type="file" id="shelfFiles" webkitdirectory multiple></label></div><div class="pair"><label class="field"><span data-t="shelfText"></span><input type="text" id="shelfText"></label><label class="field"><span data-t="ladder"></span><select id="shelfLadder"></select></label></div><p id="shelfSay" role="status"></p><p id="shelfCount" class="dim" role="status"></p><div id="shelfHits" class="cards"></div><form method="dialog"><button class="act" data-t="close"></button></form></dialog>
 <dialog id="pick" aria-labelledby="pickTitle"><h2 id="pickTitle"></h2><p data-t="pickHint"></p><div id="pickList"></div><p id="pickOther" class="dim"></p><form method="dialog" class="row"><button value="" data-t="cancel"></button><button value="ok" class="act" data-t="pickOk"></button></form></dialog>
 <dialog id="cam" aria-labelledby="camTitle"><h2 id="camTitle" data-t="camera"></h2><p class="dim" data-t="camHint"></p><div id="camView"><video id="video" muted playsinline></video><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 8H92V92H8ZM36 8V92M64 8V92M8 36H92M8 64H92" fill="none" stroke="#ff9d4d" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div><p id="camSay" role="status"></p><form method="dialog" class="row"><button data-t="cancel"></button><button type="button" id="snap" class="act" data-t="snap"></button></form></dialog>
 <dialog id="folder" class="big" aria-labelledby="folderTitle"><h2 id="folderTitle" data-t="folderTitle"></h2><p class="dim" data-t="folderHint"></p><p id="folderSay" role="status"></p><div class="scroll"><table id="folderList"></table></div><form method="dialog" class="row"><button type="button" id="folderCsv" data-t="folderCsv"></button><button class="act" data-t="close"></button></form></dialog>
@@ -347,14 +427,20 @@
 <script src="example.js"></script>
 <script src="text.js"></script>
 <script src="words.js"></script>
+<script src="terms.js"></script>
 <script src="extras.js"></script>
 <script src="learn.js"></script>
 <script src="sources.js"></script>
 <script src="read.js"></script>
+<script src="bench.js"></script>
 <script src="office.js"></script>
+<script src="pack.js"></script>
 <script src="more.js"></script>
 <script src="study.js"></script>
+<script src="assays.js"></script>
+<script src="guard.js"></script>
 <script src="photos.js"></script>
+<script src="shelf.js"></script>
 <script src="lessons.js"></script>
 <script src="handy.js"></script>
 <script src="finish.js"></script>

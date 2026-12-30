@@ -46,7 +46,7 @@ function sizeText(g, l, m, unit = false, margin = S.fig.margin) {
 function sizingPanel(g) {
   options('type', Object.keys(TYPES).map((k) => [k, t('type_' + k)]), typeOf(g));
   $('typeNote').textContent = TEXT[lang]['typeNote_' + typeOf(g)] ?? '';
-  options('method', ['near', 'line'].map((k) => [k, t('method_' + k)]), g.method);
+  options('method', ['near', 'line', 'curve'].map((k) => [k, t('method_' + k)]), g.method);
   $('aimBend').setAttribute('aria-pressed', aim === 'bend'); $('bendClear').disabled = !g.bend.length;
   $('bendNote').textContent = !g.bend.length ? '' : g.bend.length < 3 ? t('bendMore', { n: g.bend.length }) : Read.bend(g.bend) ? t('bendOn', { n: g.bend.length }) : t('bendBad');
   const ladders = laddersOf(g), off = ladders.map((l) => Read.spread(l.marks, g.method, g.fitFrom, g.fitTo)).filter((v) => v !== null), apart = ladders.length < 2 ? [] : Array.from({ length: 41 }, (_, i) => sizeAtOf(g, (Math.min(...ladders.map((l) => l.x)) + Math.max(...ladders.map((l) => l.x))) / 2, i / 40)?.apart).filter((v) => v !== undefined);
@@ -75,6 +75,7 @@ function rnaRatio(g, l) {
 const hintsOf = (g) => { const p = shotOf(g); return p.hints ??= Sources.hints(p.name, p.bytes ?? null); }; // what is known about the quality of the file
 function moreRemarks(g, shown, add) {
   for (const [key, v] of hintsOf(g)) add(key, v, 'copy');
+  heteroRemarks(g, shown, add);
   if (isRna(g)) for (const l of shown) { const r = rnaRatio(g, l); if (r !== null && r < 1) add('rnaRatio', { n: numberOf(g, l), r: num(r, 1) }, 'rna'); }
   if (g.kind === 'dna' && !g.tone.dark && !['southern', 'northern', 'dnapage'].includes(g.type) && laddersOf(g).length) for (const y of shadowsOf(g)) {
     const s = sizeAtOf(g, 0.5, y); if (!s || s.limit) continue;
@@ -202,6 +203,7 @@ const isOpen = (id) => $(id).closest('details').open;
 function comparePanel(g) {
   options('scope', [['one', t('scopeOne')], ['all', t('scopeAll')]], $('scope').value || 'one'); $('scope').parentElement.hidden = S.gels.length < 2; if (S.gels.length < 2) $('scope').value = 'one';
   options('room', [2, 3, 5, 8, 10].map((p) => [p, `${p}%`]), $('room').value || '5');
+  assayPanels(g);
   const list = compared(); $('compareNote').textContent = !laddersOf(g).length ? t('compareNeeds') : list.some((k) => !k.l.marks.length) ? t('compareSeen') : '';
   if (isOpen('profile')) {
     const was = [...$('profileLanes').querySelectorAll('[aria-pressed=true]')].map((b) => b.dataset.lane), first = natural(g).find((l) => l.show && !l.ladder) ?? g.lanes[0];

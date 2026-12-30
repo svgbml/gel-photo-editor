@@ -26,19 +26,18 @@ function verdictOf(g, l, bands = foundIn(g, l)) {
 const plainOf = (g, l) => Figure.plain(labelOf(g, l));
 const resultLanes = (g) => natural(g).filter((l) => l.show && !l.ladder);
 const wantText = (g, l) => wantsOf(g, l).map((x) => show(g, x)).join(' / ') || '–';
+const namedBand = (g, l, bands, b) => { const name = targetName(g, bands, b); return bandWords(g, l, b) + (name ? ` ${name}` : ''); };
 function resultPanel(g) {
   $('results').replaceChildren(el('tr', {}, ...['colLane', 'colExpect', 'colFound', 'colResult'].map((k) => el('th', {}, t(k) + (k === 'colExpect' || k === 'colFound' ? ` (${g.unit})` : '')))), ...resultLanes(g).map((l) => {
     const bands = foundIn(g, l), v = verdictOf(g, l, bands), n = numberOf(g, l);
-    const chips = bands.map((b, i) => (b.mark ? button(`${bandWords(g, l, b)} ×`, t('bandDrop', { size: sizeWords(g, b.size), n }), () => change(() => { l.marks.splice(l.marks.findIndex((m) => m.y === b.mark.y), 1); }), 'chip') : el('span', {}, bandWords(g, l, b) + (i < bands.length - 1 ? ', ' : ''))));
-    return el('tr', {}, el('td', {}, plainOf(g, l) === String(n) ? String(n) : `${n} · ${plainOf(g, l)}`), el('td', {}, wantText(g, l)), el('td', {}, ...(chips.length ? chips : ['–'])), el('td', { className: v.bad ? 'warn' : '' }, v.key ? t(v.key, v) : ''));
+    const chips = bands.map((b, i) => (b.mark ? button(`${namedBand(g, l, bands, b)} ×`, t('bandDrop', { size: sizeWords(g, b.size), n }), () => change(() => { l.marks.splice(l.marks.findIndex((m) => m.y === b.mark.y), 1); }), 'chip') : el('span', {}, namedBand(g, l, bands, b) + (i < bands.length - 1 ? ', ' : ''))));
+    return el('tr', {}, el('td', {}, plainOf(g, l) === String(n) ? String(n) : `${n} · ${plainOf(g, l)}`), el('td', {}, wantText(g, l)), el('td', {}, ...(chips.length ? chips : ['–'])), el('td', { className: v.bad ? 'warn' : '' }, (v.key ? t(v.key, v) : '') + (missingNames(g, l, bands).length ? `; ${t('resMissing', { list: missingNames(g, l, bands).join(', ') })}` : '')));
   }));
   const close = closeWants(g); $('closeNote').textContent = close.length ? t('closeWants', { list: close.join(', ') }) : '';
   $('saveResults').disabled = !resultLanes(g).length;
 }
 function saveResults() {
-  const g = gel(), rows = [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colExpect')} (${g.unit})`, `${t('colFound')} (${g.unit})`, t('colResult')]];
-  for (const l of resultLanes(g)) { const bands = foundIn(g, l), v = verdictOf(g, l, bands); rows.push([numberOf(g, l), plainOf(g, l), wantText(g, l), bands.map((b) => bandWords(g, l, b)).join(' / '), v.key ? t(v.key, v) : '']); }
-  download(fileName(t('resultsFile'), 'csv'), Kit.toCsv(rows, lang));
+  download(fileName(t('resultsFile'), 'csv'), Kit.toCsv(resultRows(gel()), lang));
 }
 
 // ---------- measure all bands ----------
@@ -96,13 +95,13 @@ function curveOf(g) {
   if (!lane) return null;
   const big = g.fitFrom || Infinity, small = g.fitTo || 0, points = lane.marks.filter((m) => m.size).sort((a, b) => a.y - b.y).map((m) => ({ x: awayOf(g, m.y), size: m.size, used: m.size <= big && m.size >= small }));
   const samples = resultLanes(g).flatMap((l) => [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ x: awayOf(g, m.y), n: numberOf(g, l), name: plainOf(g, l) })));
-  return { lane, ladders, points, samples, line: Extras.line(points.filter((p) => p.used)) };
+  return { lane, ladders, points, samples, line: (g.method === 'curve' && Read.curveOf(points)) || Extras.line(points.filter((p) => p.used)) };
 }
 function curveSvg(g) {
   const c = curveOf(g);
   if (!c?.line) return null;
   const { slope: a, start: b, r2 } = c.line, x = hasRf(g) ? 'Rf' : 'x';
-  return Extras.curve(c.points, c.samples, c.line, { x: hasRf(g) ? t('curveRf') : t('curvePlace'), y: `${t('colSize')} (${baseUnit(g)}), log`, equation: `log10(${t('colSize').toLowerCase()}) = ${num(a, 3)} · ${x} ${b < 0 ? '−' : '+'} ${num(Math.abs(b), 3)}`.replace('= -', '= −'), r2: `R² = ${num(r2, 4)}` }, num);
+  return Extras.curve(c.points, c.samples, c.line, { x: hasRf(g) ? t('curveRf') : t('curvePlace'), y: `${t('colSize')} (${baseUnit(g)}), log`, equation: c.line.curved ? t('curveEquation') : `log10(${t('colSize').toLowerCase()}) = ${num(a, 3)} · ${x} ${b < 0 ? '−' : '+'} ${num(Math.abs(b), 3)}`.replace('= -', '= −'), r2: `R² = ${num(r2, 4)}` }, num);
 }
 function curvePanel(g) {
   const c = curveOf(g), drawn = c?.line && curveSvg(g), sizes = c?.points.map((p) => p.size) ?? [], label = (s) => `${show(g, s)} ${g.unit}`;
@@ -111,10 +110,10 @@ function curvePanel(g) {
   $('curve').innerHTML = drawn ? drawn.svg : ''; // made by extras.js, which escapes every text
   if (drawn) { const e = $('curve').firstElementChild; e.removeAttribute('width'); e.removeAttribute('height'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', t('curveTitle')); }
   $('curveLaneRow').hidden = !(c?.ladders.length > 1); options('curveLane', (c?.ladders ?? []).map((l, i) => [i, `${t('laneAt', { n: numberOf(g, l) })} · ${ladderName(g, l)}`]), Math.min(curveAt, Math.max(0, (c?.ladders.length ?? 1) - 1)));
-  $('curveRange').hidden = sizes.length < 3;
+  $('curveRange').hidden = sizes.length < 3 || g.method === 'curve';
   options('fitFrom', sizes.map((s) => [s, label(s)]), Math.max(0, ...sizes.filter((s) => !g.fitFrom || s <= g.fitFrom)));
   options('fitTo', sizes.map((s) => [s, label(s)]), Math.min(Infinity, ...sizes.filter((s) => s >= g.fitTo)));
-  $('curveNote').textContent = !drawn ? t('curveNeeds') : [hasRf(g) ? '' : t('curveNoRf'), c.line.r2 < 0.98 ? t('curveBent') : ''].filter(Boolean).join(' ');
+  $('curveNote').textContent = !drawn ? t('curveNeeds') : [hasRf(g) ? '' : t('curveNoRf'), c.line.r2 < 0.98 && !c.line.curved ? t('curveBent') : ''].filter(Boolean).join(' ');
   for (const id of ['curvePng', 'curveSvg', 'curveCsv']) $(id).disabled = !drawn;
 }
 for (const [id, what] of [['aimTop', 'top'], ['aimFront', 'front']]) $(id).onclick = () => { aim = aim === what ? null : what; curvePanel(gel()); say(aim ? `aim_${aim}` : null); };
@@ -128,7 +127,7 @@ $('curveCsv').onclick = () => {
   download(fileName(t('curveFile'), 'csv'), Kit.toCsv([[t('colLane'), x, `${t('colSize')} (${kind})`, 'log10', t('curveUsed'), `${t('curveSize')} (${kind})`],
     ...c.points.map((p) => [`${numberOf(g, c.lane)} · ${ladderName(g, c.lane)}`, r(p.x, 4), p.size, r(Math.log10(p.size), 4), t(p.used ? 'yes' : 'no'), Calc.round(c.line.size(p.x))]),
     ...c.samples.map((s) => { const inside = s.x >= c.line.from && s.x <= c.line.to; return [`${s.n} · ${s.name}`, r(s.x, 4), '', '', '', inside ? Calc.round(c.line.size(s.x)) : t('outside')]; }),
-    [], [t('curveSlope'), r(c.line.slope, 4)], [t('curveStart'), r(c.line.start, 4)], ['R²', r(c.line.r2, 5)]], lang));
+    [], ...(c.line.curved ? [[t('curveEquation')]] : [[t('curveSlope'), r(c.line.slope, 4)], [t('curveStart'), r(c.line.start, 4)]]), ['R²', r(c.line.r2, 5)]], lang));
 };
 
 // ---------- appendix sheet ----------

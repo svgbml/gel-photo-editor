@@ -36,6 +36,28 @@ const Learn = {
     return { lanes, ...more };
   },
 
+  // One of the problems again, with another product, sample lane and seed, so that it does not look like the picture in the list. swap: lanes 2 and 3 changed places. not: the problem that was asked last.
+  riddle(seed, not = '') {
+    const rnd = Example.random(seed), any = (n) => Math.floor(rnd() * n); for (let i = 0; i < 5; i++) rnd();
+    const list = Learn.PROBLEMS.filter((k) => k !== not), name = list[any(list.length)], gel = Learn.problem(name), swap = any(2), move = (rnd() - 0.4) * 0.3; // the product a little higher or lower
+    for (const l of gel.lanes.slice(1, 5)) l.bands = l.bands.map(([y, ...rest]) => [y > 0.9 ? y : y + move, ...rest]);
+    if (swap) [gel.lanes[1], gel.lanes[2]] = [gel.lanes[2], gel.lanes[1]];
+    return { name, seed, swap: !!swap, gel: { ...gel, seed: seed % 97 + 1 } };
+  },
+
+  // ---------- simulator ----------
+  // Between which sizes an agarose gel separates best. Source: Qiagen, see README.md; between its percentages the program fills in.
+  RANGE: [[0.3, 5000, 60000], [0.5, 1000, 30000], [0.7, 800, 12000], [1, 500, 10000], [1.2, 400, 7000], [1.5, 200, 3000], [2, 100, 2000]],
+  STANDARD: { field: 5, minutes: 90, length: 0.72 }, // with these settings that range fills the gel; chosen by Claude, not measured
+  range(percent) { const r = Learn.RANGE, i = Math.max(0, Math.min(r.length - 2, r.findIndex((k) => k[0] >= percent) - 1)), [a, b] = [r[i], r[i + 1]], u = Math.min(1, Math.max(0, (percent - a[0]) / (b[0] - a[0]))), mix = (k) => Math.exp(Math.log(a[k]) * (1 - u) + Math.log(b[k]) * u); return [mix(1), mix(2)].map((v) => Number(v.toPrecision(2))); },
+  // A simplified gel: the distance goes with voltage × time and with the logarithm of the size. sizes: a list per lane. Heights from 0 (top) to 1 (end of the gel).
+  simulate({ sizes, bright = [], percent, field, minutes }) {
+    const { STANDARD: S } = Learn, [small, big] = Learn.range(percent), run = field * minutes / (S.field * S.minutes), way = (s) => { const u = Math.log(big / s) / Math.log(big / small); return u > 0 ? 0.13 + S.length * u : 0.13 * Math.exp(u * 3); }, at = (s) => 0.06 + way(s) * run; // above the range everything stays close together
+    const fat = Math.min(3, 0.8 + 0.4 * Math.sqrt(minutes / S.minutes) + Math.max(0, field - 8) * 0.12), places = sizes.map((l) => l.map((size) => ({ size, y: at(size) }))), haze = field > 10 ? Math.min(0.5, (field - 10) * 0.06) : 0;
+    const lanes = places.map((l, i) => ({ bands: l.filter((b) => b.y < 1.02).map((b) => [b.y, i ? 0.55 : bright.includes(b.size) ? 0.6 : 0.32, fat]), ...(haze && l.some((b) => b.y < 1) ? { haze: [Math.min(...l.map((b) => b.y)), Math.min(1, Math.max(...l.map((b) => b.y)) + 0.1), haze] } : {}) }));
+    const mine = [...places[1] ?? []].sort((a, b) => a.y - b.y); return { lanes: [...lanes, { bands: [] }], places, range: [small, big], smile: Math.min(0.12, Math.max(0, field - 8) * 0.015), lost: places.flat().filter((b) => b.y > 1).map((b) => b.size).filter((s, i, all) => all.indexOf(s) === i), close: mine.slice(1).flatMap((b, i) => (b.y - mine[i].y < 0.02 * fat && mine[i].y < 1 ? [[mine[i].size, b.size]] : [])) };
+  },
+
   // ---------- practising ----------
   KEYS: ['gr1k', 'gr100', 'neb1k', 'neb100'],
   // A gel nobody knows the answers of but the program: { lanes, ladder (key), ladderLane, asked: [{ lane, y, size }] }
