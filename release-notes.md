@@ -1,1 +1,1 @@
-- Bij agarose meldt het programma minder vaak onterecht dat er te veel is geladen: op 42 nieuwe gels nog 1 keer op 277 lanen (was 3). Het vindt daar 8 van de 15 te vol geladen lanen (was 9).
+- Bij SDS-PAGE-gels met donkere banden ziet het programma een paar donkere lanen minder vaak aan voor de hele gel. Op 99 openbare gels kloppen alle lanen nu bij 60 (was 46); geen enkele gel werd slechter.
