@@ -340,7 +340,8 @@ const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g
 });
 function bandsIn(g, l) {
   const all = peaksOf(g), strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
-  return all.get(l.x).filter((p) => p.rise > strong * 0.12).map((p) => ({ ...p, size: Calc.sizeIn(laddersOf(g), l.x, p.y) }));
+  const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
+  return all.get(l.x).filter((p) => p.rise > strong * 0.12 && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p)).map((p) => ({ ...p, size: Calc.sizeIn(laddersOf(g), l.x, p.y) }));
 }
 // What stands out in this gel: { key, v (for the sentence), advice (which explanation belongs to it) }. Only remarks: the user judges.
 // known: the user has said what is in the lanes, so the controls can be judged too.

@@ -447,6 +447,15 @@ test('with a given number the row of wells has exactly that many, inside the fra
   const row = Wells.comb(score, 8); assert.equal(row.length, 8); row.forEach((x, i) => close(x, wells[i], 0.015)); close(row.pitch, 0.1, 0.005);
   const six = Wells.comb(score, 6); assert.equal(six.length, 6); assert.ok(six.every((x) => x > 0 && x < 1)); assert.equal(Wells.comb(score, 60).length, 0, 'more than fit: no row');
 });
+test('a band stands out from its own lane: no specks, no bump between two strong bands', () => {
+  const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.2), x = 0.5, gap = 0.2, put = (y, half, high, from = 120, to = 180) => { for (let j = y - half; j <= y + half; j++) for (let i = from; i < to; i++) grey[j * w + i] = Math.min(1, grey[j * w + i] + high); };
+  put(300, 8, 0.6); put(420, 8, 0.6); put(700, 40, 0.8); put(850, 4, 0.03); put(550, 4, 0.6, 148, 154);
+  const base = { w, h, grey }, on = (y, rise) => Calc.stands(base, false, x, gap, { y, rise });
+  assert.ok(on(0.3, 0.5)); assert.ok(on(0.7, 0.5), 'an overloaded band with a flat top'); assert.ok(on(0.662, 0.3), 'and the edge of that top'); assert.ok(on(0.85, 0.03), 'a weak band');
+  assert.ok(!on(0.85, 0.2), 'much lower than it looked');
+  assert.ok(!on(0.36, 0.08), 'flat gel between two strong bands'); assert.ok(!on(0.55, 0.06), 'a speck of dust in one of the three strips');
+  const dark = { w, h, grey: grey.map((v) => 1 - v) }; assert.ok(Calc.stands(dark, true, x, gap, { y: 0.3, rise: 0.5 }) && !Calc.stands(dark, true, x, gap, { y: 0.36, rise: 0.08 }), 'the same for dark bands');
+});
 test('a ladder whose lowest band is only a speck is reported, because then all sizes can be one band off', () => {
   const sizes = Ladders.neb100.sizes, h = 1000, lane = (last) => { const p = new Float64Array(h); sizes.forEach((s, i) => { const y = 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8)), r = i === sizes.length - 1 ? last : 1; for (let k = 0; k < h; k++) p[k] += r * Math.exp(-(((k - y) / 3) ** 2)); }); return p; }, seen = (last) => Calc.which([lane(last)], { neb100: Ladders.neb100 }, Calc.CURVE.dna);
   assert.equal(seen(1).key, 'neb100'); assert.equal(seen(1).speck, false); assert.equal(seen(0.1).speck, true);

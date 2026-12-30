@@ -10,7 +10,7 @@ const K = {
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -675,6 +675,18 @@ const Calc = {
     for (let i = y; i >= 0 && s[i] <= s[y]; i--) l = Math.min(l, s[i]);
     for (let i = y; i < s.length && s[i] <= s[y]; i++) r = Math.min(r, s[i]);
     return s[y] - Math.max(l, r);
+  },
+  // Is this a band? fine() can see one in flat gel between two strong bands, and a speck of dust is one too. A band rises above the gel over and under it in at least two of three narrow strips of the lane.
+  // Looks 8% of the height far, past the flat top of an overloaded band; the edge of the gel goes on for longer.
+  stands(base, dark, x, gap, { y, rise }) {
+    const lift = (m) => {
+      const p = Calc.profile(base, dark, [Math.max(0, m - gap * 0.1), Math.min(1, m + gap * 0.1)]), h = p.length, s = Calc.smooth(Calc.smooth(p, h / 1000), h / 1000), at = Math.round(y * h - 0.5), near = Math.max(1, Math.round(h * 0.004)), far = Math.round(h * 0.08);
+      let top = at;
+      for (let i = Math.max(0, at - near); i <= Math.min(h - 1, at + near); i++) if (s[i] > s[top]) top = i;
+      return s[top] - Math.max(Math.min(...s.subarray(Math.max(0, top - far), top + 1)), Math.min(...s.subarray(top, top + far + 1)));
+    };
+    const strips = [-0.2, 0, 0.2].map((d) => x + d * gap).filter((m) => m > 0.005 && m < 0.995);
+    return strips.filter((m) => lift(m) > rise * K.stands).length >= Math.min(2, strips.length);
   },
   snap(profile, y, reach = 0.02) { // the top of the band nearest to a click
     const h = profile.length, near = Calc.peaks(profile, 0.01).filter((p) => Math.abs(p.y - y) <= reach).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
