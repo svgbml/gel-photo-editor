@@ -856,6 +856,18 @@ const Calc = {
     const last = lead.fits[key].hits.at(-1), speck = !!last && lead.P.find((p) => p.y === last.y).rise < K.dust * lead.usual;
     return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest), ladders[chosen[i]].bright)) };
   },
+  // No ladder fits: a lane with several strong bands close together is still most likely the ladder. Ripples run over the whole length, and a sample has few strong bands.
+  // Returns { i, key, next }: the lane and the two ladders that fit it best, or null.
+  strong(profiles, ladders, curve) {
+    const all = profiles.map((p) => Calc.fine(p, K.least)), top = Math.max(0, ...all.flat().map((p) => p.rise));
+    const found = all.map((P, i) => {
+      const most = Math.max(0, ...P.map((p) => p.rise)), big = P.filter((p) => p.rise > most / 3), long = big.length ? big.at(-1).y - big[0].y : 0;
+      if (big.length < 5 || big.length > 12 || most < 0.45 * top || long < 0.1 || long > 0.75) return null;
+      const [a, b] = Object.keys(ladders).map((key) => ({ key, score: Calc.fit(P, ladders[key].sizes, ladders[key].bright, curve).score })).sort((p, q) => q.score - p.score);
+      return a.score >= 0.5 ? { i, key: a.key, next: b?.key ?? a.key, score: a.score } : null;
+    }).filter(Boolean);
+    return found.sort((a, b) => b.score - a.score)[0] ?? null;
+  },
   // A known ladder tells how far every size ran in this gel, and so where the bands of any other ladder lie. Samples hardly ever fit that.
   // marks: the known ladder, main: its key. Returns { key, hits }, or null if no ladder fits or two fit about as well.
   beside(marks, peaks, ladders, main) {

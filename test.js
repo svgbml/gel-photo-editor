@@ -92,6 +92,16 @@ test('a known ladder tells where the bands of the other ladders lie', () => {
   assert.equal(Calc.beside(marks, [0.2, 0.33, 0.41, 0.55, 0.6, 0.72].map((y) => ({ y, rise: 30 })), dna, 'neb100'), null, 'a sample');
   assert.equal(Calc.beside(marks.slice(0, 3), bands('neb1k'), dna, 'neb100'), null, 'too few known sizes');
 });
+test('no ladder fits well: the lane with several strong bands close together is still the ladder', () => {
+  const lane = (bands) => { const v = new Float32Array(900); for (const [y, h] of bands) for (let k = -12; k <= 12; k++) v[Math.round(y * 900) + k] += h * Math.exp(-(k * k) / 18); return v; };
+  const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), at = (s) => 0.12 + 0.55 / (1 + (s / 900) ** 0.8);
+  const ladder = lane(Ladders.neb100.sizes.map((s) => [at(s), Ladders.neb100.bright.includes(s) ? 80 : 45])), sample = lane([[0.4, 90]]), found = (...p) => Calc.strong(p, dna, Calc.CURVE.dna);
+  assert.equal(found(sample, ladder, sample)?.i, 1); assert.ok(found(sample, ladder).key && found(sample, ladder).next, 'two names to choose from');
+  assert.equal(found(sample, sample), null, 'one band is a sample');
+  assert.equal(found(lane([[0.4, 900]]), ladder), null, 'far weaker than the strongest lane');
+  assert.equal(found(lane(Array.from({ length: 9 }, (_, i) => [0.05 + 0.11 * i, 60]))), null, 'over the whole length: ripples');
+  assert.equal(found(lane(Array.from({ length: 16 }, (_, i) => [0.1 + 0.04 * i, 60]))), null, 'too many');
+});
 test('two rows of lanes are alike if they have the same places, not if one has more or lies in between', () => {
   const row = [0.1, 0.2, 0.3, 0.4, 0.5];
   assert.equal(Calc.alike(row, row.map((x) => x + 0.01)), 1);

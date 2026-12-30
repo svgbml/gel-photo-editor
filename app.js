@@ -293,7 +293,7 @@ function splitRows(g) {
     Object.assign(k, { notes: k.notes.filter((n) => n.y >= 0 && n.y <= 1), others: [], two: 0, top: null, front: null });
     setTone(k);
     k.lanes = k.lanes.map((l) => ({ ...l, name: '', expect: '', group: '', vals: [], ladder: false, key: '', marks: [] })); // one comb made both rows, so the lanes of the whole gel hold for each
-    guessLadder(k);
+    guessLadder(k, null, true);
     k.auto = JSON.stringify(k.lanes);
     return k;
   };
@@ -322,7 +322,7 @@ const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse t
 const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein')]; };
 const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: ownLadders(kind).includes(k) }]));
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
-function guessLadder(g, other = null) { // other: lanes that were possible too
+function guessLadder(g, other = null, half = false) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
   const profiles = g.lanes.map((l) => profileOf(g, l)), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
   const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : laddersFor(kind), Calc.CURVE[kind], kind === 'dna' && !g.tone.dark) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
   surelyOver = false;
@@ -338,7 +338,11 @@ function guessLadder(g, other = null) { // other: lanes that were possible too
     rows.forEach((yes, i) => { if (yes) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); });
     return;
   }
-  if (!r.key) return;
+  if (!r.key) { // marked without sizes: the user says which ladder it is
+    const s = !half && !g.tone.dark && !g.two && !g.picked && kinds.includes('dna') && Calc.strong(profiles, laddersFor('dna'), Calc.CURVE.dna);
+    if (s) { if (g.kind !== 'dna') setKind(g, 'dna'); g.ladder = s.key; g.others = [s.next]; Object.assign(g.lanes[s.i], { ladder: true, name: 'M' }); }
+    return;
+  }
   if (other && !g.picked && !g.others.length) { // only certain if the other lanes give the same ladder
     const q = fit(other.map((x) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(other, x))), [r.kind])[0];
     if (q.key !== r.key || q.others.length) g.others = [...new Set([q.key, ...q.others, r.next])].filter((k) => k && k !== r.key).slice(0, 3);
