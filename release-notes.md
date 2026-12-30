@@ -1,2 +1,1 @@
-- Meldingen over te veel geladen DNA of eiwit en over smeer werken nu ook als de slotjes boven het kader liggen. Eerst bleef zo'n gel altijd zonder melding.
-- De melding over smeer komt minder vaak onterecht. Op 48 nieuwe gels vindt het programma nog steeds maar 4 van de 14 lanen met smeer: kijk dus zelf ook.
+- Bij agarose meldt het programma minder vaak onterecht dat er te veel is geladen: op 42 nieuwe gels nog 1 keer op 277 lanen (was 3). Het vindt daar 8 van de 15 te vol geladen lanen (was 9).

@@ -163,18 +163,16 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
   Tel je alleen de gevulde lanen, dan gaat het bij de meeste gels nog mis (goed bij 123 van 255 agarosegels en 35 van 123 SDS-PAGE-gels).
 - Banden zonder naam: in 46 gels heeft Claude eerst zelf de banden aangewezen. In de 26 gels waarmee de grens is gekozen, daalde het aantal onterechte banden van 34 naar 20 (agarose) en van 3 naar 0 (SDS-PAGE). In 20 nieuwe gels was de winst klein: van 16 naar 15 en van 12 naar 8. Daar verdwenen bij SDS-PAGE ook 1 duidelijke en 2 zwakke banden. Van de duidelijke banden ziet het programma er in de eerste 26 gels 54 van 65 (agarose) en 95 van 198 (SDS-PAGE).
 - Een ladderlaan die nog niet als ladder is aangewezen, krijgt soms de melding dat er te veel is geladen. Die verdwijnt als je de laan als ladder aanwijst.
-- Meldingen over wat er mis is (versie 1.13.1): Claude heeft echte gels per laan op het oog beoordeeld. Met 108 gels zijn de grenzen ingesteld, 48 andere zijn één keer getest. Twijfelgevallen telden niet mee.
+- Meldingen over wat er mis is (versie 1.13.2): Claude heeft echte gels per laan op het oog beoordeeld en de grenzen daarna één keer getest op gels die niet zijn gebruikt om ze te kiezen: 42 voor agarose, 16 voor SDS-PAGE. Twijfelgevallen telden niet mee.
 
-  | 48 testgels | Gevonden | Onterecht gemeld |
+  | Testgels | Gevonden | Onterecht gemeld |
   |---|---|---|
-  | Te veel geladen, agarose | 8 van 9 lanen | 0 van 225 lanen |
-  | Smeer, agarose | 4 van 14 lanen (1.13.0: 5) | 0 van 225 lanen (1.13.0: 1) |
+  | Te veel geladen, agarose | 8 van 15 lanen (1.13.1: 9) | 1 van 277 lanen (1.13.1: 3) |
+  | Smeer, agarose | 5 van 15 lanen | 4 van 277 lanen |
   | Te veel geladen, SDS-PAGE | 2 van 10 lanen | 0 van 95 lanen |
   | Smeer, SDS-PAGE | wordt niet gemeld | |
 
-  Daarna zijn nog 48 andere agarosegels beoordeeld, en die vielen tegen: te veel geladen 9 van 16 gevonden, met 10 onterechte meldingen op 266 lanen, vooral bij lanen vol banden en een ongelijke achtergrond. Reken dus ook op onterechte meldingen.
-
-  Op de 108 gels zelf vindt het programma te veel geladen agaroselanen in 19 van 33 gevallen en smeer in 16 van 32. Op 20 andere testgels, gemeten met 1.10.0, zag het een band in 8 van 51 lege agaroselanen en 2 van 21 lege SDS-PAGE-lanen.
+  Op alle 246 beoordeelde agarosegels samen, dus ook die waarmee de grens is gekozen, vindt het programma 43 van 73 te vol geladen lanen, met 5 onterechte meldingen op 1241 lanen (1.13.1: 45 en 14). Vooral lanen vol banden en een ongelijke achtergrond geven onterechte meldingen. Op 20 andere testgels, gemeten met 1.10.0, zag het een band in 8 van 51 lege agaroselanen en 2 van 21 lege SDS-PAGE-lanen.
 
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
 - Alle banden meten: op 20 echte labgels die niet zijn gebruikt om de grenzen te kiezen, is geteld wat de knop vindt in versie 1.12.0.
@@ -194,7 +192,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
 - Versie 1.12.1 zoekt lanen en ladders nog net zo als 1.12.0. Alleen het bijsnijden verandert: loopt er een liniaal door de buitenste laan, dan blijft die vaker buiten beeld. Van 341 agarosegels worden er 33 kleiner bijgesneden, van 127 SDS-PAGE-gels geen; er valt geen aangewezen laan of ladderband af.
 - Versie 1.12.2 vindt dezelfde lanen als 1.12.1, maar waarschuwt vaker als SDS-PAGE-lanen opvallend ver uit elkaar liggen. Op 48 SDS-PAGE-gels uit open brongegevens krijgen nu 20 van de 26 foute gels een waarschuwing (was 15) en 8 van de 22 goede gels een onnodige (was 6). Op 122 SDS-PAGE-gels uit het lab zijn er nog 3 foute gels zonder waarschuwing (was 5); er kwam 1 onnodige waarschuwing bij. De grens is met deze gels gekozen.
-- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0 tot en met 1.13.1. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0 tot en met 1.13.2. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
