@@ -222,6 +222,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - Kopieën van lanen: bij ongeveer 8.700 willekeurige paren lanen uit die foto's was er geen onterechte melding. Een echte kopie met ander contrast is alleen met een verzonnen gel getest.
 - Vaste tests, reeksen, vergelijken van kind en ouders, de Ferguson-plot en de volumes zijn alleen met verzonnen gegevens getest. Het Excel-bestand is geopend met openpyxl en LibreOffice, de dia in stappen met python-pptx en LibreOffice, niet in Microsoft Office. Het .eln-bestand is alleen op opbouw en controlegetallen nagekeken, niet ingelezen in een labjournaal.
 - Gels die op hun kant liggen (versie 1.14.2): op 613 labfoto's die niet zijn gebruikt om de regel te maken, zette het programma er 4 terecht rechtop, geen enkele ten onrechte, en miste het er 1. Van ruim 200 openbare foto's draaide het er 1, terecht. Een ladder helemaal aan de rand kan daarna nog gemist worden.
+- Ladderlaan zonder passende ladder (versie 1.14.2): past geen enkele ladder, dan wijst het programma bij agarose de laan met een aantal sterke banden dicht bij elkaar aan, zonder maten. Op 145 labgels die niet zijn gebruikt om de regel te maken, gaf dat 20 nieuwe ladderlanen: 18 terecht, 1 onterecht en 1 onduidelijk.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
