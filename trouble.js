@@ -1,6 +1,6 @@
 'use strict';
 // What may have gone wrong in a lane, seen from its light and dark alone. Pure calculations; the words are in text.js.
-// Limits were set on 108 real gels labelled by eye and checked on 48 others. They point at a likely cause; a photo cannot prove one.
+// Limits were set on 156 real gels labelled by eye and checked on 48 others. They point at a likely cause; a photo cannot prove one.
 // Material stuck in the well gets no remark: too few examples to tell it from wells that shine.
 const Trouble = {
   // Lane by lane from top to bottom: how far it stands out from the empty gel beside it, as a part of the whole scale.
@@ -39,9 +39,9 @@ const Trouble = {
     const L = Trouble.LIMIT, out = [];
     if (m.quiet >= L.quiet) return out;
     if (m.mass >= L.mass) out.push('overload');
-    if (dna && m.haze >= L.haze && m.quiet < L.still && m.mass >= L.trace) out.push('smear'); // with protein a lysate of many bands looks just the same
+    if (dna && (m.haze >= L.haze || m.haze >= L.mist && m.haze >= L.part * m.peak) && m.quiet < L.still && m.mass >= L.trace) out.push('smear'); // with protein a lysate of many bands looks just the same
     return out;
   },
-  LIMIT: { mass: 0.051, haze: 0.12, quiet: 0.03, still: 0.015, trace: 0.02, faint: 0.06, over: 0.005 },
+  LIMIT: { mass: 0.051, haze: 0.12, mist: 0.06, part: 0.4, quiet: 0.03, still: 0.015, trace: 0.02, faint: 0.06, over: 0.005 },
 };
 globalThis.Trouble = Trouble;

@@ -534,6 +534,7 @@ test('an overloaded lane is also seen if the wells lie above the frame', () => {
 test('smear needs a quiet lane with something in it', () => {
   const m = { peak: 0.4, mass: 0.04, haze: 0.13, quiet: 0.005, scale: 0.5 }, smear = (o) => Trouble.name({ ...m, ...o }).includes('smear');
   assert.ok(smear({})); assert.ok(!smear({ mass: 0.017 }), 'too little for a smear'); assert.ok(!smear({ quiet: 0.018 }), 'light everywhere: rather the edge of the gel');
+  assert.ok(smear({ haze: 0.07, peak: 0.15 }), 'faint, but nearly as strong as the band'); assert.ok(!smear({ haze: 0.07, peak: 0.7 }), 'a little haze beside a strong band');
 });
 test('what went wrong: overloaded and smear are told apart, and other lanes get no remark', () => {
   for (const dark of [false, true]) {

@@ -172,6 +172,8 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
   | Te veel geladen, SDS-PAGE | 2 van 10 lanen | 0 van 95 lanen |
   | Smeer, SDS-PAGE | wordt niet gemeld | |
 
+  Daarna zijn nog 48 andere agarosegels beoordeeld, en die vielen tegen: te veel geladen 9 van 16 gevonden, met 10 onterechte meldingen op 266 lanen, vooral bij lanen vol banden en een ongelijke achtergrond. Reken dus ook op onterechte meldingen.
+
   Op de 108 gels zelf vindt het programma te veel geladen agaroselanen in 19 van 33 gevallen en smeer in 16 van 32. Op 20 andere testgels, gemeten met 1.10.0, zag het een band in 8 van 51 lege agaroselanen en 2 van 21 lege SDS-PAGE-lanen.
 
   Geen melding betekent dus niet dat een laan goed is. Het herkennen van besmetting in een negatieve controle is niet op echte voorbeelden getest: een melding daarover is een reden om zelf te kijken, geen bewijs.
