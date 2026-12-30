@@ -218,6 +218,7 @@ function countedLanes(g, count) {
   return row.length && on(list) >= list.length * 0.5 ? [...row] : xs;
 }
 function findLanes(g, count) {
+  if (count) { const lanes = g.lanes; findLanes(g); if (g.lanes.length === count) return count; g.lanes = lanes; } // found that many by itself: those lie best
   const base = baseOf(g), { dark } = g.tone, wells = count ? [] : wellsOf(g), inside = wells.sure ? wells.filter((x) => x > 0 && x < 1) : [], old = natural(g);
   const found = count ? countedLanes(g, count) : Calc.steady(base, dark), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.

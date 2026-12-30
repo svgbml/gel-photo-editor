@@ -45,6 +45,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   // Lanes and ladder
   await go('lanes');
   assert.equal(await page.inputValue('#laneCount'), '8');
+  { const [own, typed] = await page.evaluate(() => { const k = JSON.parse(JSON.stringify(gel())), at = () => k.lanes.map((l) => l.x), own = at(); findLanes(k, 8); return [own, at()]; }); assert.deepEqual(typed, own, 'typing the number that was found moves nothing'); }
   assert.equal(await page.locator('#laneList input[type=checkbox] >> nth=1').isChecked(), true, 'the ladder lane is recognised');
   await page.evaluate(() => { const i = document.querySelectorAll('#laneList input[type=text]')[1], d = new DataTransfer(); d.setData('text', 'WT\nK1\nK2\nNTC\nK3\nK4\n'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   assert.equal(await page.inputValue('#laneList li:nth-child(7) input[type=text]'), 'K4');
