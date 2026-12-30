@@ -1,6 +1,6 @@
 'use strict';
 // What may have gone wrong in a lane, seen from its light and dark alone. Pure calculations; the words are in text.js.
-// Limits were set on 40 real gels labelled by eye and checked on 20 others. They point at a likely cause; a photo cannot prove one.
+// Limits were set on 108 real gels labelled by eye and checked on 48 others. They point at a likely cause; a photo cannot prove one.
 // Material stuck in the well gets no remark: too few examples to tell it from wells that shine.
 const Trouble = {
   // Lane by lane from top to bottom: how far it stands out from the empty gel beside it, as a part of the whole scale.
@@ -17,8 +17,8 @@ const Trouble = {
     const n = s.length, slide = (a, f) => Float64Array.from(a, (_, i) => { let m = a[i]; for (let k = Math.max(0, i - r); k <= Math.min(n - 1, i + r); k++) m = f(m, a[k]); return m; });
     return slide(slide(s, Math.min), Math.max);
   },
-  measure(base, dark, xs, borders, top = 0) { // top: where the wells are, 0 if not seen
-    const h = base.h, from = Math.round(h * (top ? top + 0.06 : 0.07)), to = Math.round(h * 0.95), raw = Trouble.signals(base, dark, xs, borders), lanes = raw.map((s) => s.subarray(from, to)), peak = lanes.map((s) => Math.max(...s)), scale = Math.max(0.05, Calc.at(Calc.sort(peak), 0.9));
+  measure(base, dark, xs, borders, top = 0) { // top: where the wells are, 0 if not seen, below 0 if they lie above the frame
+    const h = base.h, from = Math.round(h * (top ? Math.max(0.02, top + 0.06) : 0.07)), to = Math.round(h * 0.95), raw = Trouble.signals(base, dark, xs, borders), lanes = raw.map((s) => s.subarray(from, to)), peak = lanes.map((s) => Math.max(...s)), scale = Math.max(0.05, Calc.at(Calc.sort(peak), 0.9));
     return lanes.map((s, i) => {
       const low = Trouble.under(s, Math.round(base.w * 0.02)), sum = s.reduce((t, v) => t + v, 0);
       // haze: the longest piece that stays light without being the band itself. In parts of the width of the gel, so that it does not depend on the height of the frame.
@@ -39,9 +39,9 @@ const Trouble = {
     const L = Trouble.LIMIT, out = [];
     if (m.quiet >= L.quiet) return out;
     if (m.mass >= L.mass) out.push('overload');
-    if (dna && m.haze >= L.haze) out.push('smear'); // with protein a lysate of many bands looks just the same
+    if (dna && m.haze >= L.haze && m.quiet < L.still && m.mass >= L.trace) out.push('smear'); // with protein a lysate of many bands looks just the same
     return out;
   },
-  LIMIT: { mass: 0.051, haze: 0.12, quiet: 0.03, faint: 0.06, over: 0.005 },
+  LIMIT: { mass: 0.051, haze: 0.12, quiet: 0.03, still: 0.015, trace: 0.02, faint: 0.06, over: 0.005 },
 };
 globalThis.Trouble = Trouble;

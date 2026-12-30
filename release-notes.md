@@ -1,4 +1,2 @@
-- Gel lezen: alle banden in één keer meten, een verwachte grootte per laan, een ijklijn, meer soorten gels en lanen vergelijken. Kijk elke gemeten band na: zwakke banden worden vaak gemist en sommige strepen zijn geen band.
-- Openen en opslaan: .1sc, 16-bit PNG, foto's uit Word, PowerPoint, Excel en PDF, en een hele map nakijken. Het figuur gaat ook naar Word, PowerPoint, PDF of ZIP, met rijen boven de lanen en een bijlage met de onbewerkte foto.
-- Makkelijker werken: banden en lanen verslepen, zoomen met het muiswiel, sneltoetsen en een waarschuwing voor je werk verloren gaat.
-- Leren: een rondleiding, uitleg bij elke stap, voorbeelden van mislukte gels en oefenen met een getekende gel.
+- Meldingen over te veel geladen DNA of eiwit en over smeer werken nu ook als de slotjes boven het kader liggen. Eerst bleef zo'n gel altijd zonder melding.
+- De melding over smeer komt minder vaak onterecht. Op 48 nieuwe gels vindt het programma nog steeds maar 4 van de 14 lanen met smeer: kijk dus zelf ook.
