@@ -1,1 +1,2 @@
 - Bij SDS-PAGE-gels met donkere banden ziet het programma een paar donkere lanen minder vaak aan voor de hele gel. Op 99 openbare gels kloppen alle lanen nu bij 60 (was 46); geen enkele gel werd slechter.
+- Een gel met donkere banden krijgt niet meer vanzelf een DNA-ladder: het programma stelt er een voor en jij bevestigt die. Bij 6 van 99 openbare eiwitgels stond er ten onrechte een DNA-ladder met maten. Omgekeerd opgeslagen agarosefoto's (donkere banden op wit) vragen daardoor één klik extra.

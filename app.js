@@ -336,6 +336,7 @@ function guessLadder(g, other = null) { // other: lanes that were possible too
     if (q.key !== r.key || q.others.length) g.others = [...new Set([q.key, ...q.others, r.next])].filter((k) => k && k !== r.key).slice(0, 3);
   }
   if (!g.picked && !g.others.length && !firm(r.kind, r)) g.others = [r.next]; // a poor fit: that can be a sample, or a ladder that lies upside down
+  if (r.kind === 'dna' && g.tone.dark && kinds.length > 1 && !g.others.length) g.others = [r.next]; // dark bands: a sample on a protein gel can fit a DNA ladder well, so the user confirms it
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   r.marks.forEach((m, i) => { if (m) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
