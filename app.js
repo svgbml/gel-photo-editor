@@ -101,7 +101,7 @@ function findGel(g) {
 }
 // The frame that was found can lie just inside the outer lane, often the ladder. If there is a lane with several clear bands one step further in the photo, the frame gets wider. Only with dark bands: beside light ones lies a tray with a ruler.
 function widen(g) {
-  if (!g.tone.dark || g.framed !== String(g.quad)) return;
+  if (!g.tone.dark || g.framed !== String(g.quad) || wellsOf(g).sure) return; // certain wells tell where the lanes end; what lies beyond them is mostly the tray
   for (const end of [0, 1]) for (let n = 0; n < 3; n++) {
     const xs = g.lanes.map((l) => l.x), gaps = xs.slice(1).map((x, i) => x - xs[i]).sort((p, q) => p - q), p = gaps[gaps.length >> 1], own = end ? xs.at(-1) : xs[0], far = end ? own + p : own - p;
     if (xs.length < 4 || (end ? 1 - far : far) > p / 2) break; // there is room for that lane in the frame already
@@ -113,9 +113,9 @@ function widen(g) {
     if (x === undefined) break;
     const bands = (q) => Calc.fine(Calc.profile(baseOf(t), true, [q - step / 2, q + step / 2])).map((b) => b.rise), all = bands(x), top = Math.max(0, ...all), most = Math.max(...xs.map((q) => Math.max(0, ...bands(here(q))))), clear = all.filter((q) => q > top / 3).length;
     if (top < Calc.K.loud * most || clear < 3 || clear > 15) break;
-    const was = [g.quad, g.lanes, g.auto, g.unsure];
+    const was = JSON.stringify(g), many = g.lanes.length;
     g.quad = t.quad; g.lanes = []; setTone(g); findLanes(g, null);
-    if (g.lanes.length <= was[1].length) { [g.quad, g.lanes, g.auto, g.unsure] = was; setTone(g); break; }
+    if (g.lanes.length <= many) { Object.assign(g, JSON.parse(was)); break; } // no lane more: all as it was
   }
   g.framed = String(g.quad);
 }
