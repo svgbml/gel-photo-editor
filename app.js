@@ -113,9 +113,9 @@ function widen(g) {
     if (x === undefined) break;
     const bands = (q) => Calc.fine(Calc.profile(baseOf(t), true, [q - step / 2, q + step / 2])).map((b) => b.rise), all = bands(x), top = Math.max(0, ...all), most = Math.max(...xs.map((q) => Math.max(0, ...bands(here(q))))), clear = all.filter((q) => q > top / 3).length;
     if (top < Calc.K.loud * most || clear < 3 || clear > 15) break;
-    const was = JSON.stringify(g), many = g.lanes.length;
+    const was = JSON.stringify(g), many = g.lanes.length, over = surelyOver;
     g.quad = t.quad; g.lanes = []; setTone(g); findLanes(g, null);
-    if (g.lanes.length <= many) { Object.assign(g, JSON.parse(was)); break; } // no lane more: all as it was
+    if (g.lanes.length <= many) { Object.assign(g, JSON.parse(was)); surelyOver = over; break; } // no lane more: all as it was
   }
   g.framed = String(g.quad);
 }
