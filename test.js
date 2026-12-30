@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'learn', 'text', 'words', 'read', 'sources', 'office']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'learn', 'text', 'words', 'read', 'sources', 'bench', 'office', 'pack', 'terms']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -128,13 +128,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('assays.js') + read('guard.js') + read('shelf.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('assays.js') + read('guard.js') + read('shelf.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('every field has a name for a screen reader', () => {
@@ -744,3 +744,50 @@ test('practice gels have answers that can be found, and the judging is right', (
   assert.deepEqual([540, 551, 0, null].map((v) => Learn.judgeSize(v, 500)), [true, false, false, false]);
 });
 test('every step says why it is there', () => { for (const T of [TEXT.nl, TEXT.en]) assert.deepEqual(Object.keys(T.why).sort(), ['bands', 'check', 'compare', 'crop', 'figure', 'fill', 'lanes', 'light', 'notes', 'verify']); });
+
+test('saved tests: names and sizes, which band is which, and a band just above', () => {
+  assert.deepEqual(Bench.targets('stx1; 655\nstx2 477\n890').map((k) => k.size), [655, 477, 890]); assert.equal(Bench.targets('stx1; 655')[0].name, 'stx1');
+  assert.deepEqual(Bench.match([650, 900], [655, 477, 890]), [0, -1, 1]); assert.ok(Bench.only([650], [655])); assert.ok(!Bench.only([650, 300], [655])); assert.deepEqual(Bench.above([655, 720], [655]), [720]); assert.deepEqual(Bench.above([655, 1500], [655]), []);
+});
+test('series: temperatures, steps, dilutions, and the last lane with a band', () => {
+  assert.deepEqual(Bench.series('temp', 55, 65, 6), [55, 57, 59, 61, 63, 65]); assert.deepEqual(Bench.series('half', 100, 2, 4), [100, 50, 25, 12.5]); assert.deepEqual(Bench.series('factor', 1, 10, 3), [1, 10, 100]); assert.deepEqual(Bench.series('step', 0, 5, 3), [0, 5, 10]);
+  assert.deepEqual(Bench.lastSeen([true, false, true, false]), { last: 2, gaps: [1] }); assert.deepEqual(Bench.lastSeen([false, false]), { last: -1, gaps: [] });
+});
+test('parentage: the bands that the mother does not have, and those that nobody has', () => {
+  const ok = Bench.family([1000, 500], [1000, 700], [500, 300], 0.05); assert.deepEqual([ok.notMother, ok.man.length, ok.neither], [1, 1, []]);
+  const no = Bench.family([1000, 500], [1000, 700], [800, 300], 0.05); assert.deepEqual([no.notMother, no.man.length, no.neither.length], [1, 0, 1]);
+});
+test('volumes: they add up, too much DNA is said, and nothing without a concentration', () => {
+  const v = Bench.volumes({ ng: 100, total: 12, strength: 6, sample: 50 }); assert.ok(Math.abs(v.sample - 2.2) < 1e-9 && Math.abs(v.buffer - 2.2) < 1e-9 && Math.abs(v.sample + v.water + v.buffer - 13.2) < 1e-9);
+  assert.equal(Bench.volumes({ ng: 100, total: 12, strength: 6, sample: 5 }).most, 50); assert.equal(Bench.volumes({ ng: 100, total: 12, strength: 6, sample: null }), null);
+});
+test('a gradient gel: the curve gives back a parabola that the line misses', () => {
+  const marks = [0.1, 0.2, 0.35, 0.5, 0.7, 0.9].map((y) => ({ y, size: 10 ** (2.4 - 0.4 * y - 1.1 * y * y) })), at = 10 ** (2.4 - 0.4 * 0.6 - 1.1 * 0.36);
+  assert.ok(Math.abs(Read.byCurve(marks, 0.6).size / at - 1) < 1e-6); assert.ok(Math.abs(Read.byLine(marks, 0.6).size / at - 1) > 0.02); assert.ok(Bench.ladderCheck(marks, 'curve').every((r) => Math.abs(r.off) < 1e-6));
+});
+test('Ferguson plot: the slope gives the size of an unknown protein', () => {
+  const T = [6, 8, 10, 12], rf = (size) => T.map((x) => 10 ** (2.1 - 0.0005 * size * x) / 100), r = Bench.ferguson(T, [{ name: 'A', size: 20, rf: rf(20) }, { name: 'B', size: 66, rf: rf(66) }, { name: 'C', size: 150, rf: rf(150) }, { name: 'X', size: 0, rf: rf(100) }]); assert.ok(Math.abs(r.list[3].says.size - 100) < 1, JSON.stringify(r.list[3])); assert.ok(r.line.r2 > 0.999);
+  assert.equal(Bench.fergusonText('BSA; 66; 0,62 0,48 - 0,29')[0].size, 66);
+});
+test('crop through a band: seen in one lane, and wells over the whole width are not', () => {
+  const p = (at) => Float32Array.from({ length: 400 }, (_, i) => 0.1 + 0.5 * Math.exp(-(((i / 400 - at) / 0.01) ** 2))), none = p(5);
+  assert.deepEqual(Bench.cutBands([none, p(0.1), none, p(0.4)], 0.1, 0.1, 0.7), [1]); assert.deepEqual(Bench.cutBands([p(0.1), p(0.1), p(0.1), none], 0.1, 0.1, 0.7), []); assert.deepEqual(Bench.cutBands([p(0.1), p(0.1), p(0.1), none], 0.1, 0.1), [0, 1, 2]);
+});
+test('copies: the same grain with another contrast is found, other noise is not', () => {
+  const w = 120, h = 600, make = (seed) => { const r = Example.random(seed); return Float32Array.from({ length: w * h }, (_, i) => 0.3 + 0.1 * (i / w / h) + (r() - 0.5) * 0.05); }, a = make(5), b = make(99), g = (p) => Bench.grain(p, w, h);
+  assert.ok(Bench.copied(g(a), g(a.map((v) => v * 0.8 + 0.1)))); assert.ok(!Bench.copied(g(a), g(b)));
+});
+test('Excel and lab notebook: real files with the right parts, and names from a sheet', async () => {
+  const x = Pack.xlsx([{ name: 'A: gel/1', rows: [['Laan', 'bp'], [1, 1500.5], ['=1+1', 'a & <b>']] }, { name: 'A: gel/1', rows: [['x']] }]), rows = await Pack.sheet(x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength)); assert.deepEqual(rows[0], ['Laan', 'bp']); assert.equal(rows[2][1], 'a & <b>'); assert.equal(new Set(Pack.titles(['a', 'a', 'A'])).size, 3);
+  assert.deepEqual(Pack.names([['Naam', 'Datum'], ['P1', '1-1'], ['P2', '2-1']]), ['P1', 'P2']);
+  const sha = async (d) => require('node:crypto').createHash('sha256').update(d).digest('hex'), e = await Pack.eln({ name: 'test', title: 'T', text: 'x', keywords: '', version: '1', files: [{ name: 'a.txt', data: new Uint8Array([65]), about: 'x' }] }, sha), s = Buffer.from(e.bytes).toString('latin1'); assert.match(s, /ro-crate-metadata\.json/); assert.ok(s.includes(await sha(new Uint8Array([65]))));
+});
+test('slide in steps: a gel in pieces that still make up the whole picture, one click per lane', () => {
+  const scene = { w: 100, h: 60, images: {}, shapes: [{ kind: 'image', id: 'gel1', x: 10, y: 10, w: 60, h: 40, crop: [0, 0, 0, 0] }, { kind: 'text', key: 'gel1 lane 1', x: 40, y: 5, size: 3, runs: [] }] }, r = Pack.byLane(scene, [{ id: 'gel1', box: [10, 10, 60, 40], lanes: [{ i: 0, x: 20, stay: true }, { i: 1, x: 40 }, { i: 2, x: 60 }] }]), pics = r.shapes.filter((s) => s.kind === 'image');
+  assert.equal(pics.length, 3); assert.equal(r.steps.length, 2); assert.equal(r.steps[0].length, 2); pics.slice(1).forEach((p, i) => assert.ok(pics[i].x + pics[i].w > p.x, 'no seam')); assert.equal(pics[0].x, 10); assert.ok(Math.abs(pics[2].x + pics[2].w - 70) < 1e-9); for (const p of pics) assert.ok(Math.abs((1 - p.crop[0] - p.crop[2]) * 60 - p.w) < 1e-6);
+  assert.equal(Pack.timing([]), ''); assert.equal([...Pack.timing([[{ id: 2 }], [{ id: 3, text: true }]]).matchAll(/nodeType="clickEffect"/g)].length, 2);
+});
+test('practising: every problem comes up, and the simulated gel does what a gel does', () => {
+  const seen = new Set(); let last = ''; for (let s = 1; s < 200; s++) { const r = Learn.riddle(s * 7919, last); assert.notEqual(r.name, last); seen.add(last = r.name); } assert.equal(seen.size, Learn.PROBLEMS.length);
+  const at = (o) => Learn.simulate({ sizes: [[1000, 500], [1000]], percent: 1, field: 5, minutes: 60, ...o }).places[0].map((p) => p.y), [big, small] = at({}); assert.ok(small > big); assert.ok(at({ minutes: 90 })[0] > big); assert.ok(at({ percent: 2 })[0] < big); assert.ok(at({ field: 8 })[0] > big); assert.deepEqual(Learn.simulate({ sizes: [[100], [100]], percent: 1, field: 5, minutes: 240 }).lost, [100]); assert.deepEqual(Learn.range(1), [500, 10000]);
+});

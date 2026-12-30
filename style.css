@@ -63,11 +63,11 @@ main { flex:1; min-height:0; display:flex; flex-direction:column; overflow:auto 
 #work { flex:1; display:grid; grid-template-columns:132px minmax(0,1fr) 336px; grid-template-rows:minmax(0,1fr); min-height:520px }
 #rack { overflow:auto; padding:.6rem; border-right:1px solid var(--rule) }
 #thumbs { display:grid; gap:.8rem }
-.thumb { display:grid; gap:.25rem; width:100%; padding:.3rem; text-align:left; font-size:.82rem; background:none; border-color:transparent; overflow-wrap:anywhere }
-.thumb img { width:100%; max-height:100px; object-fit:contain; background:var(--stage); border-radius:3px }
-.thumb span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
+.thumb, .book { display:grid; gap:.25rem; width:100%; padding:.3rem; text-align:left; font-size:.82rem; background:none; border-color:transparent; overflow-wrap:anywhere }
+.thumb img, .book img { width:100%; max-height:100px; object-fit:contain; background:var(--stage); border-radius:3px }
+.thumb span, .book span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden }
 .thumb[aria-current=true] { border-color:var(--act); background:var(--wash) }
-.thumbRow .row { justify-content:flex-end }
+.thumbRow .row, .bookRow .row { justify-content:flex-end }
 #table { display:flex; flex-direction:column; min-width:0; min-height:0 }
 #steps { display:flex; overflow-x:auto; background:var(--paper) }
 #steps button { flex:1 0 auto; border:0; border-radius:0; border-bottom:3px solid var(--rule); background:none; min-height:42px }
@@ -198,3 +198,11 @@ dialog form.row { justify-content:flex-end; text-align:left }
 #tour[hidden] { display:none } #tour p { margin:0 0 .6rem }
 .lit { outline:3px solid var(--lamp); outline-offset:4px; border-radius:6px }
 #nextList p { margin:.2rem 0 .6rem }
+
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:.6rem }
+.beside { display:grid; grid-template-columns:minmax(0,420px) minmax(200px,1fr); gap:1rem; align-items:start } .beside canvas, #riddleGel { width:100%; height:auto; border-radius:4px; background:var(--stage); margin:.5rem 0 }
+.beside > div { display:grid; gap:.7rem } #riddleNames { margin:.5rem 0 } #riddleNames .right { border-color:var(--act); font-weight:700 }
+#closeUp { background:var(--stage); border-radius:4px; max-width:100% } #faultList td { vertical-align:top } #figureCheck li { justify-content:flex-start; flex-wrap:wrap }
+@media (max-width:700px) { .beside { grid-template-columns:1fr } }
+.big > .pair, .big > .row { margin:.6rem 0 }
+#riddleGel { display:block; width:auto; max-width:100%; max-height:52vh; margin:.5rem auto }

@@ -81,5 +81,29 @@ $('quizCheck').onclick = () => {
   else g.asked.forEach((b, i) => { const said = Kit.number($('quizSize' + i).value); score(Learn.judgeSize(said, b.size), t('quizSize', { band: 'abc'[i], size: num(b.size, 0), said: said > 0 ? num(said, 0) : '–' })); });
   quiz.part++; if (quiz.part === 2 && !g.asked.length) quiz.part = 3; drawQuiz(); if (quiz.part === 2) $('quizSizes').querySelector('input').focus();
 };
+// ---------- naming the problem ----------
+let riddle = null; // { name, seed, said, points, asked }
+function newRiddle(seed = Math.floor(Math.random() * 1e9)) { riddle = { points: 0, asked: 0, ...riddle, ...Learn.riddle(seed, riddle?.name), said: '' }; riddle.photo = Learn.draw({ ...riddle.gel, w: 760, h: 480 }); drawRiddle(); }
+function drawRiddle() {
+  const { name, said, swap, photo, points, asked } = riddle, c = $('riddleGel'), p = toCanvas(c, photo.rgba, photo.w, photo.h).getContext('2d'), [why, how, ...from] = TEXT[lang].advice[Learn.ADVICE[name]] ?? [];
+  p.font = 'bold 17px Arial, sans-serif'; p.textAlign = 'center'; p.lineWidth = 4; ['1 M', '2', '3', '4 –', '5 NTC', '6 M'].forEach((s, i) => { const x = Learn.laneX(i, 6) * c.width; p.strokeStyle = '#000'; p.strokeText(s, x, 18); p.fillStyle = '#fff'; p.fillText(s, x, 18); });
+  $('riddleAsk').textContent = said ? t(said === name ? 'riddleRight' : 'riddleWrong', { name: t('prob_' + name), said: t('prob_' + said), a: points, b: asked }) : t('riddleAsk');
+  $('riddleNames').replaceChildren(...Learn.PROBLEMS.map((k) => { const b = button(t('prob_' + k), t('prob_' + k), () => { riddle.said = k; riddle.asked++; if (k === name) riddle.points++; drawRiddle(); $('riddleNew').focus(); }, k === name && said ? 'right' : ''); b.disabled = !!said; b.setAttribute('aria-pressed', k === said); return b; }));
+  $('riddleSaid').replaceChildren(...(said ? [el('p', {}, swap ? t('probSee_' + name).replace(/(laan|lane) ([23])/gi, (_, w, n) => `${w} ${5 - n}`) : t('probSee_' + name)), ...(why ? [el('p', {}, el('b', {}, t('whyTitle') + ' '), why), el('p', {}, el('b', {}, t('howTitle') + ' '), how), el('p', { className: 'dim' }, t('sourceOf') + ' ', ...from.flatMap((k, i) => [i ? ', ' : '', el('a', { href: ADVICE_SOURCES[k][1], target: '_blank', rel: 'noreferrer' }, ADVICE_SOURCES[k][0])]))] : [])] : []));
+}
+$('riddleNew').onclick = () => newRiddle();
+$('startRiddle').onclick = () => { riddle = null; newRiddle(); $('riddle').showModal(); };
+
+// ---------- the gel simulator ----------
+function simulate() {
+  const v = (id) => Number($(id).value), percent = v('simPercent') / 10, field = v('simField') / 2, minutes = v('simTime'), key = $('simLadder').value, typed = sizeList($('simSizes').value).slice(0, 12), r = Learn.simulate({ sizes: [Ladders[key].sizes, typed], bright: Ladders[key].bright, percent, field, minutes }), photo = Learn.draw({ lanes: r.lanes, smile: r.smile, w: 420, h: 480 }), pic = toCanvas(document.createElement('canvas'), photo.rgba, photo.w, photo.h), c = $('simGel'), p = c.getContext('2d'), side = 52; c.width = photo.w + side; c.height = photo.h; p.fillStyle = '#0e0d11'; p.fillRect(0, 0, c.width, c.height); p.drawImage(pic, side, 0);
+  $('simPercentOut').textContent = `${num(percent, 1)}%`; $('simFieldOut').textContent = `${num(field, 1)} V/cm`; $('simTimeOut').textContent = `${minutes} min`;
+  p.font = '14px Arial, sans-serif'; p.fillStyle = '#ffd2a8'; p.textAlign = 'right'; let last = -99; for (const b of r.places[0]) if (b.y < 0.99 && b.y * c.height - last > 14) { last = b.y * c.height; p.fillText(num(b.size, 0), side - 5, last + 5); }
+  $('simSay').replaceChildren(...[t('simRange', { p: num(percent, 1), a: num(r.range[0], 0), b: num(r.range[1], 0) }), ...(r.lost.length ? [t('simLost', { list: r.lost.map((s) => num(s, 0)).join(', ') })] : []), ...(r.close.length ? [t('simClose', { list: r.close.map((s) => s.map((x) => num(x, 0)).join(' / ')).join(', ') })] : []), ...(field > 10 ? [t('simHigh')] : [])].map((s) => el('li', {}, s)));
+}
+for (const id of ['simPercent', 'simField', 'simTime', 'simLadder', 'simSizes']) $(id).oninput = () => simulate();
+$('startSim').onclick = () => { options('simLadder', Learn.KEYS.filter((k) => Ladders[k]).map((k) => [k, Ladders[k].name]), $('simLadder').value || 'gr1k'); simulate(); $('sim').showModal(); };
+
+// ---------- practising, continued ----------
 $('quizNew').onclick = () => newQuiz();
 $('startQuiz').onclick = () => { newQuiz(); $('quiz').showModal(); };

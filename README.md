@@ -56,6 +56,19 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met
 - Groottes berekenen tussen de twee dichtstbijzijnde ladderbanden of met een lijn door de hele ladder, met een marge (±)
 - Verwachte groottes uitrekenen: knippen met een van 72 restrictie-enzymen, een PCR-product uit een sequentie en twee primers, of de massa van een eiwit; en welk gelpercentage daarbij past
 - Lanen vergelijken, ook tussen gels: lichtkrommes over elkaar, een virtuele gel naast de echte, de som van de fragmenten tegen de grootte van het plasmide, een 1/0-tabel, een boom (Dice, UPGMA), lanen naast elkaar op grootte en gemiddeldes van herhalingen
+- Een vaste test bewaren met de naam en grootte van elke band; de resultaten noemen dan elke band bij naam en zeggen wat er ontbreekt
+- Een reeks over de lanen invullen (gradiënt-PCR, verdunning, tijd, concentratie) en aflezen: de laatste laan met een band en de lanen met alleen de verwachte band
+- Kind, moeder en mogelijke vader naast elkaar zetten: welke banden komen bij wie voor. Een conclusie trekt het programma niet
+- Een lijst met wat er mis kan zijn bij een PCR (geen, verkeerde of extra banden) of een eiwit dat hoger of lager staat dan berekend
+- Nakijken hoe ver elke ladderband van de lijn ligt, en een gebogen lijn voor gradiëntgels
+- Een Ferguson-plot voor native PAGE, met een schatting van de grootte
+- Bij het pipetteerschema uitrekenen hoeveel monster, water en laadbuffer je per laan mengt
+- Het figuur nakijken voor het opslaan: te kleine letters, tekst over elkaar, geen maten, lanen zonder naam of met dezelfde naam, een uitsnede door een band, en een foto of laan die twee keer is gebruikt
+- De negatieve controle van dichtbij bekijken met veel contrast, zonder het figuur te veranderen
+- Tabellen opslaan als Excel met een blad per gel, alles als .eln voor een elektronisch labjournaal, en een PowerPoint-dia waarin de lanen een voor een verschijnen
+- De laatste vijf projecten terugvinden op het startscherm (uit te zetten), en een map met projecten doorzoeken
+- Laannamen voorstellen uit een monsterlijst
+- Oefenen met herkennen wat er mis is, en een gel nabootsen met schuiven voor percentage, spanning en tijd
 - Meer gels in één figuur, met A, B, C, of elke gel als los figuur in één ZIP
 - Banden, lanen, pijlen en teksten verslepen of met de pijltjes schuiven, met een vergrootglas; Delete haalt weg
 - Meer lanen tegelijk invullen, verplaatsen of gelijk verdelen, en namen naar een andere gel kopiëren
@@ -99,6 +112,14 @@ Gelezen op 29 december 2026. Kijk altijd zelf na wat jouw tijdschrift vraagt.
 | RNA-ladders | [RiboRuler High Range](https://documents.thermofisher.com/TFS-Assets/LSG/manuals/MAN0013096_RiboRuler_HighRange_RNA_Ladder_UG.pdf), [RiboRuler Low Range](https://www.thermofisher.com/order/catalog/product/de/en/SM1831), [NEB Low Range ssRNA](https://www.neb.com/en-us/products/n0364-low-range-ssrna-ladder) |
 | 28S en 18S, ongeveer 2 op 1 bij heel RNA | [Thermo Fisher](https://www.thermofisher.com/br/en/home/references/ambion-tech-support/rna-isolation/tech-notes/is-your-rna-intact.html) |
 | Vormen van ongeknipt plasmide | [BiteSize Bio](https://bitesizebio.com/13524/how-to-identify-supercoils-nicks-and-circles-in-plasmid-preps/) |
+| Oorzaken bij een PCR die mislukt | [NEB](https://www.neb.com/en-us/tools-and-resources/troubleshooting-guides/pcr-troubleshooting-guide) |
+| Heteroduplex boven de verwachte band | [NEB](https://www.neb.com/en-us/faqs/why-do-i-see-an-extra-band-when-i-run-the-undigested-heteroduplex-on-a-bioanalyzer-or-agarose-gel), [Thompson e.a. 2002](https://doi.org/10.1093/nar/30.9.2083) |
+| Eiwit op een andere hoogte dan berekend | [Proteintech](https://ptglab.com/support/western-blot-protocol/western-blot-troubleshooting-why-does-the-observed-protein-molecular-weight-mw-differ-from-the-calculated-one) |
+| Banden van kind en ouders | [Memorial University](https://mun.ca/biology/scarr/VNTR_fingerprinting_for_parentage_answers.html) |
+| Ferguson-plot | [Hedrick en Smith 1968](https://doi.org/10.1016/0003-9861(68)90569-9) |
+| Volumes en 10% extra | [Addgene](https://www.addgene.org/plasmid-protocols/gel-electrophoresis/) |
+| Kleinste letters van 5 pt | [Nature](https://www.nature.com/nature/for-authors/final-submission) |
+| .eln-bestand | [The ELN Consortium](https://github.com/TheELNConsortium/TheELNFileFormat/blob/master/SPECIFICATION.md) |
 | Minstens 10% marge bij SDS-PAGE | [Bio-Rad](https://www.bio-rad.com/webroot/web/pdf/lsr/literature/Bulletin_3133.pdf) |
 
 De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https://github.com/itsayellow/biorad1sc_doc); Bio-Rad heeft er zelf geen openbaar gemaakt. Het advies tegen JPEG en schermafdrukken komt van het [Journal of Cell Biology](https://rupress.org/jcb/pages/fig-vid-guidelines).
@@ -121,6 +142,10 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - Klopt het aantal lanen niet, vul het dan in. Tel alle slotjes mee, ook de lege: het programma zoekt dan de rij met precies dat aantal. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
 - Meldt het programma twee rijen slots, klik dan bij *Lanen* op *In twee gels splitsen* en controleer beide kaders. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
+- De gebogen lijn is een parabool door de logaritme van de groottes. Claude heeft die gekozen; er is geen bron voor gevonden dat dit bij gradiëntgels de beste is. Kijk bij *Klopt de ladder met de lijn?* of hij past.
+- De controle van het figuur waarschuwt alleen. Een kopie van een laan in een andere foto vindt het alleen als de korrel nog gelijk is, dus niet na draaien, vergroten of sterk samenpersen. Bij heel veel lanen (meer dan 3.000 paren) vergelijkt het de rest niet.
+- De nagebootste gel is een vereenvoudigd model om mee te leren en voorspelt jouw gel niet. Het bereik per percentage komt van Qiagen; dat een gel van 5 V/cm na 90 minuten vol is, heeft Claude gekozen.
+- De laatste vijf projecten staan met foto en al in de opslag van je browser. Zet dat op een gedeelde computer uit op het startscherm.
 - Wil je banden meten (densitometrie), gebruik dan [Blotmeter](https://github.com/svgbml/western-blot-measurer) op de originele foto, niet op dit figuur.
 
 ## Waarop het is getest
@@ -192,7 +217,10 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - Twee rijen slots: buiten de nagekeken gels meldde het programma dit bij 152 foto's. Op het oog klopte dat bij alle 152, al lag de splitlijn bij twee daarvan op de verkeerde plek.
 - Versie 1.12.1 zoekt lanen en ladders nog net zo als 1.12.0. Alleen het bijsnijden verandert: loopt er een liniaal door de buitenste laan, dan blijft die vaker buiten beeld. Van 341 agarosegels worden er 33 kleiner bijgesneden, van 127 SDS-PAGE-gels geen; er valt geen aangewezen laan of ladderband af.
 - Versie 1.12.2 vindt dezelfde lanen als 1.12.1, maar waarschuwt vaker als SDS-PAGE-lanen opvallend ver uit elkaar liggen. Op 48 SDS-PAGE-gels uit open brongegevens krijgen nu 20 van de 26 foute gels een waarschuwing (was 15) en 8 van de 22 goede gels een onnodige (was 6). Op 122 SDS-PAGE-gels uit het lab zijn er nog 3 foute gels zonder waarschuwing (was 5); er kwam 1 onnodige waarschuwing bij. De grens is met deze gels gekozen.
-- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0 tot en met 1.13.2 en bij 31 in versie 1.13.3. Bij 51 andere SDS-PAGE-gels uit die bron, geteld voordat er gemeten werd, ging het van 24 naar 29; geen van deze 99 gels werd slechter. Een deel van deze gels is gebruikt om de regel te kiezen. De winst komt doordat een heel smal kader om een paar donkere lanen niet meer voor de gel wordt aangezien. Bij 6 van deze 99 eiwitgels gaf het programma ten onrechte een DNA-ladder als zeker; sinds 1.13.3 moet je een DNA-ladder bij donkere banden zelf bevestigen. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- 97 gel- en blotfoto's uit de open brongegevens van artikelen in eLife: 95 openen en gaan zonder fout tot het figuur. Met 67 beelden uit die bron is ook de hele route in drie stappen doorlopen, zonder fout; 8 daarvan waren geen gel maar een microscoopfoto. Twee TIFF-bestanden met een ongewone opbouw gaan niet open; het programma meldt dat. 48 losse SDS-PAGE-gels uit die bron zijn ook geteld: alle lanen klopten bij 20 in versie 1.10.0 en bij 22 in versie 1.11.0 tot en met 1.14.0 en bij 31 in versie 1.14.1. Bij 51 andere SDS-PAGE-gels uit die bron, geteld voordat er gemeten werd, ging het van 24 naar 29; geen van deze 99 gels werd slechter. Een deel van deze gels is gebruikt om de regel te kiezen. De winst komt doordat een heel smal kader om een paar donkere lanen niet meer voor de gel wordt aangezien. Bij 6 van deze 99 eiwitgels gaf het programma ten onrechte een DNA-ladder als zeker; sinds 1.14.1 moet je een DNA-ladder bij donkere banden zelf bevestigen. Van 17 uitsneden van die foto's klopten de lanen bij 12, op het oog beoordeeld; de andere 5 hadden vooral een brede ladder aan de rand, elkaar rakende banden of tekst in beeld. Een deel van deze uitsneden is gebruikt om het zoeken te verbeteren. De ladders op die foto's zijn niet stuk voor stuk nagekeken.
+- Waarschuwing dat de uitsnede door een band loopt: op 82 foto's van gels en blots uit open brongegevens van eLife gaf het programma er bij 30 een. Op het oog klopten er ongeveer 20; de andere kwamen door tekst, slots of de rand van een blot. De grenzen zijn met deze foto's bijgesteld. Hoeveel het er mist, is niet geteld.
+- Kopieën van lanen: bij ongeveer 8.700 willekeurige paren lanen uit die foto's was er geen onterechte melding. Een echte kopie met ander contrast is alleen met een verzonnen gel getest.
+- Vaste tests, reeksen, vergelijken van kind en ouders, de Ferguson-plot en de volumes zijn alleen met verzonnen gegevens getest. Het Excel-bestand is geopend met openpyxl en LibreOffice, de dia in stappen met python-pptx en LibreOffice, niet in Microsoft Office. Het .eln-bestand is alleen op opbouw en controlegetallen nagekeken, niet ingelezen in een labjournaal.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
@@ -207,7 +235,7 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `read.js` rekent aan groottes, sequenties en vergelijkingen, `study.js` is het scherm daarvan, `sources.js` leest .1sc, PNG met 16 bit en foto's in andere bestanden, `photos.js` is het scherm daarvan, `learn.js` tekent de oefengels en `lessons.js` is het scherm om te leren, `office.js` schrijft Word en PowerPoint, `words.js` heeft de teksten bij de nieuwe onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `read.js` rekent aan groottes, sequenties en vergelijkingen, `study.js` is het scherm daarvan, `sources.js` leest .1sc, PNG met 16 bit en foto's in andere bestanden, `photos.js` is het scherm daarvan, `learn.js` tekent de oefengels en `lessons.js` is het scherm om te leren, `office.js` schrijft Word en PowerPoint, `bench.js` rekent aan vaste tests, reeksen, volumes en de controles, `assays.js` en `guard.js` zijn de schermen daarvan, `pack.js` schrijft Excel, .eln en de dia in stappen, `shelf.js` regelt opslaan, zoeken en monsterlijsten, `words.js` en `terms.js` hebben de teksten bij die onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
@@ -220,6 +248,7 @@ node look-finish.js # hetzelfde voor stijlen, stroken, tekens, Word, PowerPoint 
 node look-study.js  # hetzelfde voor soorten gels, groottes, sequenties en vergelijken
 node look-photos.js # hetzelfde voor documenten, belichtingen, camera, mappen en schema's
 node look-lessons.js # hetzelfde voor de rondleiding, voorbeelden en oefenen
+node look-assays.js # hetzelfde voor vaste tests, reeksen, controles, Excel, .eln, zoeken en nabootsen
 node look-extras.js # hetzelfde voor rijen, verwachte groottes, ijklijn en bijlage
 ```
 

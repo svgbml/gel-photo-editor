@@ -24,7 +24,7 @@ const Office = {
       } else if (e.tagName === 'text') {
         const [x, y] = put(n(e, 'x'), n(e, 'y')); let rise = 0;
         const runs = e.children.length ? [...e.children].map((s) => { rise += n(s, 'dy'); return { text: s.textContent, i: s.getAttribute('font-style') === 'italic', up: rise < -1e-3, down: rise > 1e-3 }; }) : [{ text: e.textContent }];
-        shapes.push({ kind: 'text', x, y, turn: at.turn, size: parseFloat(e.style.fontSize || e.getAttribute('font-size')), anchor: e.getAttribute('text-anchor') ?? 'start', bold: e.getAttribute('font-weight') === 'bold', colour, runs });
+        shapes.push({ kind: 'text', ...(e.dataset?.e ? { key: e.dataset.e } : {}), x, y, turn: at.turn, size: parseFloat(e.style.fontSize || e.getAttribute('font-size')), anchor: e.getAttribute('text-anchor') ?? 'start', bold: e.getAttribute('font-weight') === 'bold', colour, runs });
       } else if (e.tagName === 'rect' && e.getAttribute('width') !== '100%') { const [x, y] = put(n(e, 'x'), n(e, 'y')); shapes.push({ kind: 'rect', x, y, w: n(e, 'width'), h: n(e, 'height'), stroke }); }
       else if (e.tagName === 'line') shapes.push({ kind: 'path', points: [put(n(e, 'x1'), n(e, 'y1')), put(n(e, 'x2'), n(e, 'y2'))], stroke });
       else if (e.tagName === 'polyline' || e.tagName === 'polygon') shapes.push({ kind: 'path', closed: e.tagName === 'polygon', points: e.getAttribute('points').trim().split(/\s+/).map((p) => put(...p.split(',').map(Number))), stroke, fill: e.tagName === 'polygon' ? colour : null });
@@ -34,8 +34,8 @@ const Office = {
   },
 
   // ---------- PowerPoint ----------
-  // scene: from parts(), images as bytes. measure(text, size, bold) in the unit of size. face: the name of the font. dark: a dark slide.
-  pptx({ w, h, shapes, images }, measure, { face = 'Arial', dark = false, title = '' } = {}) {
+  // scene: from parts(), images as bytes. steps: per click the numbers of the shapes that appear (Pack.byLane). measure(text, size, bold) in the unit of size. face: the name of the font. dark: a dark slide.
+  pptx({ w, h, shapes, images }, measure, { face = 'Arial', dark = false, title = '', steps = [] } = {}) {
     const { x: esc } = Office, W = 338.667, H = 190.5, k = Math.min((W - 24) / w, (H - 16) / h), dx = (W - w * k) / 2, dy = (H - h * k) / 2, emu = (v) => Math.round(v * 36000), hex = (c) => { const s = String(c ?? '#000').slice(1); return (s.length === 3 ? [...s].map((v) => v + v).join('') : s).toUpperCase(); }, ids = Object.keys(images);
     const box = (x, y, bw, bh, turn = 0) => `<a:xfrm${turn ? ` rot="${Math.round(((turn % 360) + 360) % 360 * 60000)}"` : ''}><a:off x="${emu(x)}" y="${emu(y)}"/><a:ext cx="${Math.max(1, emu(bw))}" cy="${Math.max(1, emu(bh))}"/></a:xfrm>`, line = (s) => (s?.colour ? `<a:ln w="${Math.round(s.wide * k * 36000)}"><a:solidFill><a:srgbClr val="${hex(s.colour)}"/></a:solidFill>${s.dash ? '<a:prstDash val="dash"/>' : ''}</a:ln>` : '<a:ln><a:noFill/></a:ln>');
     const body = shapes.map((s, i) => {
@@ -61,7 +61,7 @@ const Office = {
       ['ppt/slideMasters/_rels/slideMaster1.xml.rels', Office.rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ['rId2', 'theme', '../theme/theme1.xml']])],
       ['ppt/slideLayouts/slideLayout1.xml', `<p:sldLayout ${ns} type="blank"><p:cSld name="Blank"><p:spTree>${empty}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`],
       ['ppt/slideLayouts/_rels/slideLayout1.xml.rels', Office.rels([['rId1', 'slideMaster', '../slideMasters/slideMaster1.xml']])],
-      ['ppt/slides/slide1.xml', `<p:sld ${ns}><p:cSld${title ? ` name="${esc(title)}"` : ''}>${dark ? bg('16151A') : ''}<p:spTree>${empty}${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`],
+      ['ppt/slides/slide1.xml', `<p:sld ${ns}><p:cSld${title ? ` name="${esc(title)}"` : ''}>${dark ? bg('16151A') : ''}<p:spTree>${empty}${body}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${Pack.timing(steps.map((l) => l.map((i) => ({ id: i + 2, text: shapes[i].kind !== 'image' }))))}</p:sld>`],
       ['ppt/slides/_rels/slide1.xml.rels', Office.rels([['rId1', 'slideLayout', '../slideLayouts/slideLayout1.xml'], ...ids.map((_, i) => [`rId${i + 2}`, 'image', `../media/image${i + 1}.png`])])],
       ['ppt/theme/theme1.xml', `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Geldoka"><a:themeElements><a:clrScheme name="Geldoka">${Object.entries(colours).map(([n, c]) => `<a:${n}><a:srgbClr val="${c}"/></a:${n}>`).join('')}</a:clrScheme><a:fontScheme name="Geldoka">${['major', 'minor'].map((n) => `<a:${n}Font><a:latin typeface="${esc(face)}"/><a:ea typeface=""/><a:cs typeface=""/></a:${n}Font>`).join('')}</a:fontScheme><a:fmtScheme name="Geldoka"><a:fillStyleLst>${fill3}</a:fillStyleLst><a:lnStyleLst>${ln3}</a:lnStyleLst><a:effectStyleLst>${'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill3}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`],
       ...ids.map((id, i) => [`ppt/media/image${i + 1}.png`, images[id]]),

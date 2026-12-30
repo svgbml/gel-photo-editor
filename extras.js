@@ -47,7 +47,8 @@ const Extras = {
     text(words.x, (L + W - R) / 2, H - 2, 'text-anchor="middle"');
     out.push(`<text transform="translate(${f.toFixed(2)} ${((T + H - B) / 2).toFixed(2)}) rotate(-90)" font-size="${f.toFixed(3)}" text-anchor="middle">${esc(words.y)}</text>`);
     text(words.equation, W - R, f * 1.2, 'text-anchor="end"'); text(words.r2, W - R, f * 2.5, 'text-anchor="end"');
-    rule(X(line.from), Y(line.size(line.from)), X(line.to), Y(line.size(line.to)), 'class="fit" style="stroke-width:0.4px"');
+    if (line.curved) out.push(`<polyline class="fit" points="${Array.from({ length: 61 }, (_, i) => { const x = line.from + (line.to - line.from) * i / 60; return `${X(x).toFixed(2)},${Y(line.size(x)).toFixed(2)}`; }).join(' ')}" fill="none" stroke="#000" stroke-width="0.4"/>`);
+    else rule(X(line.from), Y(line.size(line.from)), X(line.to), Y(line.size(line.to)), 'class="fit" style="stroke-width:0.4px"');
     for (const p of points) out.push(`<circle cx="${X(p.x).toFixed(2)}" cy="${Y(p.size).toFixed(2)}" r="1" fill="${p.used ? '#000' : '#fff'}" stroke="#000" stroke-width="0.3"/>`);
     for (const s of inside) { const x = X(s.x), y = Y(line.size(s.x)); out.push(`<path class="sample" d="M${(x - 1.3).toFixed(2)} ${(y + 1).toFixed(2)}h2.6l-1.3 -2.3z" fill="#c2410c"/>`); }
     return { w: W, h: H, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}" font-family="Arial, Helvetica, 'Liberation Sans', sans-serif"><rect width="100%" height="100%" fill="#fff"/>${out.join('\n')}</svg>` };

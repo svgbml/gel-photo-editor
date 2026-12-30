@@ -32,11 +32,25 @@ const Read = {
     if (y > m.at(-1).y + 0.002) return { limit: '<', size: m.at(-1).size };
     return { limit: '', size: line.size(y) };
   },
-  // The size at a place, with everything the user chose. ladders: [{ x, marks }]; how: { points, top, method: 'near' | 'line', from, to }
+  // A parabola through log10(size), for a gel whose percentage changes from top to bottom. Needs four bands; where it would turn back, the two nearest bands count.
+  byCurve(marks, y) {
+    const m = marks.filter((k) => k.size > 0).sort((a, b) => a.y - b.y), f = m.length > 3 ? Read.bend(m.map((k) => ({ x: k.y, y: Math.log10(k.size) }))) : null;
+    if (!f || Array.from({ length: 20 }, (_, i) => m[0].y + (m.at(-1).y - m[0].y) * i / 20).some((a) => f(a + (m.at(-1).y - m[0].y) / 20) >= f(a))) return Calc.sizeAt(marks, y);
+    if (y < m[0].y - 0.002) return { limit: '>', size: m[0].size };
+    if (y > m.at(-1).y + 0.002) return { limit: '<', size: m.at(-1).size };
+    return { limit: '', size: 10 ** f(y) };
+  },
+  // The same parabola for the drawing, against x: { size(x), from, to, r2, curved }. Null where byCurve would not use it either.
+  curveOf(points) {
+    const m = [...points].sort((a, b) => a.x - b.x), marks = m.map((p) => ({ y: p.x, size: p.size })); if (m.length < 4) return null;
+    const mean = m.reduce((s, p) => s + Math.log10(p.size), 0) / m.length, f = Read.bend(m.map((p) => ({ x: p.x, y: Math.log10(p.size) }))); if (!f || Math.abs((Read.byCurve(marks, m[1].x).size ?? 0) - 10 ** f(m[1].x)) > 1e-6 * m[1].size) return null;
+    return { size: (x) => 10 ** f(x), from: m[0].x, to: m.at(-1).x, curved: true, r2: 1 - m.reduce((s, p) => s + (Math.log10(p.size) - f(p.x)) ** 2, 0) / m.reduce((s, p) => s + (Math.log10(p.size) - mean) ** 2, 0) };
+  },
+  // The size at a place, with everything the user chose. ladders: [{ x, marks }]; how: { points, top, method: 'near' | 'line' | 'curve', from, to }
   // apart: how much a ladder on the left and one on the right disagree there (0.1 is 10%).
   size(ladders, x, y, how = {}) {
     const d = Read.shift(how.points ?? [], how.top ?? 0), at = y - d(x, y), flat = ladders.map((l) => ({ x: l.x, marks: l.marks.map((m) => ({ ...m, y: m.y - d(l.x, m.y) })) }));
-    const one = (l) => (how.method === 'line' ? Read.byLine(l.marks, at, how.from, how.to) : Calc.sizeAt(l.marks, at));
+    const one = (l) => (how.method === 'line' ? Read.byLine(l.marks, at, how.from, how.to) : how.method === 'curve' ? Read.byCurve(l.marks, at) : Calc.sizeAt(l.marks, at));
     const use = flat.filter((l) => l.marks.filter((k) => k.size > 0).length > 1).sort((a, b) => a.x - b.x), left = use.filter((l) => l.x <= x).at(-1), right = use.find((l) => l.x > x), a = left && one(left), b = right && one(right);
     if (!a || !b) return a || b || null;
     if (a.limit || b.limit) return a.limit ? (b.limit ? a : b) : a;
@@ -46,8 +60,8 @@ const Read = {
   // How well a ladder predicts its own bands, as a part of the size. Between two bands: every band is calculated from its neighbours. Line: the distance to the line.
   spread(marks, method = 'near', from = 0, to = 0) {
     const m = marks.filter((k) => k.size > 0).sort((a, b) => a.y - b.y), off = [];
-    if (method === 'line') for (const k of m) { const s = Read.byLine(m, k.y, from, to); if (s && !s.limit) off.push(Math.log(s.size / k.size)); }
-    if (method !== 'line') for (let i = 1; i < m.length - 1; i++) off.push(Math.log(Calc.sizeAt([m[i - 1], m[i + 1]], m[i].y).size / m[i].size));
+    if (method !== 'near') for (const k of m) { const s = method === 'curve' ? Read.byCurve(m, k.y) : Read.byLine(m, k.y, from, to); if (s && !s.limit) off.push(Math.log(s.size / k.size)); }
+    if (method === 'near') for (let i = 1; i < m.length - 1; i++) off.push(Math.log(Calc.sizeAt([m[i - 1], m[i + 1]], m[i].y).size / m[i].size));
     return off.length < 2 ? null : Math.sqrt(off.reduce((s, v) => s + v * v, 0) / off.length);
   },
   roughly: (v) => Number(v.toPrecision(/^1/.test(String(Number(v.toPrecision(2))).replace(/[0.]/g, '')) ? 2 : 1)), // a margin in one digit, or two if it starts with 1

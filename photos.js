@@ -136,10 +136,10 @@ const layoutText = (g) => natural(g).map((l) => [l.ladder ? 'M' : l.role === 'em
 function layoutPanel() { // the same list on the first screen and at the lanes
   const list = layouts(), names = list.map((s, i) => [i, s.name]);
   options('layoutEdit', [['', t('layoutNew')], ...names], $('layoutEdit').value); $('layoutForget').hidden = $('layoutEdit').value === '';
-  $('layoutUseRow').hidden = !list.length; if (list.length) options('layoutPick', names, names[$('layoutPick').value] ? $('layoutPick').value : 0);
+  $('layoutUseRow').hidden = !list.length; if (!gel()) pipetPanel(); if (list.length) options('layoutPick', names, names[$('layoutPick').value] ? $('layoutPick').value : 0);
 }
 $('layoutEdit').onchange = () => { const s = layouts()[$('layoutEdit').value]; $('layoutName').value = s?.name ?? ''; $('layoutText').value = s?.text ?? ''; layoutSays(); layoutPanel(); };
-const layoutSays = () => { const lanes = Sources.layout($('layoutText').value); $('layoutSay').textContent = lanes.length ? t('layoutCount', { n: lanes.length, m: lanes.filter((l) => l.role === 'ladder').length }) : ''; };
+const layoutSays = () => { const lanes = Sources.layout($('layoutText').value); $('layoutSay').textContent = lanes.length ? t('layoutCount', { n: lanes.length, m: lanes.filter((l) => l.role === 'ladder').length }) : ''; pipetPanel(); };
 $('layoutText').oninput = layoutSays;
 function keepLayout(name, text) { const list = layouts(), at = list.findIndex((s) => s.name === name); if (at >= 0) list[at] = { name, text }; else list.unshift({ name, text }); remember('layouts', list); layoutPanel(); return at >= 0 ? at : 0; }
 $('layoutKeep').onclick = () => { const name = $('layoutName').value.trim(), text = $('layoutText').value; if (!name || !Sources.layout(text).length) return say('layoutNeeds'); $('layoutEdit').value = keepLayout(name, text); layoutPanel(); say('layoutKept', { name }); };

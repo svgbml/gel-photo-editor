@@ -142,11 +142,11 @@ const Sources = {
   // A shine on the gel: a spot where all colours are at their limit. rgba: a small picture of the camera.
   glare(rgba) { let n = 0; for (let i = 0; i < rgba.length; i += 4) if (rgba[i] > 250 && rgba[i + 1] > 250 && rgba[i + 2] > 250) n++; return n > rgba.length / 4 * 0.004; },
 
-  // A lane layout made beforehand: one lane per line, "name; expected size". Short names for controls are understood.
+  // A lane layout made beforehand: one lane per line, "name; expected size", with after it, if known, the concentration in ng/µl. Short names for controls are understood.
   layout(text) {
-    return String(text ?? '').replace(/\r/g, '').replace(/\n+$/, '').split('\n').slice(0, 60).map((line) => line.split(/[\t;]/).map((x) => x.trim())).map(([name, expect = '']) => {
+    return String(text ?? '').replace(/\r/g, '').replace(/\n+$/, '').split('\n').slice(0, 60).map((line) => line.split(/[\t;]/).map((x) => x.trim())).map(([name, expect = '', conc = '']) => {
       const role = /^(m|mw|marker|ladder)$/i.test(name) ? 'ladder' : /^(-|−|leeg|empty|)$/i.test(name) ? 'empty' : /^(ntc|blanco|blank|nc|neg\w*\.?( .*)?)$/i.test(name) ? 'neg' : /^(pc|pos\w*\.?( .*)?)$/i.test(name) ? 'pos' : '';
-      return { name: role === 'empty' ? '' : name, expect, role };
+      return { name: role === 'empty' ? '' : name, expect, role, ...(conc ? { conc } : {}) };
     }).filter((l, i, all) => all.length > 1 || l.name);
   },
 
