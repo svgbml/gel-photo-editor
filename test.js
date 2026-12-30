@@ -83,6 +83,15 @@ test('the name of a ladder above the sizes: a number stays with its unit, and th
   for (const [i, x] of ['100 bp', '1 kb', '(bp)'].entries()) assert.ok(lines.some((l) => (i < 2 ? l.includes(x) : l === x)), `${x} not in ${lines}`);
   for (const x of ['bp', 'kb', '1']) assert.ok(!lines.includes(x), `${x} stands alone in ${lines}`);
 });
+test('a known ladder tells where the bands of the other ladders lie', () => {
+  const at = (size) => 0.02 + 0.8 / (1 + (size / 1100) ** 0.8), bands = (key, skip = []) => Ladders[key].sizes.filter((s) => !skip.includes(s)).map((s) => ({ y: at(s), rise: Ladders[key].bright.includes(s) ? 60 : 30 }));
+  const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), marks = Ladders.neb100.sizes.map((size) => ({ y: at(size), size }));
+  const extra = [0.17, 0.62, 0.71].map((y) => ({ y, rise: 25 })), found = Calc.beside(marks, [...bands('neb1k', [10000, 500]), ...extra].sort((a, b) => a.y - b.y), dna, 'neb100');
+  assert.equal(found?.key, 'neb1k', 'also with bands missing and others in between');
+  for (const m of found.hits) close(m.y, at(m.size), 0.01);
+  assert.equal(Calc.beside(marks, [0.2, 0.33, 0.41, 0.55, 0.6, 0.72].map((y) => ({ y, rise: 30 })), dna, 'neb100'), null, 'a sample');
+  assert.equal(Calc.beside(marks.slice(0, 3), bands('neb1k'), dna, 'neb100'), null, 'too few known sizes');
+});
 test('two rows of lanes are alike if they have the same places, not if one has more or lies in between', () => {
   const row = [0.1, 0.2, 0.3, 0.4, 0.5];
   assert.equal(Calc.alike(row, row.map((x) => x + 0.01)), 1);

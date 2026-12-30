@@ -787,6 +787,27 @@ const Calc = {
     const last = lead.fits[key].hits.at(-1), speck = !!last && lead.P.find((p) => p.y === last.y).rise < K.dust * lead.usual;
     return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest))) };
   },
+  // A known ladder tells how far every size ran in this gel, and so where the bands of any other ladder lie. Samples hardly ever fit that.
+  // marks: the known ladder, main: its key. Returns { key, hits }, or null if no ladder fits or two fit about as well.
+  beside(marks, peaks, ladders, main) {
+    const known = marks.filter((m) => m.size), n = known.length, P = [...peaks].sort((a, b) => a.y - b.y), all = [];
+    if (n < 5 || P.length < 5) return null;
+    const mean = (a) => a.reduce((t, v) => t + v, 0) / a.length, Y = known.map((m) => m.y), my = mean(Y);
+    for (let c = 150; c < 8000; c *= 1.06) {
+      const X = known.map((m) => 1 / (1 + (m.size / c) ** K.h)), mx = mean(X), k = X.reduce((t, x, i) => t + (x - mx) * (Y[i] - my), 0) / X.reduce((t, x) => t + (x - mx) ** 2, 0), top = my - k * mx;
+      all.push({ c, k, top, slope: K.h, far: K.far, off: Math.sqrt(mean(X.map((x, i) => (Y[i] - top - k * x) ** 2))) });
+    }
+    const near = Math.max(0.004, 1.5 * Math.min(...all.map((q) => q.off))), curves = all.filter((q) => q.off <= near && q.k > K.kmin && q.k < K.kmax); // a short ladder leaves room for more than one curve
+    const usual = Calc.at(Calc.sort(P.map((p) => p.rise)), 0.6), weight = P.map((p) => Math.min(1, p.rise / usual)), list = Object.entries(ladders).map(([key, l]) => {
+      let best = { key, score: -Infinity, hits: [] };
+      for (const q of curves) for (let d = -3; d <= 3; d++) {
+        const top = q.top + d * 0.004, r = Calc.match(P, l.sizes.map((s) => top + q.k / (1 + (s / q.c) ** q.slope)), weight, l.sizes, l.bright, K.low);
+        if (r && r.score > best.score) best = { ...q, ...r, top, key };
+      }
+      return best;
+    }).sort((a, b) => b.score - a.score), [a, b] = list;
+    return a.score >= 1 && a.hits.length >= 5 && (a.key === main || !b || a.score - b.score >= 1) ? a : null;
+  },
   // Which lanes hold a ladder in the row of wells above or below the height cut?
   twoRows(profiles, ladders, curve, cut) {
     const parts = [[0, cut], [cut, 1]].map(([a, b]) => Calc.which(profiles.map((p) => p.slice(Math.floor(a * p.length), Math.floor(b * p.length))), ladders, curve));

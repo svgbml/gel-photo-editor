@@ -288,6 +288,13 @@ function guessLadder(g, other = null) { // other: lanes that were possible too
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   r.marks.forEach((m, i) => { if (m) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
+  // The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between.
+  const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4), dna = laddersFor('dna');
+  if (r.kind === 'dna' && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
+    if (l.ladder) return;
+    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key);
+    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest)) });
+  });
 }
 function findLadder(g, only = null) {
   for (const l of g.lanes) if (l.ladder && (!only || l === only)) l.marks = Calc.ladder(Calc.fine(profileOf(g, l)), sizesOf(g, l), Ladders[ladderOf(g, l)]?.bright ?? [], Calc.CURVE[g.kind]);
