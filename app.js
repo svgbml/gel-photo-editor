@@ -273,15 +273,13 @@ function findLanes(g, count) {
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
-  // Every well has its lane, and at both sides one more lane with clear bands: then the row was too short.
-  const beyond = dark && [found.filter((f) => f < inside[0] - wells.pitch * 0.5), found.filter((f) => f > inside.at(-1) + wells.pitch * 0.5)].every((side) => side.some((f) => high[found.indexOf(f)] > Calc.K.loud * Math.max(...high))) && inside.every((x) => found.some((f) => Math.abs(f - x) < wells.pitch * 0.25));
-  if (!found.unsure && found.length >= inside.length && (beyond || loud > (dark ? 0 : 1))) inside.length = 0; // lanes that are not certain themselves, or fewer than the wells, prove nothing
+  if (!found.unsure && found.length >= inside.length && loud > (dark ? 0 : 1)) inside.length = 0; // lanes that are not certain themselves, or fewer than the wells, prove nothing
   // The wells are not certain: a second network looks once more. If the lanes are not certain either, its row counts, and stays marked as uncertain.
   const agree = (row) => { const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)); return strong.filter((f) => row.some((x) => Math.abs(f - x) < row.pitch * 0.25)).length >= strong.length * 0.7; }; // most lanes with clear bands must lie on the row
   const again = !count && !wells.sure ? kept(`plain ${flatKey(g, 0)}`, () => Wells.find(viewOf(g), g.quad, false, Wells.plain)) : [], other = found.unsure && again.sure && agree(again) ? again.filter((x) => x > 0 && x < 1) : [];
   // With dark bands that row can miss a lane at the side: a lane with clear bands that lies one step further belongs to it.
   if (other.length && dark) {
-    const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)), at = (x) => strong.find((f) => Math.abs(f - x) < again.pitch * Calc.K.nextTo);
+    const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)), at = (x) => strong.find((f) => Math.abs(f - x) < again.pitch * Calc.K.nextTo && Math.min(f, 1 - f) > again.pitch / 2); // half a step from the edge there is no room for a lane
     for (let f; (f = at(other[0] - again.pitch)); ) other.unshift(f);
     for (let f; (f = at(other.at(-1) + again.pitch)); ) other.push(f);
   }
