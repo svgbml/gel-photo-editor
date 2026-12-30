@@ -161,6 +161,20 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     });
     assert.deepEqual(has, ['protein', 0, true, true, 0, 0.5, 0, true]);
   }
+  { // the frame that was found ends just inside a lane at the side: it gets wider, but not if the user has moved it or if the wells are certain
+    const has = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], raw = Example.protein(), out = [], find = Wells.find;
+      for (const [found, sure] of [[true, false], [false, false], [true, true]]) {
+        Wells.find = (...a) => Object.assign(find(...a), { sure });
+        const g = await addPhoto('narrow', raw, null, raw.quad); S.gels = [g]; now = g.id; past = []; future = []; findLanes(g, null);
+        const xs = g.lanes.map((l) => l.x), to = Calc.project(g.quad), l = (xs[0] + xs[1]) / 2; out.push(xs.length);
+        g.quad = [to(l, 0), to(1, 0), to(1, 1), to(l, 1)]; g.lanes = []; setTone(g); if (found) g.framed = String(g.quad);
+        prepare(g); out.push(g.lanes.length);
+      }
+      Wells.find = find; [S.gels, now, past, future] = keep; await go(keep[4]); return out;
+    });
+    assert.deepEqual(has, [9, 9, 9, 8, 9, 8]);
+  }
   { // two rows of wells: one button makes two gels, each with its own lanes and ladder, and undo makes it one again. An invented gel
     const has = await page.evaluate(async () => {
       const keep = [S.gels, now, past, future, step], w = 900, h = 1000, data = new Uint8Array(w * h * 3), [mid, slope] = Calc.CURVE.dna, out = [];
