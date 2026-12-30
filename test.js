@@ -463,6 +463,11 @@ test('lanes much further apart than the wells of a comb are reported, a usual co
   for (const n of [8, 10, 15]) assert.ok(!Calc.sparse(row(n)), `${n} wells`);
   assert.ok(!Calc.sparse([0.1, 0.2, 0.3, 0.9]), 'one gap in the row says nothing'); assert.ok(!Calc.sparse([0.5]) && !Calc.sparse([]));
 });
+test('how weak a band may be: in a protein gel weaker than in DNA when the lanes are full of strong bands', () => {
+  close(Calc.weakest(1, 0.01, false), 0.04, 1e-9); close(Calc.weakest(1, 0.01, true), 0.04, 1e-9); // a quiet gel: 4% of the strongest band
+  close(Calc.weakest(1, 0.05, false), 0.1, 1e-9); // DNA: clearly above the usual peak
+  close(Calc.weakest(1, 0.05, true), 0.05, 1e-9); // protein: the usual peak is a band itself
+});
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
   put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain
