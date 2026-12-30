@@ -531,6 +531,10 @@ test('an overloaded lane is also seen if the wells lie above the frame', () => {
   for (let y = 170; y < 230; y++) for (let x = 96; x < 144; x++) grey[y * w + x] = 0.4;
   for (const top of [0, -0.1]) assert.deepEqual(Trouble.measure({ w, h, grey }, true, xs, Calc.borders, top).map((m) => Trouble.name(m, false).join()), ['', 'overload', '', '', ''], `top ${top}`);
 });
+test('with DNA overload needs a quiet lane too; with protein it does not', () => {
+  const m = { peak: 0.7, mass: 0.06, haze: 0.05, quiet: 0.02, scale: 0.7 };
+  assert.deepEqual(Trouble.name(m, true), []); assert.deepEqual(Trouble.name({ ...m, quiet: 0.01 }, true), ['overload']); assert.deepEqual(Trouble.name(m, false), ['overload']);
+});
 test('smear needs a quiet lane with something in it', () => {
   const m = { peak: 0.4, mass: 0.04, haze: 0.13, quiet: 0.005, scale: 0.5 }, smear = (o) => Trouble.name({ ...m, ...o }).includes('smear');
   assert.ok(smear({})); assert.ok(!smear({ mass: 0.017 }), 'too little for a smear'); assert.ok(!smear({ quiet: 0.018 }), 'light everywhere: rather the edge of the gel');
@@ -592,7 +596,7 @@ test('a ZIP file opens in another program, with accents and double names', () =>
   const dir = fs.mkdtempSync(`${require('node:os').tmpdir()}/gel-`), text = Buffer.from('één gel'), zip = Extras.zip([{ name: 'A gél.txt', data: text }, { name: 'A gél.txt', data: Buffer.alloc(3000, 7) }]);
   assert.equal(Extras.crc(Buffer.from('123456789')), 0xcbf43926);
   fs.writeFileSync(`${dir}/x.zip`, zip);
-  const out = execFileSync('python3', ['-I', '-c', 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist())); print(z.read(z.namelist()[0]).decode())', `${dir}/x.zip`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+  const out = execFileSync('python3', ['-I', '-c', 'import sys, zipfile; sys.stdout.reconfigure(encoding="utf-8", newline="\\n"); z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print("|".join(z.namelist())); print(z.read(z.namelist()[0]).decode())', `${dir}/x.zip`], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
   fs.rmSync(dir, { recursive: true });
   assert.equal(out, 'A gél.txt|A gél 2.txt\néén gel\n');
 });
