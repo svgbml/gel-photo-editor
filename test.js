@@ -83,6 +83,15 @@ test('the name of a ladder above the sizes: a number stays with its unit, and th
   for (const [i, x] of ['100 bp', '1 kb', '(bp)'].entries()) assert.ok(lines.some((l) => (i < 2 ? l.includes(x) : l === x)), `${x} not in ${lines}`);
   for (const x of ['bp', 'kb', '1']) assert.ok(!lines.includes(x), `${x} stands alone in ${lines}`);
 });
+test('a known ladder tells where the bands of the other ladders lie', () => {
+  const at = (size) => 0.02 + 0.8 / (1 + (size / 1100) ** 0.8), bands = (key, skip = []) => Ladders[key].sizes.filter((s) => !skip.includes(s)).map((s) => ({ y: at(s), rise: Ladders[key].bright.includes(s) ? 60 : 30 }));
+  const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), marks = Ladders.neb100.sizes.map((size) => ({ y: at(size), size }));
+  const extra = [0.17, 0.62, 0.71].map((y) => ({ y, rise: 25 })), found = Calc.beside(marks, [...bands('neb1k', [10000, 500]), ...extra].sort((a, b) => a.y - b.y), dna, 'neb100');
+  assert.equal(found?.key, 'neb1k', 'also with bands missing and others in between');
+  for (const m of found.hits) close(m.y, at(m.size), 0.01);
+  assert.equal(Calc.beside(marks, [0.2, 0.33, 0.41, 0.55, 0.6, 0.72].map((y) => ({ y, rise: 30 })), dna, 'neb100'), null, 'a sample');
+  assert.equal(Calc.beside(marks.slice(0, 3), bands('neb1k'), dna, 'neb100'), null, 'too few known sizes');
+});
 test('two rows of lanes are alike if they have the same places, not if one has more or lies in between', () => {
   const row = [0.1, 0.2, 0.3, 0.4, 0.5];
   assert.equal(Calc.alike(row, row.map((x) => x + 0.01)), 1);
@@ -432,9 +441,33 @@ test('the row of wells: every well of an invented gel is found, also the empty o
   const raw = Example.agarose(), pic = Calc.picture(raw), frame = Calc.gel(pic) ?? [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]];
   for (const size of [0.96, 0.98, 1, 1.02, 1.04]) { const g = Wells.find(pic, Calc.grow(frame, size), false); assert.ok(g.sure); assert.equal(g.two, 0, `bands at the same height in many lanes are not a second row (${size})`); }
 });
+test('with a given number the row of wells has exactly that many, inside the frame', () => {
+  const { W, H, M } = Wells, score = new Float32Array(W * H).fill(-4), at = (x) => (x + M) / (1 + 2 * M) * W, wells = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
+  for (const x of wells) for (let y = 40; y < 44; y++) for (let i = Math.round(at(x) - 7); i < at(x) + 7; i++) score[y * W + i] = x === 0.4 ? -1 : 3; // one well can hardly be seen
+  const row = Wells.comb(score, 8); assert.equal(row.length, 8); row.forEach((x, i) => close(x, wells[i], 0.015)); close(row.pitch, 0.1, 0.005);
+  const six = Wells.comb(score, 6); assert.equal(six.length, 6); assert.ok(six.every((x) => x > 0 && x < 1)); assert.equal(Wells.comb(score, 60).length, 0, 'more than fit: no row');
+});
+test('a band stands out from its own lane: no specks, no bump between two strong bands', () => {
+  const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.2), x = 0.5, gap = 0.2, put = (y, half, high, from = 120, to = 180) => { for (let j = y - half; j <= y + half; j++) for (let i = from; i < to; i++) grey[j * w + i] = Math.min(1, grey[j * w + i] + high); };
+  put(300, 8, 0.6); put(420, 8, 0.6); put(700, 40, 0.8); put(850, 4, 0.03); put(550, 4, 0.6, 148, 154);
+  const base = { w, h, grey }, on = (y, rise) => Calc.stands(base, false, x, gap, { y, rise });
+  assert.ok(on(0.3, 0.5)); assert.ok(on(0.7, 0.5), 'an overloaded band with a flat top'); assert.ok(on(0.662, 0.3), 'and the edge of that top'); assert.ok(on(0.85, 0.03), 'a weak band');
+  assert.ok(!on(0.85, 0.2), 'much lower than it looked');
+  assert.ok(!on(0.36, 0.08), 'flat gel between two strong bands'); assert.ok(!on(0.55, 0.06), 'a speck of dust in one of the three strips');
+  put(620, 4, 0.05, 142, 180); assert.ok(on(0.62, 0.05), 'most of the lane'); assert.ok(!Calc.stands(base, false, x, gap, { y: 0.62, rise: 0.05 }, true), 'a weak band has to run across the whole lane'); assert.ok(Calc.stands(base, false, x, gap, { y: 0.85, rise: 0.03 }, true));
+  const dark = { w, h, grey: grey.map((v) => 1 - v) }; assert.ok(Calc.stands(dark, true, x, gap, { y: 0.3, rise: 0.5 }) && !Calc.stands(dark, true, x, gap, { y: 0.36, rise: 0.08 }), 'the same for dark bands');
+});
 test('a ladder whose lowest band is only a speck is reported, because then all sizes can be one band off', () => {
   const sizes = Ladders.neb100.sizes, h = 1000, lane = (last) => { const p = new Float64Array(h); sizes.forEach((s, i) => { const y = 1000 * (0.1 + 0.65 / (1 + (s / 850) ** 0.8)), r = i === sizes.length - 1 ? last : 1; for (let k = 0; k < h; k++) p[k] += r * Math.exp(-(((k - y) / 3) ** 2)); }); return p; }, seen = (last) => Calc.which([lane(last)], { neb100: Ladders.neb100 }, Calc.CURVE.dna);
   assert.equal(seen(1).key, 'neb100'); assert.equal(seen(1).speck, false); assert.equal(seen(0.1).speck, true);
+});
+test('the brightest band of a ladder gets its size, also when a weak band beside it cannot be seen', () => {
+  const { sizes, bright } = Ladders.neb100, at = (v) => 0.1 + 0.8 / (1 + (v / 700) ** 0.9), peaks = sizes.filter((v) => v !== 900).map((v) => ({ y: at(v) + (v === 1000 ? 0.012 : 0), rise: v === 1000 || v === 500 ? 0.6 : 0.15 }));
+  const best = { c: 700, k: 0.8, top: 0.1, slope: 0.9, far: 0.4, hits: sizes.filter((v) => v !== 900 && v !== 1000).map((v) => ({ y: at(v), size: v })) }, top = peaks.find((p) => p.rise === 0.6).y;
+  assert.equal(Calc.finish(best, sizes, peaks, bright).find((m) => m.size === 1000)?.y, top, 'the strong band between 1200 and 800 is 1000');
+  const wrong = { ...best, hits: [...best.hits.slice(0, 2), { y: top, size: 900 }, ...best.hits.slice(2)] }, sorted = Calc.finish(wrong, sizes, peaks, bright);
+  assert.equal(sorted.find((m) => m.size === 1000)?.y, top, 'and not 900'); assert.ok(!sorted.some((m) => m.size === 900)); assert.ok(sorted.length > 9);
+  const dull = peaks.map((p) => ({ ...p, rise: 0.15 })); assert.equal(Calc.finish(best, sizes, dull, bright).find((m) => m.size === 1000)?.y, Calc.finish(best, sizes, dull).find((m) => m.size === 1000)?.y, 'a band that is not bright is left alone');
 });
 test('cropping to the lanes and bands: nothing with a band goes, empty gel does', () => {
   const w = 600, h = 800, xs = [0.3, 0.42, 0.54, 0.66], draw = (low, ...edges) => { const grey = new Float32Array(w * h).fill(0.2); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lane = xs.findIndex((c) => Math.abs(x / w - c) < 0.045); if (lane >= 0 && Math.abs(y - 160 - lane * 40) < 3) grey[y * w + x] = 0.8; if (lane === 2 && Math.abs(y - low) < 3) grey[y * w + x] = 0.3; if (edges.some((e) => Math.abs(y - e) < 3)) grey[y * w + x] = Math.max(0.33, grey[y * w + x]); } return { w, h, grey }; };
@@ -446,6 +479,17 @@ test('cropping to the lanes and bands: nothing with a band goes, empty gel does'
   assert.ok(Calc.tight(draw(440), false, xs.slice(1), 0.12)[0] < 0.255, 'also on the left');
   assert.ok(Calc.tight(draw(440), false, xs, 0.9)[1] < 0.2, 'wells that were found too low cost no band');
   const cut = Calc.tight(draw(440, 40, 740), false, xs, 0.12); assert.ok(cut[1] > 0.045, 'the upper edge of the gel is not a band'); assert.ok(cut[3] < 0.68, 'nor is the lower edge: it goes on between the lanes');
+  const ruled = draw(440); for (let y = 10; y < h; y++) for (let x = 153; x < 176; x++) if (y % 20 < 4) ruled.grey[y * w + x] = 0.95;
+  assert.ok(Calc.tight(ruled, false, xs, 0.12)[3] < 0.68, 'a ruler in the outer lane is not a lane full of bands');
+  const smudged = draw(440); for (let y = 0; y < h; y++) for (let x = 153; x < 207; x++) smudged.grey[y * w + x] += 0.08 * ((y * 37 % 101) / 101 - 0.5) + ([220, 280, 340, 400, 460].some((v) => Math.abs(y - v) < 4) ? 0.4 : 0) + 0.04 * Math.exp(-(((y - 700) / 6) ** 2));
+  assert.ok(Calc.tight(smudged, false, xs, 0.12)[3] < 0.8, 'too faint to count in a sample'); assert.ok(Calc.tight(smudged, false, xs, 0.12, [xs[0]])[3] > 0.9, 'the lowest band of a ladder stays, also when it is faint and smudged');
+  const touching = draw(440); for (let y = 650; y < 670; y++) for (let x = 100; x < 480; x++) touching.grey[y * w + x] = 0.9;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (y < 600) touching.grey[y * w + x] = 0.2 + (touching.grey[y * w + x] - 0.2) * 0.05;
+  assert.ok(Calc.tight(touching, false, xs, 0.12)[3] > 670 / h, 'strong bands that touch each other are no edge of the gel');
+  const dusty = draw(440); for (let y = 700; y < 708; y++) for (let x = 320; x < 330; x++) dusty.grey[y * w + x] = 1;
+  assert.ok(Calc.tight(dusty, false, xs, 0.12)[3] < 0.68, 'nor is a speck of dust a band');
+  const full = draw(440); for (let y = 200; y < h - 60; y++) for (let x = 153; x < 207; x++) if (y % 40 < 4) full.grey[y * w + x] = 0.6;
+  assert.ok(Calc.tight(full, false, xs, 0.12)[3] > 0.9, 'but a lane with many bands stays whole');
 });
 test('blue bands on a light gel are Coomassie, grey bands and a tinted gel are not', () => {
   const gel = (back, band) => ({ w: 200, h: 200, ch: 3, data: Float32Array.from({ length: 120000 }, (_, i) => { const y = Math.floor(i / 600) % 40; return (y < 8 && Math.floor(i / 3) % 25 > 5 ? band : back)[i % 3]; }) });
