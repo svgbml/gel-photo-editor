@@ -210,7 +210,7 @@ function moveFrame(g, quad, was = g.quad) {
 // The frame as small as the lanes, the bands and the user's own marks allow.
 function tighten(g) {
   if (!g.lanes.length && !findLanes(g, null)) return false;
-  const own = JSON.stringify(g.lanes) !== g.auto, w = wellsOf(g), to = Calc.project(g.quad), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null);
+  const own = JSON.stringify(g.lanes) !== g.auto, w = wellsOf(g), to = Calc.project(g.quad), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder).map((k) => k.x));
   const ys = [...g.lanes.flatMap((k) => k.marks.map((m) => m.y)), ...g.notes.flatMap((k) => [k.y, k.y2])], xs = g.notes.flatMap((k) => [k.x, k.x2]);
   const [L, T, R, B] = [Math.min(l, ...xs), Math.min(t, ...ys.map((y) => y - 0.02)), Math.max(r, ...xs), Math.max(b, ...ys.map((y) => y + 0.02))].map((v) => Calc.clamp(v, 0, 1));
   moveFrame(g, [to(L, T), to(R, T), to(R, B), to(L, B)]);
@@ -249,9 +249,19 @@ const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind 
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder
+// The user gives the number: the row with that many wells, if at least half of the lanes with clear bands lie on it. Else that many lanes from the bands alone.
+// If a clear row has more wells and the shorter one would leave out clear bands, only the filled lanes were counted: then those with the clearest bands.
+function countedLanes(g, count) {
+  const base = baseOf(g), { dark } = g.tone, all = wellsOf(g), inside = all.sure ? all.filter((x) => x > 0 && x < 1) : [], row = kept(`count ${count} ${flatKey(g, 0)}`, () => Wells.comb(Wells.net(Wells.look(viewOf(g), g.quad, false), Wells.plain), count));
+  const highs = (xs) => xs.map((x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, Calc.borders(xs, x))).map((p) => p.rise))), clear = (xs) => { const high = highs(xs); return xs.filter((_, i) => high[i] > Calc.K.loud * Math.max(...high)); }, on = (list) => list.filter((x) => row.some((w) => Math.abs(w - x) < row.pitch * 0.25)).length;
+  if (row.length && inside.length > count) { const list = clear(inside); if (on(list) < list.length) { const high = highs(inside), least = [...high].sort((a, b) => b - a)[count - 1]; return inside.filter((_, i) => high[i] >= least).slice(0, count); } }
+  const xs = Calc.lanes(base, dark, count), list = clear(xs);
+  return row.length && on(list) >= list.length * 0.5 ? [...row] : xs;
+}
 function findLanes(g, count) {
+  if (count) { const lanes = g.lanes; findLanes(g); if (g.lanes.length === count) return count; g.lanes = lanes; } // found that many by itself: those lie best
   const base = baseOf(g), { dark } = g.tone, wells = count ? [] : wellsOf(g), inside = wells.sure ? wells.filter((x) => x > 0 && x < 1) : [], old = natural(g);
-  const found = count ? Calc.lanes(base, dark, count) : Calc.steady(base, dark), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
+  const found = count ? countedLanes(g, count) : Calc.steady(base, dark), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
@@ -329,6 +339,13 @@ function guessLadder(g, other = null) { // other: lanes that were possible too
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   r.marks.forEach((m, i) => { if (m) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
+  // The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between. Dark bands are mostly a protein gel.
+  const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4), dna = laddersFor('dna');
+  if (r.kind === 'dna' && !g.tone.dark && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
+    if (l.ladder) return;
+    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key);
+    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest), dna[hit.key].bright) });
+  });
 }
 function findLadder(g, only = null) {
   for (const l of g.lanes) if (l.ladder && (!only || l === only)) l.marks = Calc.ladder(Calc.fine(profileOf(g, l)), sizesOf(g, l), Ladders[ladderOf(g, l)]?.bright ?? [], Calc.CURVE[g.kind]);
@@ -359,9 +376,11 @@ const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g
   const all = g.lanes.map((l) => Calc.fine(profileOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
   return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder)).map((list, i) => [g.lanes[i].x, list]));
 });
-function bandsIn(g, l) {
-  const all = peaksOf(g), strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
-  return all.get(l.x).filter((p) => p.rise > strong * 0.12).map((p) => ({ ...p, size: sizeAtOf(g, l.x, p.y) }));
+// weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel. For measuring; the remarks do without them.
+function bandsIn(g, l, weak = false) {
+  const all = peaksOf(g), usual = weak ? Calc.at(Calc.sort([...all.values()].flat().map((p) => p.rise)), 0.5) : 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
+  const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
+  return all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Math.max(strong * Calc.K.dim, usual * Calc.K.above) && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true))).map((p) => ({ ...p, size: sizeAtOf(g, l.x, p.y) }));
 }
 // What stands out in this gel: { key, v (for the sentence), advice (which explanation belongs to it) }. Only remarks: the user judges.
 // known: the user has said what is in the lanes, so the controls can be judged too.
@@ -691,6 +710,7 @@ function bandsPanel(g) {
   curvePanel(g); sizingPanel(g); $('formsBox').hidden = !g.lanes.some((l) => formsOf(g, l).length);
   const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
   options('ladder', ladderKinds(g), ladderValue(g, g.ladder));
+  $('keepLadder').hidden = !g.picked || !['dna', 'protein'].includes(Ladders[g.ladder]?.kind) || recall('my-ladders', []).includes(g.ladder); // only on request: a wrong ladder in the list costs more names than a right one gains
   $('myLadders').replaceChildren(...['dna', 'protein'].map((kind) => el('fieldset', {}, el('legend', {}, t(kind === 'dna' ? 'kindDna' : 'kindProtein')), ...Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => {
     const check = el('input', { type: 'checkbox', value: k, checked: recall('my-ladders', []).includes(k) });
     return el('label', { className: 'check' }, check, el('span', {}, l.name));
@@ -1060,6 +1080,7 @@ $('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null
 $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => findLanes(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
 $('ladder').onchange = () => { const g = gel(); change(() => { g.ladder = takeOwn(g, $('ladder').value); remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); };
+$('keepLadder').onclick = () => { const g = gel(); remember('my-ladders', [...recall('my-ladders', []), g.ladder]); render(); say('ladderKept', { name: ladderName(g) }); $('ladder').focus(); };
 $('myLadders').onchange = (e) => {
   const at = e.target.value;
   remember('my-ladders', [...$('myLadders').querySelectorAll('input:checked')].map((c) => c.value));

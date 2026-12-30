@@ -60,7 +60,7 @@ $('forms').onclick = () => {
   let n = 0;
   change(() => { const g = gel(), w = wideOf(g), to = Calc.project(g.quad), from = Calc.project(w.quad); for (const l of g.lanes) {
     if (!l.show || !formsOf(g, l).length || (isRna(g) && roleOf(l) === 'empty')) continue;
-    if (!l.marks.length || isRna(g)) { const all = realBands(w, w.lanes[g.lanes.indexOf(l)]).map((b) => ({ y: w === g ? b.y : to.back(...from(l.x, b.y))[1], rise: b.rise })).filter((b) => b.y > 0 && b.y < 1).sort((a, b) => b.rise - a.rise); l.marks = [...l.marks.filter((m) => isRna(g) && !m.form), ...all.slice(0, isRna(g) ? 2 : 3).filter((b) => !l.marks.some((m) => Math.abs(m.y - b.y) < 0.012)).map((b) => ({ y: b.y }))]; if (isRna(g)) l.marks = l.marks.sort((a, b) => a.y - b.y).slice(0, 2); }
+    if (!l.marks.length || isRna(g)) { const all = bandsIn(w, w.lanes[g.lanes.indexOf(l)]).map((b) => ({ y: w === g ? b.y : to.back(...from(l.x, b.y))[1], rise: b.rise })).filter((b) => b.y > 0 && b.y < 1).sort((a, b) => b.rise - a.rise); l.marks = [...l.marks.filter((m) => isRna(g) && !m.form), ...all.slice(0, isRna(g) ? 2 : 3).filter((b) => !l.marks.some((m) => Math.abs(m.y - b.y) < 0.012)).map((b) => ({ y: b.y }))]; if (isRna(g)) l.marks = l.marks.sort((a, b) => a.y - b.y).slice(0, 2); }
     const m = [...l.marks].sort((a, b) => a.y - b.y); for (const k of m) delete k.form;
     if (isRna(g)) { if (m.length === 2) { m[0].form = '28S'; m[1].form = '18S'; n += 2; } } else if (m.length) { m.at(-1).form = 'sc'; if (m.length > 1) m[0].form = 'oc'; if (m.length === 3) m[1].form = 'lin'; n += Math.min(3, m.length); }
   } });

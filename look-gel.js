@@ -45,11 +45,13 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   // Lanes and ladder
   await go('lanes');
   assert.equal(await page.inputValue('#laneCount'), '8');
+  { const [own, typed] = await page.evaluate(() => { const k = JSON.parse(JSON.stringify(gel())), at = () => k.lanes.map((l) => l.x), own = at(); findLanes(k, 8); return [own, at()]; }); assert.deepEqual(typed, own, 'typing the number that was found moves nothing'); }
   assert.equal(await page.locator('#laneList input[type=checkbox] >> nth=1').isChecked(), true, 'the ladder lane is recognised');
   await page.evaluate(() => { const i = document.querySelectorAll('#laneList input[type=text]')[1], d = new DataTransfer(); d.setData('text', 'WT\nK1\nK2\nNTC\nK3\nK4\n'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   assert.equal(await page.inputValue('#laneList li:nth-child(7) input[type=text]'), 'K4');
   await go('bands');
   assert.equal(await page.locator('#marks select').count(), 28);
+  { const [usual, weak] = await page.evaluate(() => [false, true].map((w) => gel().lanes.map((l) => bandsIn(gel(), l, w).map((b) => b.y)))); assert.ok(usual.flat().length > 20 && usual.every((ys, i) => ys.every((y) => weak[i].includes(y))), 'measuring weak bands too loses none of the others'); }
   const lane = async (n) => page.evaluate((k) => gel().lanes[k].x, n - 1);
   await page.mouse.click(...await at(await lane(2), Example.dnaAt(1480) + 0.012)); // a little beside the band
   assert.match(await page.innerText('#marks tr:nth-child(16)'), /2 · WT\s+1\.500 ± 50 bp/);
@@ -193,7 +195,14 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     assert.equal(await page.evaluate(() => document.activeElement.value), 'neb1k', 'the tick box keeps the focus');
     assert.deepEqual(await own(), ['neb100', 'neb1k', 'pp']); await box('pr').check(); assert.deepEqual(await own(), ['neb100', 'neb1k', 'pr'], 'ticks go before the last choice');
     await page.locator('#myLadders').scrollIntoViewIfNeeded(); await page.screenshot({ path: dir + 'walk-my-ladders.png' });
-    for (const k of ['neb100', 'neb1k', 'pr']) await box(k).uncheck(); assert.equal(await ticked(), 0); await page.evaluate(([, dna, protein]) => { gel().picked = false; remember('ladder-dna', dna); remember('ladder-protein', protein); }, was); await go(was[0]);
+    for (const k of ['neb100', 'neb1k', 'pr']) await box(k).uncheck(); assert.equal(await ticked(), 0);
+    { // a ladder the user picked can be kept with one click; without that click nothing is remembered
+      const keep = await page.evaluate(() => { gel().picked = false; render(); return JSON.stringify([gel(), lang]); }), mine = () => page.evaluate(() => recall('my-ladders', [])); assert.ok(await page.isHidden('#keepLadder'), 'nothing picked yet');
+      const key = await page.evaluate(() => [...$('ladder').options].map((o) => o.value).find((v) => Ladders[v] && v !== gel().ladder)); await page.selectOption('#ladder', key);
+      assert.ok(await page.isVisible('#keepLadder')); assert.deepEqual(await mine(), []); await page.click('#keepLadder'); assert.deepEqual(await mine(), [key]); assert.equal(await ticked(), 1);
+      assert.ok(await page.isHidden('#keepLadder')); assert.equal(await page.evaluate(() => document.activeElement.id), 'ladder'); await box(key).uncheck(); assert.ok(await page.isVisible('#keepLadder'), 'it can be undone');
+      await page.evaluate((old) => { Object.assign(gel(), JSON.parse(old)[0]); render(); }, keep);
+    } await page.evaluate(([, dna, protein]) => { gel().picked = false; remember('ladder-dna', dna); remember('ladder-protein', protein); }, was); await go(was[0]);
   }
   await page.evaluate(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); g.upside = true; render(); }); assert.ok(await page.locator('#upside').isVisible()); await page.screenshot({ path: dir + 'walk-upside.png' });
   await page.evaluate(() => { const g = gel(); g.upside = false; g.others = ['pp']; for (const l of g.lanes) l.marks = []; render(); }); await go('bands'); assert.match(await page.innerText('#ladderNote'), /niet.*zeker|zeker is het niet/); assert.equal(await page.locator('#marks select').count(), 0, 'no sizes while it is not certain');

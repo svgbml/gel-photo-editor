@@ -9,16 +9,11 @@ const wantsOf = (g, l) => (l.ladder || ['empty', 'uncut'].includes(l.role) || (l
 const bandWords = (g, l, b) => (b.mark?.form ? formName(b.mark.form) : l.role === 'uncut' ? t('noForm') : (b.size && doubtful(g, b.size) ? '≈ ' : '') + sizeWords(g, b.size));
 const nearTo = (size, want) => !!size && !size.limit && Math.abs(Math.log(size.size / want)) < 0.15;
 const sizeWords = (g, s) => (s ? (s.limit || '') + show(g, s.limit ? s.size : Calc.round(s.size)) : '?');
-// Between two strong bands the search for fine bands can see one that is not there. A real band also stands out in the light of the lane itself.
-const realBands = (g, l) => {
-  const p = profileOf(g, l), h = p.length, s = Calc.smooth(Calc.smooth(p, h / 1000), h / 1000), reach = Math.max(1, Math.round(h * 0.004));
-  return bandsIn(g, l).filter((b) => { let at = Math.round(b.y * h - 0.5); for (let y = Math.max(0, at - reach), end = Math.min(h - 1, at + reach); y <= end; y++) if (s[y] > s[at]) at = y; return Calc.rise(s, at) > b.rise * 0.15; });
-};
 // The bands of a lane: those the user marked, or else those the program sees.
 function foundIn(g, l) {
   if (l.marks.length) return [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ mark: m, size: sizeAtOf(g, l.x, m.y) }));
   const w = wideOf(g);
-  return realBands(w, w.lanes[g.lanes.indexOf(l)]);
+  return bandsIn(w, w.lanes[g.lanes.indexOf(l)]);
 }
 function verdictOf(g, l, bands = foundIn(g, l)) {
   const want = wantsOf(g, l), extra = bands.filter((b) => !want.some((x) => nearTo(b.size, x))).length;
@@ -49,7 +44,7 @@ function saveResults() {
 // ---------- measure all bands ----------
 // Bands are looked for in the frame from before the crop, because the wells and the edges are needed to judge them.
 function measureAll(g) {
-  const w = wideOf(g), from = Calc.project(w.quad), to = Calc.project(g.quad), list = w.lanes.map((l) => (l.ladder || !l.show || l.role === 'empty' ? [] : realBands(w, l).map((b) => (w === g ? b.y : to.back(...from(l.x, b.y))[1]))));
+  const w = wideOf(g), from = Calc.project(w.quad), to = Calc.project(g.quad), list = w.lanes.map((l) => (l.ladder || !l.show || l.role === 'empty' ? [] : bandsIn(w, l, true).map((b) => (w === g ? b.y : to.back(...from(l.x, b.y))[1]))));
   let n = 0;
   g.lanes.forEach((l, i) => { for (const y of list[i]) if (y > 0 && y < 1 && !l.marks.some((m) => Math.abs(m.y - y) < 0.012)) { l.marks.push({ y }); n++; } });
   return n;
@@ -190,5 +185,5 @@ async function saveSheet() {
 $('sheetPdf').onclick = saveSheet;
 $('capture').onchange = () => change(() => { gel().capture = $('capture').value.trim(); });
 $('saveResults').onclick = saveResults;
-for (const id of ['measureAll', 'measureAll2']) $(id).onclick = () => { let n; change(() => { n = measureAll(gel()); }); say(!n ? 'measuredNone' : gel().kind === 'protein' ? 'measuredProtein' : 'measured', { n }); };
+for (const id of ['measureAll', 'measureAll2']) $(id).onclick = () => { let n; change(() => { n = measureAll(gel()); }); say(n ? 'measured' : 'measuredNone', { n }); };
 for (const id of ['measureNone', 'measureNone2']) $(id).onclick = () => change(() => { for (const l of gel().lanes) if (!l.ladder) l.marks = []; });

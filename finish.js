@@ -66,7 +66,7 @@ function asideOf(g) {
 const stripsOf = (g) => g.notes.flatMap((n, i) => (n.kind === 'strip' ? [{ a: Calc.clamp(Math.min(n.y, n.y2), 0, 1), b: Calc.clamp(Math.max(n.y, n.y2), 0, 1), name: n.text, i }] : [])).sort((p, q) => p.a - q.a).reduce((list, s) => { const last = list.at(-1); if (last && s.a < last.b) s.a = last.b; if (s.b - s.a > 0.004) list.push(s); return list; }, []);
 // Lanes at the sides without a band, a name or a control in them.
 function emptySides(g) {
-  const w = wideOf(g), all = natural(g), idle = (l) => l.show && !l.ladder && !l.name && ['sample', 'empty'].includes(roleOf(l)) && !l.marks.length && !realBands(w, w.lanes[g.lanes.indexOf(l)]).length, out = [];
+  const w = wideOf(g), all = natural(g), idle = (l) => l.show && !l.ladder && !l.name && ['sample', 'empty'].includes(roleOf(l)) && !l.marks.length && !bandsIn(w, w.lanes[g.lanes.indexOf(l)], true).length, out = [];
   for (const list of [all, [...all].reverse()]) for (const l of list) { if (!l.show) continue; if (!idle(l)) break; if (!out.includes(l)) out.push(l); }
   return out.length < all.filter((l) => l.show).length ? out : [];
 }
