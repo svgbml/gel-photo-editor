@@ -246,7 +246,7 @@ function findLanes(g, count) {
   if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
   const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
-  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure || alone;
+  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure || alone || !count && dark && Calc.sparse(xs); // only a warning, the lanes stay
   return xs.length;
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
@@ -352,11 +352,11 @@ const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g
   const all = g.lanes.map((l) => Calc.fine(profileOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
   return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder)).map((list, i) => [g.lanes[i].x, list]));
 });
-// weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel. For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
+// weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel (protein: down to 5% in any case). For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
 function bandsIn(g, l, weak = false) {
   const all = peaksOf(g), usual = weak ? Calc.at(Calc.sort([...all.values()].flat().map((p) => p.rise)), 0.5) : 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
-  const found = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Math.max(strong * Calc.K.dim, usual * Calc.K.above) && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
+  const found = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), found).filter((p) => p.rise > strong * 0.05));
   return found.sort((a, b) => a.y - b.y).map((p) => ({ ...p, size: Calc.sizeIn(laddersOf(g), l.x, p.y) }));
 }

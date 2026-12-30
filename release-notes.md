@@ -1,1 +1,1 @@
-- Bijsnijden laat een liniaal die door de buitenste laan loopt nu vaker weg: bij 33 van 341 agarosegels wordt de uitsnede kleiner, en geen van de nagekeken lanen en ladderbanden valt eraf.
+- SDS-PAGE: liggen de gevonden lanen verder uit elkaar dan slots normaal liggen, dan vraagt het programma je de lanen na te kijken. Vaak is er dan een laan gemist.
