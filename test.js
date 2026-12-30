@@ -526,6 +526,15 @@ test('a faint DNA ladder next to a very strong sample is still a ladder, if that
 });
 
 const wrongGel = require('./wrong-gel.js');
+test('an overloaded lane is also seen if the wells lie above the frame', () => {
+  const w = 400, h = 400, xs = [0.1, 0.3, 0.5, 0.7, 0.9], grey = new Float32Array(w * h).fill(0.9);
+  for (let y = 170; y < 230; y++) for (let x = 96; x < 144; x++) grey[y * w + x] = 0.4;
+  for (const top of [0, -0.1]) assert.deepEqual(Trouble.measure({ w, h, grey }, true, xs, Calc.borders, top).map((m) => Trouble.name(m, false).join()), ['', 'overload', '', '', ''], `top ${top}`);
+});
+test('smear needs a quiet lane with something in it', () => {
+  const m = { peak: 0.4, mass: 0.04, haze: 0.13, quiet: 0.005, scale: 0.5 }, smear = (o) => Trouble.name({ ...m, ...o }).includes('smear');
+  assert.ok(smear({})); assert.ok(!smear({ mass: 0.017 }), 'too little for a smear'); assert.ok(!smear({ quiet: 0.018 }), 'light everywhere: rather the edge of the gel');
+});
 test('what went wrong: overloaded and smear are told apart, and other lanes get no remark', () => {
   for (const dark of [false, true]) {
     const { base, xs, top } = wrongGel(dark), names = Trouble.measure(base, dark, xs, Calc.borders, top).map((m) => Trouble.name(m).join());
