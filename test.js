@@ -470,6 +470,11 @@ test('the row of wells: every well of an invented gel is found, also the empty o
   const raw = Example.agarose(), pic = Calc.picture(raw), frame = Calc.gel(pic) ?? [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]];
   for (const size of [0.96, 0.98, 1, 1.02, 1.04]) { const g = Wells.find(pic, Calc.grow(frame, size), false); assert.ok(g.sure); assert.equal(g.two, 0, `bands at the same height in many lanes are not a second row (${size})`); }
 });
+test('a photo that fades into an empty background gives the networks only real numbers', () => {
+  const w = 600, h = 400, data = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[y * w + x] = Math.round(200 * Math.exp(-(((x - 150) / 60) ** 2) - ((y - 120) / 50) ** 2));
+  for (const dark of [false, true]) for (const v of Wells.look({ w, h, ch: 1, data }, [[0, 0], [w, 0], [w, h], [0, h]], dark)) assert.ok(Number.isFinite(v));
+});
 test('with a given number the row of wells has exactly that many, inside the frame', () => {
   const { W, H, M } = Wells, score = new Float32Array(W * H).fill(-4), at = (x) => (x + M) / (1 + 2 * M) * W, wells = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
   for (const x of wells) for (let y = 40; y < 44; y++) for (let i = Math.round(at(x) - 7); i < at(x) + 7; i++) score[y * W + i] = x === 0.4 ? -1 : 3; // one well can hardly be seen

@@ -29,7 +29,7 @@ const Wells = {
     const s = Calc.sort(Array.from(v)), low = Calc.at(s, 0.02), high = Calc.at(s, 0.99);
     for (let i = 0; i < v.length; i++) v[i] = (v[i] - low) / (high - low + 1e-6);
     const wide = Wells.mean(Wells.mean(v, W, H, 9, false), W, H, 14, true), d = v.map((a, i) => a - wide[i]), size = Wells.mean(Wells.mean(d.map((a) => a * a), W, H, 9, false), W, H, 40, true);
-    return d.map((a, i) => Calc.clamp(a / (Math.sqrt(size[i]) + 1e-3), -3, 3));
+    return d.map((a, i) => Calc.clamp(a / (Math.sqrt(Math.max(size[i], 0)) + 1e-3), -3, 3));
   },
   net(image, { weights, scale } = Wells) {
     const { W, H, C, dilate } = Wells, raw = atob(weights);
