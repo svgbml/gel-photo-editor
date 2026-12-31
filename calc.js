@@ -841,7 +841,7 @@ const Calc = {
     if (idx.length < 3 || score + bright.length * 1.5 * K.bright <= least) return null;
     const over = bright.over ? sizes.indexOf(bright.over) : -1, rise = (q) => (at.includes(q) ? P[idx[at.indexOf(q)]].rise : 0);
     if (over > 1 && rise(over - 1) > K.over * rise(over - 2) && rise(over) < K.over * rise(over - 1)) return null; // the strong band has the name of its neighbour: one band off
-    if (over > 1 && rise(over) < Math.max(rise(over - 1), rise(over - 2))) return null; // the strong band is weaker than the ones above it: another ladder
+    if (over > 1 && K.over * rise(over) < Math.max(rise(over - 1), rise(over - 2))) return null; // the strong band is weaker than the ones above it: another ladder
     const main = bright.main ? sizes.indexOf(bright.main) : -1;
     if (main > 1) { // by far the strongest band; in a bright photo its top can be split, so everything between its neighbours counts
       const next = at.findIndex((q) => q > main), prev = at.findLastIndex((q) => q < main), mid = Math.max(0, ...P.slice(prev < 0 ? 0 : idx[prev] + 1, next < 0 ? n : idx[next]).map((p) => p.rise));
@@ -901,7 +901,7 @@ const Calc = {
     // Some gels have two kinds of ladder. A lane that clearly fits another one better than the ladder of the best lane gets its own.
     const main = rank([lead])[0].k, apart = (l) => l.top >= K.second && Math.max(l.top, value(l, rank([l])[0].k)) - value(l, main) >= K.differ, own = use.filter((l) => !apart(l)), list = rank(own), key = main; // the clearest lane names the ladder; if all lanes together say another one, it is not certain
     const plain = keys.reduce((p, k) => (own.reduce((t, l) => t + l.fits[k].score - l.fits[p].score, 0) > 0 ? k : p)), others = list.filter((q) => q.k !== key && (q.v > list.find((p) => p.k === key).v - K.close || q.k === plain)).map((q) => q.k);
-    const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; return (l === lead ? value(l, k) : l.fits[k].score) >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
+    const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; if (l !== lead && k === key && keys.some((q) => value(l, q) - value(l, key) >= 1)) return null; /* another ladder fits this lane clearly better: beside() looks at it */ return (l === lead ? value(l, k) : l.fits[k].score) >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
     // Without a clear lowest band all sizes can be one band off.
     const last = lead.fits[key].hits.at(-1), speck = !!last && lead.P.find((p) => p.y === last.y).rise < K.dust * lead.usual;
     return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, own: lanes.map((l, i) => (chosen[i] ? l.fits[chosen[i]].score : 0)), marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest), ladders[chosen[i]].bright, curve === Calc.CURVE.dna)) };
