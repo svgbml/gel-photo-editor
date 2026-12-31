@@ -48,7 +48,8 @@ const Figure = {
     for (const p of pieces) { if (x >= p.a - 1e-9 && x <= p.b + 1e-9) return at + (x - p.a) * scale; at += (p.b - p.a) * scale + Figure.GAP; }
     return null;
   },
-  panel(gel, width, letter, opt, measure) {
+  // least: { left, right, top, scale } from the other row of the same gel or the gel beside it, so that the pictures line up.
+  panel(gel, width, letter, opt, measure, least = {}) {
     const f = opt.font * 0.3528, { esc } = Figure, dark = opt.clear ? '#fff' : '#000', text = (s, x, y, o = '', key = '') => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${f.toFixed(3)}" ${o}${key && opt.edit ? ` data-e="${esc(`${gel.id} ${key}`)}"` : ''}>${Figure.rich(s, f)}</text>`, w = (s, bold) => Figure.parts(s).reduce((t, p) => t + measure(p.text, p.kind === 'up' || p.kind === 'down' ? f * 0.7 : f, bold), 0);
     // From a height on the gel to millimetres from the top of the picture. Null for a height that is left out.
     const strips = gel.strips?.length ? [...gel.strips].sort((p, q) => p.a - q.a) : [{ a: 0, b: 1, name: '' }], high = strips.reduce((t, s) => t + s.b - s.a, 0), down = (y) => { let at = 0; for (const s of strips) { if (y >= s.a - 1e-9 && y <= s.b + 1e-9) return at + (y - s.a) * scale * gel.ratio; at += (s.b - s.a) * scale * gel.ratio + Figure.GAPY; } return null; };
@@ -66,16 +67,16 @@ const Figure = {
     const take = (what, side, room) => { away[what] = { side, at: side === 'left' ? left : right }; if (side === 'left') left += room; else right += room; };
     if (aside.length) take('aside', free, Math.max(...aside.map((m) => w(m.text))) + 3.6);
     if (names) take('names', 'left', Math.max(...strips.map((s) => w(s.name))) + 2.4);
-    const label = []; if (gel.label) { const wide = Math.max(width * 0.18, ...Figure.words(gel.label).map((x) => w(x))); for (const x of Figure.words(gel.label)) if (label.length && w(`${label.at(-1)} ${x}`) <= wide) label[label.length - 1] += ` ${x}`; else label.push(x); take('label', free, Math.max(...label.map((x) => w(x))) + 2.4); }
+    const label = []; if (gel.label && !gel.under) { const wide = Math.max(width * 0.18, ...Figure.words(gel.label).map((x) => w(x))); for (const x of Figure.words(gel.label)) if (label.length && w(`${label.at(-1)} ${x}`) <= wide) label[label.length - 1] += ` ${x}`; else label.push(x); take('label', free, Math.max(...label.map((x) => w(x))) + 2.4); }
     const zooms = gel.notes.filter((n) => n.kind === 'zoom').slice(0, 3), inset = zooms.length ? 0.4 : 0; // the enlarged areas get this part of the width of the picture
     // Rows such as + and −, with their name on the left, and above them the names of groups of lanes.
     const shown = gel.pieces.flatMap((p) => p.lanes), rows = shown.length ? gel.rows ?? [] : [], groups = [], rowH = f * 1.35;
     shown.forEach((_, i) => { const s = gel.groups?.[i]; if (s && groups.at(-1)?.text === s && groups.at(-1).to === i - 1) groups.at(-1).to = i; else if (s) groups.push({ text: s, from: i, to: i }); });
-    left = Math.max(left, ...rows.map((r) => (r.name ? w(r.name) + 1.5 : 0)));
+    left = Math.max(left, ...rows.map((r) => (r.name ? w(r.name) + 1.5 : 0)), least.left ?? 0);
     const share = gel.pieces.reduce((t, p) => t + p.b - p.a, 0), gaps = (gel.pieces.length - 1) * Figure.GAP;
     let slack = 0, picW, angle, up = 0, xs;
     for (let round = 0; round < 3; round++) { // slanted names stick out on the right, which leaves less for the picture
-      picW = Math.max(5, (width - left - Math.max(right, slack, 0.2) - (inset ? 3 : 0)) / (1 + inset)); scale = (picW - gaps) / share;
+      picW = Math.max(5, (width - left - Math.max(right, slack, 0.2, least.right ?? 0) - (inset ? 3 : 0)) / (1 + inset)); scale = (picW - gaps) / share; if (scale > least.scale) { scale = least.scale; picW = scale * share + gaps; }
       xs = shown.map((l) => Figure.across(gel.pieces, scale, l.x));
       const long = Math.max(0, ...shown.map((l) => w(l.text))), room = shown.map((l, i) => Math.min(i ? xs[i] - xs[i - 1] : 99, i < xs.length - 1 ? xs[i + 1] - xs[i] : 99)), tight = shown.some((l, i) => w(l.text) + f * 0.3 > room[i]);
       angle = opt.angle !== 'auto' ? Number(opt.angle) : !tight ? 0 : Math.min(...room) > f * 1.5 && !right && !inset && !rows.length && !groups.length ? 45 : 90; // slanted names would run into a column on the right
@@ -83,11 +84,11 @@ const Figure = {
       up = Math.max(up, ...columns.map((c) => f * (0.45 + 1.15 * c.head.length)));
       slack = angle === 45 ? Math.max(0, ...shown.map((l, i) => xs[i] + (w(l.text) + f * 0.5) * 0.72 - picW)) : 0;
     }
-    const picH = scale * gel.ratio * high + (strips.length - 1) * Figure.GAPY, title = letter || gel.title ? f * 1.9 : 0, near = Math.min(99, ...xs.slice(1).map((x, i) => Math.abs(x - xs[i]))), half = (near === 99 ? picW * 0.5 : near) * 0.42;
+    const picH = scale * gel.ratio * high + (strips.length - 1) * Figure.GAPY, title = (letter || gel.title) && !gel.under ? f * 1.9 : 0, near = Math.min(99, ...xs.slice(1).map((x, i) => Math.abs(x - xs[i]))), half = (near === 99 ? picW * 0.5 : near) * 0.42;
     for (const g of groups) { g.a = xs[g.from] - half; g.b = xs[g.to] + half; g.lines = []; for (const s of Figure.words(g.text)) if (g.lines.length && w(`${g.lines.at(-1)} ${s}`) <= g.b - g.a) g.lines[g.lines.length - 1] += ` ${s}`; else g.lines.push(s); g.small = Math.min(1, (g.b - g.a) / Math.max(...g.lines.map((s) => w(s)))); }
-    const above = rows.length * rowH + (groups.length ? f * (0.75 + 1.15 * Math.max(...groups.map((g) => g.lines.length))) : 0), top = title + above + up + (shown.length ? 0 : f * 0.4), out = [], ink = gel.colour;
+    const above = rows.length * rowH + (groups.length ? f * (0.75 + 1.15 * Math.max(...groups.map((g) => g.lines.length))) : 0), top = Math.max(least.top ?? 0, title + above + up + (shown.length ? 0 : f * 0.4)), out = [], ink = gel.colour;
     if (letter) out.push(text(letter, 0, f * 1.05, `font-weight="bold" style="font-size:${(f * 1.25).toFixed(3)}px"`));
-    if (gel.title) out.push(text(gel.title, letter ? f * 1.8 : 0, f * 1.05, 'font-weight="bold"', 'title'));
+    if (gel.title && !gel.under) out.push(text(gel.title, letter ? f * 1.8 : 0, f * 1.05, 'font-weight="bold"', 'title'));
     // The one image is shown once per piece, each time through a window.
     let at = left, from = 0;
     gel.pieces.forEach((p, i) => {
@@ -134,7 +135,7 @@ const Figure = {
       });
     }
     if (names) strips.forEach((s, i) => { if (s.name) out.push(text(s.name, left - away.names.at - 1.4, top + down(s.a) + (s.b - s.a) * scale * gel.ratio / 2 + f * 0.35, 'text-anchor="end"', `note ${s.i}`)); });
-    if (gel.label) { const { side, at: far } = away.label, d = side === 'right' ? 1 : -1; label.forEach((s, i) => out.push(text(s, (d < 0 ? left - far : left + picW + far) + d * 1.8, top + picH / 2 + f * (0.35 + 1.15 * (i - (label.length - 1) / 2)), `text-anchor="${d < 0 ? 'end' : 'start'}"`, 'side'))); }
+    if (gel.label && !gel.under) { const { side, at: far } = away.label, d = side === 'right' ? 1 : -1; label.forEach((s, i) => out.push(text(s, (d < 0 ? left - far : left + picW + far) + d * 1.8, top + picH / 2 + f * (0.35 + 1.15 * (i - (label.length - 1) / 2)), `text-anchor="${d < 0 ? 'end' : 'start'}"`, 'side'))); }
     const halo = gel.light ? '#000' : '#fff', over = `paint-order="stroke" stroke="${halo}" stroke-width="${(f * 0.18).toFixed(3)}" stroke-linejoin="round"`;
     if (opt.sizes) for (const l of shown) for (const m of l.sizes ?? []) if (down(m.y) !== null) out.push(text(m.text, left + Figure.across(gel.pieces, scale, l.x), Math.max(top + f, top + down(m.y) - f * 0.45 - (m.half ?? 0) * scale * gel.ratio), `text-anchor="middle" fill="${gel.light ? '#fff' : '#000'}" ${over}`));
     gel.notes.forEach((n, i) => {
@@ -164,17 +165,34 @@ const Figure = {
       if (zooms.length > 1) out.push(text(String(i + 1), left + Figure.across(gel.pieces, scale, a) + 0.5, top + down(c) + f, `fill="${ink}"`));
       big.push(k);
     });
-    return { svg: out.join('\n'), h: top + picH + 0.8, pic: [left, top, picW, picH], big, sized: columns.length > 0 };
+    return { svg: out.join('\n'), h: top + picH + 0.8, pic: [left, top, picW, picH], big, sized: columns.length > 0, scale, right: Math.max(right, slack, 0.2) };
   },
+  // A gel with under: true is the second row of wells of the gel before it: it stands below it, at the same scale and in line with it.
+  // Gels beside each other are equally high, so the wide one gets more room.
   build(gels, opt, measure) {
-    const cols = Math.min(opt.cols, gels.length), between = 6, each = (opt.width - (cols - 1) * between) / cols, parts = [], info = [];
-    let y = 1, tall = 0;
-    gels.forEach((g, i) => {
-      if (i && i % cols === 0) { y += tall + between; tall = 0; }
-      const p = Figure.panel(g, each, opt.letters ? String.fromCharCode(65 + i) : '', opt, measure);
-      parts.push(`<g transform="translate(${((i % cols) * (each + between)).toFixed(3)} ${y.toFixed(3)})">${p.svg}</g>`);
-      tall = Math.max(tall, p.h); info.push({ big: p.big, sized: p.sized, wide: p.pic[2], pic: [p.pic[0] + (i % cols) * (each + between), p.pic[1] + y, p.pic[2], p.pic[3]] });
-    });
+    const cells = []; for (const g of gels) if (g.under && cells.length) cells.at(-1).push(g); else cells.push([g]);
+    const cols = Math.min(opt.cols, cells.length), between = 6, parts = [], info = [], most = (list, k) => Math.max(...list.map((p) => p[k]));
+    const stack = (cell, width, letter, top = 0) => {
+      const one = (least) => cell.map((g, i) => Figure.panel(g, width, i ? '' : letter, opt, measure, i ? { ...least, top: 0 } : { ...least, top })), first = one({}); if (cell.length === 1) return first;
+      const margins = { left: Math.max(...first.map((p) => p.pic[0])), right: most(first, 'right') }, second = one(margins); return one({ ...margins, scale: Math.min(...second.map((p) => p.scale)) });
+    };
+    let y = 1;
+    for (let from = 0; from < cells.length; from += cols) {
+      const row = cells.slice(from, from + cols), n = row.length, room = opt.width - (cols - 1) * between, letters = row.map((_, i) => (opt.letters ? String.fromCharCode(65 + from + i) : '')); let wide = row.map(() => room / cols), made = row.map((c, i) => stack(c, wide[i], letters[i]));
+      if (n > 1 && n === cols) for (let k = 0; k < 4; k++) {
+        const slim = made.map((c) => c.reduce((s, p) => s + p.pic[3], 0) / c[0].pic[2]), margins = made.map((c, i) => wide[i] - c[0].pic[2]), H = (room - margins.reduce((s, m) => s + m, 0)) / slim.reduce((s, q) => s + 1 / q, 0), want = slim.map((q, i) => margins[i] + H / q), low = room / cols * 0.5;
+        const small = want.map((v) => v < low), rest = room - small.filter(Boolean).length * low, sum = want.reduce((s, v, i) => s + (small[i] ? 0 : v), 0);
+        wide = want.map((v, i) => (small[i] ? low : v / sum * rest)); made = row.map((c, i) => stack(c, wide[i], letters[i]));
+      }
+      if (n > 1) { const top = Math.max(...made.map((c) => c[0].pic[1])); made = row.map((c, i) => stack(c, wide[i], letters[i], top)); }
+      let x = 0, tall = 0;
+      made.forEach((c, i) => {
+        let at = y; for (const p of c) { parts.push(`<g transform="translate(${x.toFixed(3)} ${at.toFixed(3)})">${p.svg}</g>`); info.push({ big: p.big, sized: p.sized, wide: p.pic[2], pic: [p.pic[0] + x, p.pic[1] + at, p.pic[2], p.pic[3]] }); at += p.h + 2; }
+        tall = Math.max(tall, at - 2 - y); x += wide[i] + between;
+      });
+      y += tall + between;
+    }
+    y -= between; const tall = 0;
     const h = Math.ceil((y + tall + 1) * 10) / 10;
     const defs = gels.map((g) => `<image id="${g.id}" href="${g.image}" width="1000" height="1000" preserveAspectRatio="none"/>`).join('');
     return { w: opt.width, h, info, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${opt.width}mm" height="${h}mm" viewBox="0 0 ${opt.width} ${h}" font-family="${(Figure.FACES[opt.face] ?? Figure.FACES.arial)[0]}"${opt.clear ? ' fill="#fff"' : ''}><defs>${defs}</defs>${opt.clear ? '' : '<rect width="100%" height="100%" fill="#fff"/>'}${parts.join('\n')}</svg>` };

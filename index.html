@@ -10,18 +10,14 @@
 </head>
 <body>
 <header id="bar">
-  <h1 data-t="app"></h1>
-  <label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".tif,.tiff,.scn,.1sc,.png,.jpg,.jpeg,.webp,.bmp,.docx,.pptx,.xlsx,.pdf,.gelproject,.gelstyle"></label>
-  <div class="row" id="history" hidden>
-    <button type="button" id="undo" data-t="undo"></button><button type="button" id="redo" data-t="redo"></button>
-    <button type="button" id="saveProject" data-t="saveProject"></button>
-  </div>
-  <div class="say"><p id="status" role="status"></p></div>
-  <div class="row end">
-    <label class="inline"><span class="sr" data-t="theme"></span><select id="theme"></select></label>
-    <button type="button" id="clear" data-t="clear"></button>
-    <button type="button" id="help" data-t="help"></button>
-    <button type="button" id="lang"></button>
+  <h1><button type="button" id="home" data-t="app"></button></h1>
+  <nav id="tabs" role="tablist" hidden></nav>
+  <nav id="gelTabs" hidden></nav>
+  <div class="end">
+    <span id="history" hidden><button type="button" id="undo" class="icon"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 8h8a4 4 0 0 1 0 8H8M8 4 4 8l4 4"/></svg></button><button type="button" id="redo" class="icon"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16 8H8a4 4 0 0 0 0 8h4M12 4l4 4-4 4"/></svg></button></span>
+    <button type="button" id="backdrop" class="bare"></button>
+    <button type="button" id="hidePanel" class="bare" hidden></button>
+    <button type="button" id="findTool" class="bare" data-t="findTool" aria-keyshortcuts="Control+K"></button>
   </div>
 </header>
 <div id="update" role="status" hidden>
@@ -31,14 +27,16 @@
 </div>
 <main>
   <section id="start">
-    <div class="two" aria-hidden="true"><canvas id="startDna" width="420" height="300"></canvas><canvas id="startProtein" width="420" height="300"></canvas></div>
-    <h2 data-t="startTitle"></h2>
-    <p data-t="startText"></p>
-    <div class="row"><button type="button" id="example" class="act" data-t="example"></button><button type="button" id="startTour" data-t="startTour"></button><button type="button" id="camera" data-t="camera"></button><label class="file"><span data-t="folderPick"></span><input type="file" id="folderFiles" webkitdirectory multiple></label></div>
-    <p class="dim" data-t="privacy"></p>
-    <div class="row"><button type="button" id="startQuiz" data-t="startQuiz"></button><button type="button" id="startRiddle" data-t="startRiddle"></button><button type="button" id="startSim" data-t="startSim"></button><button type="button" id="openGallery" data-t="openGallery"></button><button type="button" id="openShelf" data-t="openShelf"></button></div>
-    <div id="recentBox"><div id="recent" hidden><h3 data-t="recentTitle"></h3><div id="recentList" class="cards"></div></div>
-      <p class="dim" data-t="recentHint"></p><div class="row"><label class="check"><input type="checkbox" id="recentOn"><span data-t="recentOn"></span></label><button type="button" id="recentAll" data-t="recentAll"></button></div></div>
+    <div id="drop">
+      <div class="wells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="dropText"><h2 data-t="dropTitle"></h2><p class="dim" data-t="dropText"></p>
+        <div class="row"><label class="file act"><span data-t="choose"></span><input type="file" id="files" multiple accept=".tif,.tiff,.scn,.1sc,.png,.jpg,.jpeg,.webp,.bmp,.docx,.pptx,.xlsx,.pdf,.gelproject,.gelstyle"></label><button type="button" id="camera" data-t="camera"></button></div></div>
+    </div>
+    <div id="startSide">
+      <div id="recentBox"><div id="recent" hidden><h2 data-t="recentTitle"></h2><div id="recentList"></div></div>
+        <label class="check"><input type="checkbox" id="recentOn"><span data-t="recentOn"></span></label><p class="dim" data-t="recentHint"></p><button type="button" id="recentAll" class="link" data-t="recentAll"></button></div>
+      <h2 data-t="withoutPhoto"></h2>
+      <div class="links"><button type="button" id="example" class="link" data-t="example"></button><button type="button" id="startTour" class="link" data-t="startTour"></button><label class="file link"><span data-t="folderPick"></span><input type="file" id="folderFiles" webkitdirectory multiple></label><button type="button" id="openShelf" class="link" data-t="openShelf"></button></div>
     <details id="layoutBox"><summary data-t="layoutTitle"></summary>
       <p class="dim" data-t="layoutHint"></p>
       <label class="field"><span data-t="layoutEdit"></span><select id="layoutEdit"></select></label>
@@ -50,22 +48,58 @@
       <div class="pair"><label class="field"><span data-t="pipNg"></span><input type="text" id="pipNg" inputmode="decimal"></label><label class="field"><span data-t="pipConc"></span><input type="text" id="pipConc" inputmode="decimal"></label><label class="field"><span data-t="pipTotal"></span><input type="text" id="pipTotal" inputmode="decimal"></label><label class="field"><span data-t="pipStrength"></span><input type="text" id="pipStrength" inputmode="decimal" value="6"></label></div>
       <div class="scroll"><table id="pipTable"></table></div><button type="button" id="pipCsv" data-t="pipCsv"></button>
     </details>
+      <h2 data-t="practise"></h2>
+      <div class="links"><button type="button" id="startQuiz" class="link" data-t="startQuiz"></button><button type="button" id="startRiddle" class="link" data-t="startRiddle"></button><button type="button" id="startSim" class="link" data-t="startSim"></button><button type="button" id="openGallery" class="link" data-t="openGallery"></button></div>
+      <h2 data-t="program"></h2>
+      <div class="links"><button type="button" id="lang" class="link"></button><button type="button" id="help" class="link" data-t="help"></button></div>
+    </div>
   </section>
   <div id="work" hidden>
-    <nav id="rack"><h2 class="sr" data-t="rackTitle"></h2><div id="thumbs"></div></nav>
     <section id="table">
-      <div id="steps" role="tablist"></div>
-      <div class="row tools">
-        <button type="button" id="mode"></button>
+      <div id="gelView" hidden><svg id="leader" aria-hidden="true"><path/></svg><div id="strips"></div></div>
+      <div id="paperView" hidden><div id="paper"><div id="paperFigure"></div><textarea id="paperCaption" aria-labelledby="captionName" rows="3"></textarea></div></div>
+      <div id="toolRow" class="row tools">
         <span id="tip"></span>
         <button type="button" id="before" aria-pressed="false" data-t="before"></button>
         <input type="range" id="split" min="0" max="100" value="50" hidden>
-        <button type="button" id="zoomOut">−</button><button type="button" id="zoomFit" data-t="zoomFit"></button><button type="button" id="zoomIn">+</button><button type="button" id="full" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+        <button type="button" id="zoomOut">−</button><button type="button" id="zoomFit" data-t="zoomFit"></button><button type="button" id="zoomIn">+</button><button type="button" id="full" aria-pressed="false"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 6V1h5M10 1h5v5M15 10v5h-5M6 15H1v-5"/></svg></button>
       </div>
       <div id="stage"><div id="sheet"><canvas id="photo"></canvas><svg id="overlay" xmlns="http://www.w3.org/2000/svg"></svg></div><div id="figure" hidden></div></div>
     </section>
     <aside id="panel">
-      <details id="whyBox"><summary data-t="whyStep"></summary><p id="whyText"></p></details>
+      <div data-step="crop light lanes fill bands compare notes remarks figure gels"><button type="button" id="toolBack" class="link"></button><button type="button" id="toolWhole" class="link" hidden></button></div>
+      <div data-step="photo" hidden>
+        <h2 id="photoAngleName" data-t="rotation"></h2>
+        <div class="row"><button type="button" id="turnDown" class="square">−</button><input type="number" id="photoAngle" min="-45" max="45" step="0.1" aria-labelledby="photoAngleName"><button type="button" id="turnUp" class="square">+</button><span data-t="degrees"></span></div>
+        <button type="button" id="photoStraight" class="link" data-t="byWells"></button>
+        <h3 data-t="light"></h3>
+        <canvas id="photoHist" width="512" height="116" role="img"></canvas>
+        <label class="slideRow" for="photoBlack"><span data-t="black"></span><input type="range" id="photoBlack" min="0" max="1000"><output id="photoBlackOut"></output></label>
+        <label class="slideRow" for="photoWhite"><span data-t="white"></span><input type="range" id="photoWhite" min="0" max="1000"><output id="photoWhiteOut"></output></label>
+        <p id="photoLost" class="dim"></p>
+        <button type="button" id="photoAuto" class="link" data-t="setAuto"></button>
+        <label class="check"><input type="checkbox" id="asTaken"><span data-t="asTaken"></span></label>
+        <div id="photoAsk"></div>
+      </div>
+      <div data-step="gel" id="lanePanel" hidden></div>
+      <div data-step="photo gel" id="left" hidden></div>
+      <div data-step="paper" hidden>
+        <h2 id="saveForName" data-t="saveFor"></h2>
+        <div id="saveFor" role="radiogroup" aria-labelledby="saveForName"></div>
+        <p id="saveAbout" class="dim"></p>
+        <h3 data-t="drawOn"></h3>
+        <div class="seg" id="paperPens"></div>
+        <p id="paperPenHint" class="dim"></p>
+        <ul id="paperNotes" class="plain"></ul>
+        <h3 data-t="checksTitle"></h3>
+        <ul id="checkList"></ul>
+        <div id="paperSeeBox"><h3 data-t="alsoLook"></h3><ul id="paperSee"></ul></div>
+        <p id="checksLeft" class="dim" role="status"></p>
+        <button type="button" id="saveNow" class="act wide"></button>
+        <p id="savedAs" role="status"></p>
+        <div class="links"><button type="button" id="moreFormats" class="link" data-t="moreFormats"></button><button type="button" id="saveProject" class="link" data-t="saveProject"></button></div>
+      </div>
+      <div data-step="gels" hidden><h2 data-t="gelsTitle"></h2><p class="dim" data-t="gelsHint"></p><div id="thumbs"></div></div>
       <div data-step="crop">
         <h2 data-t="crop"></h2>
         <fieldset><legend data-t="kind"></legend><label class="check"><input type="radio" name="kind" id="kindDna"><span data-t="kindDna"></span></label><label class="check"><input type="radio" name="kind" id="kindProtein"><span data-t="kindProtein"></span></label></fieldset>
@@ -97,38 +131,34 @@
         <label class="check"><input type="checkbox" id="showOver"><span data-t="showOver"></span></label>
         <ul id="warnings"></ul>
       </div>
-      <div data-step="lanes check" hidden>
-        <h2 data-step="lanes" data-t="lanes"></h2>
-        <h2 data-step="check" data-t="check"></h2>
-        <p data-step="check" data-t="checkHint"></p>
+      <div data-step="lanes" hidden>
+        <h2 data-t="lanes"></h2>
         <div class="row"><button type="button" id="findLanes" class="act" data-t="findLanes"></button><label class="inline"><span data-t="laneCount"></span><input type="number" id="laneCount" min="1" max="60"></label></div>
         <div id="upside" class="row" hidden><span class="warn" data-t="upside"></span><button type="button" id="turnOver" data-t="turnOver"></button></div>
         <div id="rows" class="row" hidden><span class="warn" data-t="rows"></span><button type="button" id="splitRows" data-t="splitRows"></button></div>
-        <p class="dim" data-step="lanes" data-t="lanesHint"></p>
-        <ol id="laneList" data-step="lanes"></ol>
-        <div class="row" data-step="lanes"><button type="button" id="allLanes" data-t="allLanes"></button></div>
+        <p class="dim" data-t="lanesHint"></p>
+        <ol id="laneList"></ol>
+        <div class="row"><button type="button" id="allLanes" data-t="allLanes"></button></div>
         <p class="dim" data-t="lanesMove"></p>
         <div class="row"><button type="button" id="evenLanes" data-t="evenLanes"></button><label class="check"><input type="checkbox" id="several"><span data-t="several"></span></label></div>
-        <div data-step="check"><button type="button" id="fixFrame" data-t="fixFrame"></button></div>
-        <fieldset data-step="check"><legend data-t="ladderLanesTitle"></legend><div class="row" id="ladderLanes"></div></fieldset>
       </div>
-      <div data-step="check" hidden><div><h3 data-t="troubleTitle"></h3><p class="dim" data-t="troubleHint"></p><ul id="troubles" class="seen"></ul></div><button type="button" id="openGallery2" data-t="openGallery"></button></div>
-      <div data-step="bands check" hidden>
-        <h2 data-step="bands" data-t="bands"></h2>
+      <div data-step="bands" hidden>
+        <h2 data-t="bands"></h2>
+        <fieldset><legend data-t="ladderLanesTitle"></legend><div class="row" id="ladderLanes"></div></fieldset>
         <label class="field"><span data-t="type"></span><select id="type"></select></label><p id="typeNote" class="dim"></p>
         <label class="field"><span data-t="ladder"></span><select id="ladder"></select></label>
         <button type="button" id="keepLadder" data-t="keepLadder" hidden></button>
         <div id="laneLadders"></div>
         <label class="field" id="customRow"><span data-t="custom"></span><input type="text" id="custom" inputmode="decimal"></label>
         <div id="ownRow"><label class="field"><span data-t="customName"></span><input type="text" id="customName"></label><p class="dim" data-t="customHint"></p><button type="button" id="customForget" data-t="customForget"></button></div>
-        <label class="field" data-step="bands"><span data-t="unit"></span><select id="unit"></select></label>
+        <label class="field"><span data-t="unit"></span><select id="unit"></select></label>
         <div class="row"><button type="button" id="findLadder" class="act" data-t="findLadder"></button><button type="button" id="shiftUp" data-t="shiftUp"></button><button type="button" id="shiftDown" data-t="shiftDown"></button></div>
         <p id="ladderNote" class="warn"></p>
         <details><summary data-t="myLadders"></summary><p class="dim" data-t="myLaddersHint"></p><div id="myLadders"></div></details>
-        <div class="scroll" data-step="bands"><table id="marks"></table></div>
-        <div class="row" data-step="bands"><button type="button" id="measureAll" data-t="measureAll"></button><button type="button" id="measureNone" data-t="measureNone"></button></div>
-        <div id="formsBox" data-step="bands"><button type="button" id="forms" data-t="forms"></button><p class="dim" data-t="formsHint"></p></div>
-        <button type="button" id="saveSizes" data-step="bands" data-t="saveSizes"></button>
+        <div class="scroll"><table id="marks"></table></div>
+        <div class="row"><button type="button" id="measureAll" data-t="measureAll"></button><button type="button" id="measureNone" data-t="measureNone"></button></div>
+        <div id="formsBox"><button type="button" id="forms" data-t="forms"></button><p class="dim" data-t="formsHint"></p></div>
+        <button type="button" id="saveSizes" data-t="saveSizes"></button>
       </div>
       <div data-step="compare" hidden>
         <h2 data-t="compare"></h2>
@@ -279,10 +309,8 @@
           <button type="button" id="copyDo" data-t="copyDo"></button>
         </details>
       </div>
-      <div data-step="verify" hidden>
-        <h2 data-t="verify"></h2>
-        <p data-t="verifyHint"></p>
-        <h3 data-t="remarksTitle"></h3>
+      <div data-step="remarks" hidden>
+        <h2 data-t="remarksTitle"></h2>
         <ul id="remarks" class="seen"></ul>
         <details id="nextBox"><summary data-t="nextTitle"></summary><p id="nextNone" class="dim" data-t="nextNone"></p><ul id="nextList"></ul><div class="row" id="nextRow"><button type="button" id="nextCopy" data-t="nextCopy"></button><button type="button" id="nextSave" data-t="nextSave"></button></div></details>
         <details id="resultBox"><summary data-t="resultTitle"></summary>
@@ -292,9 +320,9 @@
           <p id="closeNote" class="warn"></p>
           <button type="button" id="saveResults" data-t="saveResults"></button>
         </details>
-        <label class="check"><input type="checkbox" id="verified"><span data-t="verified"></span></label>
+        <button type="button" id="openGallery2" class="link" data-t="openGallery"></button>
       </div>
-      <div data-step="verify compare" hidden>
+      <div data-step="remarks compare" hidden>
         <details><summary data-t="seriesReadTitle"></summary>
           <p id="seriesNone" class="dim" data-t="seriesNone"></p>
           <label class="field" id="seriesRowBox"><span data-t="seriesRow"></span><select id="seriesRow"></select></label>
@@ -315,28 +343,28 @@
           <p id="closeSay" role="status"></p>
         </details>
       </div>
-      <div data-step="bands check verify" hidden>
+      <div data-step="bands remarks" hidden>
         <details id="curveBox"><summary data-t="curveTitle"></summary>
           <p class="dim" data-t="curveHint"></p>
           <label class="field" id="curveLaneRow"><span data-t="ladder"></span><select id="curveLane"></select></label>
           <div class="pair" id="curveRange"><label class="field"><span data-t="fitFrom"></span><select id="fitFrom"></select></label><label class="field"><span data-t="fitTo"></span><select id="fitTo"></select></label></div>
-          <div class="row" data-step="bands check"><button type="button" id="aimTop" data-t="aimTop"></button><button type="button" id="aimFront" data-t="aimFront"></button><button type="button" id="aimClear" data-t="aimClear"></button></div>
+          <div class="row" data-step="bands"><button type="button" id="aimTop" data-t="aimTop"></button><button type="button" id="aimFront" data-t="aimFront"></button><button type="button" id="aimClear" data-t="aimClear"></button></div>
           <div id="curve"></div>
           <p id="curveNote" class="dim"></p>
           <div class="row"><button type="button" id="curvePng">PNG</button><button type="button" id="curveSvg">SVG</button><button type="button" id="curveCsv">CSV</button></div>
           <h3 data-t="ladderOffTitle"></h3><p class="dim" data-t="ladderOffHint"></p><div class="scroll"><table id="ladderOff"></table></div><p id="ladderOffNote" class="dim"></p>
-          <div data-step="bands check"><label class="field"><span data-t="method"></span><select id="method"></select></label>
+          <div data-step="bands"><label class="field"><span data-t="method"></span><select id="method"></select></label>
           <p id="marginNote" class="dim"></p>
           <h3 data-t="bendTitle"></h3><p class="dim" data-t="bendHint"></p>
           <div class="row"><button type="button" id="aimBend" data-t="aimBend"></button><button type="button" id="bendClear" data-t="bendClear"></button></div><p id="bendNote" class="dim"></p></div>
         </details>
       </div>
-      <div data-step="figure verify" hidden>
-        <h2 data-step="figure" data-t="figure"></h2>
+      <div data-step="figure" hidden>
+        <h2 data-t="figureTool"></h2>
         <label class="field"><span data-t="gelTitle"></span><input type="text" id="gelTitle"></label>
         <label class="field"><span data-t="detail"></span><input type="text" id="detail"></label><button type="button" id="last_detail" class="last"></button>
         <label class="field"><span data-t="side"></span><input type="text" id="side"></label>
-        <p id="tight" class="warn" hidden></p>
+        <p id="gelSmall" class="warn" hidden></p>
         <p id="bare" class="warn" hidden></p>
         <div id="sides" class="row" hidden><span id="sidesText" class="dim"></span><button type="button" id="dropSides" data-t="dropSides"></button></div>
         <label class="field"><span data-t="preset"></span><select id="preset"></select></label>
@@ -376,13 +404,16 @@
         <label class="field"><span data-t="capture"></span><input type="text" id="capture"></label><button type="button" id="last_capture" class="last"></button>
         <button type="button" id="sheetPdf" data-t="sheetPdf"></button>
       </div>
-      <div data-step="lanes fill notes figure verify" hidden>
+      <div data-step="lanes fill notes figure" hidden>
         <details><summary data-t="signsTitle"></summary><p class="dim" data-t="signsHint"></p><div class="row" id="signs"></div></details>
       </div>
-      <div class="row nextRow"><button type="button" id="next" class="act"></button></div>
+      <details id="whyBox" data-step="crop light lanes fill bands compare notes remarks figure gels"><summary data-t="whyStep"></summary><p id="whyText"></p></details>
     </aside>
   </div>
 </main>
+<p id="status" role="status"></p>
+<section id="tools" aria-labelledby="toolsTitle" hidden><div class="row spread"><h2 id="toolsTitle" data-t="findTool"></h2><button type="button" id="toolsClose" class="bare" data-t="close"></button></div><input type="search" id="toolSearch"><div id="toolList"></div></section>
+<div hidden><select id="theme"></select><button type="button" id="clear"></button></div>
 <canvas id="lens" width="150" height="150" hidden></canvas>
 <div id="hint" hidden data-t="release"></div>
 <dialog id="about" aria-labelledby="aboutTitle">
@@ -444,6 +475,7 @@
 <script src="lessons.js"></script>
 <script src="handy.js"></script>
 <script src="finish.js"></script>
+<script src="table.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

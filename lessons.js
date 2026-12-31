@@ -3,7 +3,7 @@
 // This file is loaded before app.js and uses its functions; nothing here runs before app.js is ready.
 
 // ---------- why each step is there ----------
-function whyPanel() { const [text, name, url] = TEXT[lang].why[step]; $('whyText').replaceChildren(text + ' ', ...(url ? [el('a', { href: url, target: '_blank', rel: 'noreferrer' }, name)] : [])); }
+function whyPanel() { const why = TEXT[lang].why[step]; $('whyBox').hidden = !why; if (!why) return; const [text, name, url] = why; $('whyText').replaceChildren(text + ' ', ...(url ? [el('a', { href: url, target: '_blank', rel: 'noreferrer' }, name)] : [])); }
 
 // ---------- for the next run ----------
 // Every piece of advice once, with the remarks it belongs to.
@@ -11,7 +11,7 @@ function nextList() {
   const out = new Map();
   for (const g of S.gels) for (const { key, v, advice } of remarks(g, true)) {
     const a = TEXT[lang].advice[`${advice}_${g.kind}`] ?? TEXT[lang].advice[advice]; if (!a) continue;
-    const about = (S.gels.length > 1 ? `${letterOf(g)}: ` : '') + t('see_' + key, v), e = out.get(a[1]) ?? { about: [], from: a.slice(2) }; if (!e.about.includes(about)) e.about.push(about); out.set(a[1], e);
+    const about = (S.gels.length > 1 ? `${nameOf(g)}: ` : '') + t('see_' + key, v), e = out.get(a[1]) ?? { about: [], from: a.slice(2) }; if (!e.about.includes(about)) e.about.push(about); out.set(a[1], e);
   }
   return [...out].map(([how, e]) => ({ how, ...e }));
 }
@@ -38,7 +38,7 @@ function openGallery(at = '') {
 for (const id of ['openGallery', 'openGallery2']) $(id).onclick = () => openGallery();
 
 // ---------- a tour of the example ----------
-const TOUR = [['check', 'laneCount'], ['check', 'ladder'], ['check', 'openGallery2'], ['fill', 'roles'], ['verify', 'figure'], ['verify', 'verified'], ['verify', 'savePng']];
+const TOUR = [['photo', 'photoAsk'], ['gel', 'strips'], ['gel', 'lanePanel'], ['gel', 'left'], ['paper', 'paperFigure'], ['paper', 'checkList'], ['paper', 'saveFor']];
 let tourAt = -1;
 function lit(id) { document.querySelector('.lit')?.classList.remove('lit'); if (id) { const e = $(id).closest('label') ?? $(id); e.classList.add('lit'); e.scrollIntoView({ block: 'center' }); } }
 function showStop(i) {
@@ -59,9 +59,9 @@ function drawQuiz() {
   const { gel: g, part, xs } = quiz, n = g.lanes.length, c = $('quizGel'), p = toCanvas(c, quiz.photo.rgba, quiz.photo.w, quiz.photo.h).getContext('2d'), W = c.width, H = c.height;
   p.font = 'bold 17px Arial, sans-serif'; p.textAlign = 'center'; p.lineWidth = 2;
   const mark = (x, y, s, colour) => { p.strokeStyle = '#000'; p.lineWidth = 4; p.strokeText(s, x, y); p.fillStyle = colour; p.fillText(s, x, y); };
-  if (part === 0) for (const x of xs) { p.strokeStyle = '#ff9d4d'; p.setLineDash([6, 5]); p.beginPath(); p.moveTo(x * W, 0); p.lineTo(x * W, H); p.stroke(); p.setLineDash([]); }
-  else g.lanes.forEach((_, i) => mark(Learn.laneX(i, n) * W, 18, String(i + 1), part === 1 && i === quiz.lane || part > 1 && i === g.ladderLane ? '#ff9d4d' : '#fff'));
-  if (part > 1) { const half = Learn.pitch(n) * W * 0.4; g.lanes[g.ladderLane].bands.forEach(([y], i) => { const s = Ladders[g.ladder].sizes[i], x = Learn.laneX(g.ladderLane, n) * W; if (i && (y - g.lanes[g.ladderLane].bands[i - 1][0]) * H < 15) return; p.font = '14px Arial, sans-serif'; mark(x + (g.ladderLane === n - 1 ? -half - 18 : half + 18), y * H + 5, num(s, 0), '#ffd2a8'); }); p.font = 'bold 17px Arial, sans-serif'; g.asked.forEach((b, i) => mark(Learn.laneX(b.lane, n) * W - half - 8, b.y * H + 6, 'abc'[i], '#7fe0ff')); }
+  if (part === 0) for (const x of xs) { p.strokeStyle = '#ffb000'; p.setLineDash([6, 5]); p.beginPath(); p.moveTo(x * W, 0); p.lineTo(x * W, H); p.stroke(); p.setLineDash([]); }
+  else g.lanes.forEach((_, i) => mark(Learn.laneX(i, n) * W, 18, String(i + 1), part === 1 && i === quiz.lane || part > 1 && i === g.ladderLane ? '#ffb000' : '#fff'));
+  if (part > 1) { const half = Learn.pitch(n) * W * 0.4; g.lanes[g.ladderLane].bands.forEach(([y], i) => { const s = Ladders[g.ladder].sizes[i], x = Learn.laneX(g.ladderLane, n) * W; if (i && (y - g.lanes[g.ladderLane].bands[i - 1][0]) * H < 15) return; p.font = '14px Arial, sans-serif'; mark(x + (g.ladderLane === n - 1 ? -half - 18 : half + 18), y * H + 5, num(s, 0), '#fff'); }); p.font = 'bold 17px Arial, sans-serif'; g.asked.forEach((b, i) => mark(Learn.laneX(b.lane, n) * W - half - 8, b.y * H + 6, 'abc'[i], '#7fe0ff')); }
   $('quizAsk').textContent = part === 2 && !g.asked.length ? t('quizNoBands') : t('quizAsk_' + part, { n: xs.length, a: quiz.points, b: quiz.most });
   $('quizLadder').hidden = part !== 1; $('quizSizes').hidden = part !== 2; $('quizCheck').hidden = part === 3; $('quizCheck').disabled = part === 0 ? !xs.length : part === 1 && quiz.lane < 0;
   if (part === 1) options('quizKey', Learn.KEYS.filter((k) => Ladders[k]).map((k) => [k, `${Ladders[k].name} (${num(Ladders[k].sizes.at(-1), 0)}–${num(Ladders[k].sizes[0], 0)} bp)`]), $('quizKey').value);
@@ -96,9 +96,9 @@ $('startRiddle').onclick = () => { riddle = null; newRiddle(); $('riddle').showM
 
 // ---------- the gel simulator ----------
 function simulate() {
-  const v = (id) => Number($(id).value), percent = v('simPercent') / 10, field = v('simField') / 2, minutes = v('simTime'), key = $('simLadder').value, typed = sizeList($('simSizes').value).slice(0, 12), r = Learn.simulate({ sizes: [Ladders[key].sizes, typed], bright: Ladders[key].bright, percent, field, minutes }), photo = Learn.draw({ lanes: r.lanes, smile: r.smile, w: 420, h: 480 }), pic = toCanvas(document.createElement('canvas'), photo.rgba, photo.w, photo.h), c = $('simGel'), p = c.getContext('2d'), side = 52; c.width = photo.w + side; c.height = photo.h; p.fillStyle = '#0e0d11'; p.fillRect(0, 0, c.width, c.height); p.drawImage(pic, side, 0);
+  const v = (id) => Number($(id).value), percent = v('simPercent') / 10, field = v('simField') / 2, minutes = v('simTime'), key = $('simLadder').value, typed = sizeList($('simSizes').value).slice(0, 12), r = Learn.simulate({ sizes: [Ladders[key].sizes, typed], bright: Ladders[key].bright, percent, field, minutes }), photo = Learn.draw({ lanes: r.lanes, smile: r.smile, w: 420, h: 480 }), pic = toCanvas(document.createElement('canvas'), photo.rgba, photo.w, photo.h), c = $('simGel'), p = c.getContext('2d'), side = 52; c.width = photo.w + side; c.height = photo.h; p.fillStyle = '#000'; p.fillRect(0, 0, c.width, c.height); p.drawImage(pic, side, 0);
   $('simPercentOut').textContent = `${num(percent, 1)}%`; $('simFieldOut').textContent = `${num(field, 1)} V/cm`; $('simTimeOut').textContent = `${minutes} min`;
-  p.font = '14px Arial, sans-serif'; p.fillStyle = '#ffd2a8'; p.textAlign = 'right'; let last = -99; for (const b of r.places[0]) if (b.y < 0.99 && b.y * c.height - last > 14) { last = b.y * c.height; p.fillText(num(b.size, 0), side - 5, last + 5); }
+  p.font = '14px Arial, sans-serif'; p.fillStyle = '#fff'; p.textAlign = 'right'; let last = -99; for (const b of r.places[0]) if (b.y < 0.99 && b.y * c.height - last > 14) { last = b.y * c.height; p.fillText(num(b.size, 0), side - 5, last + 5); }
   $('simSay').replaceChildren(...[t('simRange', { p: num(percent, 1), a: num(r.range[0], 0), b: num(r.range[1], 0) }), ...(r.lost.length ? [t('simLost', { list: r.lost.map((s) => num(s, 0)).join(', ') })] : []), ...(r.close.length ? [t('simClose', { list: r.close.map((s) => s.map((x) => num(x, 0)).join(' / ')).join(', ') })] : []), ...(field > 10 ? [t('simHigh')] : [])].map((s) => el('li', {}, s)));
 }
 for (const id of ['simPercent', 'simField', 'simTime', 'simLadder', 'simSizes']) $(id).oninput = () => simulate();

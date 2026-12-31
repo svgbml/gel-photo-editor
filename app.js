@@ -1,15 +1,14 @@
 'use strict';
 // The screen. kit.js supplies $, el, t, num, download, readText, onFiles, seal, recall and remember.
 // S is everything that can be undone. The photos themselves are in photos, and never change.
-const STEPS = ['crop', 'light', 'lanes', 'bands', 'compare', 'notes', 'figure'], PREVIEW = 1400;
-// The guided route: three screens over the same gel. Everything it does can also be done in the tabs.
-const GUIDE = ['check', 'fill', 'verify'], guided = () => GUIDE.includes(step), view = () => ({ check: 'lanes', fill: 'names', compare: 'names', verify: 'figure' })[step] ?? step;
+// step: one of the three screens (photo, gel, paper; see table.js) or a tool. view() says what the stage shows with it.
+const STEPS = ['crop', 'light', 'lanes', 'fill', 'bands', 'compare', 'notes', 'remarks', 'figure', 'gels'], PREVIEW = 1400;
+const view = () => ({ photo: 'crop', fill: 'names', compare: 'names', remarks: 'names', paper: 'figure', gels: 'figure' })[step] ?? step;
 const ROLES = ['sample', 'neg', 'pos', 'own', 'uncut', 'empty'], roleOf = (l) => (l.ladder ? 'ladder' : l.role || 'sample');
 const PENS = ['arrow', 'text', 'box', 'mark', 'bracket', 'strip', 'zoom'], CLICKED = ['text', 'mark'];
-let verified = ''; // what the figure was when the user said that it is right
 const photos = new Map(); // id: { name, bytes, pic, hash, w, h, note }
-let S = { gels: [], fig: cleanFig(recall('fig')) };
-let now = null, step = 'crop', zoom = 1, pen = 'arrow', message = null, before = false, past = [], future = [], held = null, nextId = 1, captionEdited = false;
+let S = { gels: [], fig: cleanFig(recall('fig')), caption: null };
+let now = null, step = 'photo', zoom = 1, pen = 'arrow', message = null, before = false, past = [], future = [], held = null, nextId = 1;
 const gel = () => S.gels.find((g) => g.id === now);
 const say = (...m) => { message = m; $('status').textContent = m[0] ? t(...m) : ''; };
 
@@ -22,18 +21,18 @@ addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 // ---------- undo ----------
 const snapshot = () => JSON.stringify(S);
 function remembered(old) { if (old !== snapshot()) { past.push(old); if (past.length > 100) past.shift(); future = []; } }
-function change(fn) { const old = snapshot(), at = fields().indexOf(lastField); fn(); remembered(old); captionEdited = false; render(); if (at >= 0) keepPlace(at); }
-// Drawing the panel again makes new fields. Tab and a click then still go to the field they were meant for.
-const FIELDS = 'input, select, textarea, button, summary', fields = () => [...$('panel').querySelectorAll(FIELDS)].filter((e) => e.offsetParent && !e.disabled);
+function change(fn) { const old = snapshot(), at = fields().indexOf(lastField); fn(); tie(); remembered(old); render(); if (at >= 0) keepPlace(at); }
+// Drawing the screen again makes new fields. Tab and a click then still go to the field they were meant for.
+const FIELDS = 'input, select, textarea, button, summary', fields = () => [...$('work').querySelectorAll(FIELDS)].filter((e) => e.offsetParent && !e.disabled);
 let lastField = null, way = 0, hit = -1;
-$('panel').addEventListener('focusin', (e) => { lastField = e.target; });
+$('work').addEventListener('focusin', (e) => { lastField = e.target; });
 addEventListener('keydown', (e) => { hit = -1; way = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : 0; }, true);
 addEventListener('pointerdown', (e) => { way = 0; hit = fields().indexOf(e.target.closest?.(FIELDS)); }, true);
 function keepPlace(at) { const to = hit >= 0 ? hit : way ? at + way : -1; if (to >= 0) setTimeout(() => { if (document.activeElement === document.body) fields()[to]?.focus(); }); }
 function travel(from, to) { if (!from.length) return; to.push(snapshot()); S = JSON.parse(from.pop()); if (!gel()) now = S.gels[0]?.id ?? null; render(); }
 // A slider or a drag is one step back, however many places it passes.
 const hold = () => { held ??= snapshot(); };
-const letGo = () => { if (held) { remembered(held); held = null; captionEdited = false; render(); } };
+const letGo = () => { if (held) { tie(); remembered(held); held = null; render(); } };
 
 // ---------- pictures, calculated once per setting ----------
 const cache = new Map();
@@ -59,12 +58,14 @@ function whole(g) { const v = viewOf(g); return [[0, 0], [v.w, 0], [v.w, v.h], [
 function setTone(g, fresh) { // chooses the settings that suit the photo; the contrast follows as long as nobody has moved it
   const flat = flatOf(g);
   if (fresh) { g.tone.dark = Calc.isDark(Calc.plane(flat, 'grey'), flat.w); g.tone.channel = Calc.bestChannel(flat, g.tone.dark); }
-  if (g.tone.auto) Object.assign(g.tone, Calc.autoLevels(baseOf(g), g.tone.dark));
+  if (!g.tone.auto) return;
+  const each = rowsOfGel(g).map((k) => Calc.autoLevels(Calc.base(flatOf(k), g.tone), g.tone.dark)); // two rows on one photo get the same light
+  Object.assign(g.tone, each[0], { black: Math.min(...each.map((k) => k.black)), white: Math.max(...each.map((k) => k.white)) });
 }
 async function addPhoto(name, raw, bytes, quad = null) {
   const id = nextId++, pic = Calc.picture(raw), sha = await shaOf(bytes);
   photos.set(id, { name, bytes, pic, sha });
-  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, shot: 0, under: -1, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', side: '', hide: [], detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, type: '', method: 'near', bend: [], plasmid: 0, capture: '', targets: '', acryl: 0 };
+  const g = { id, name, kind: 'dna', chosen: false, picked: false, others: [], turn: 0, flip: false, quad: null, free: false, angle: 0, tone: { channel: 'grey', flat: false, dark: false, black: 0, white: 1, gamma: 1, invert: false, auto: true }, shot: 0, under: -1, lanes: [], ladder: '', custom: '', unit: 'bp', notes: [], customName: '', noteColour: 'auto', title: '', side: '', hide: [], detail: '', auto: '', expect: '', done: false, rows: [], top: null, front: null, fitFrom: 0, fitTo: 0, type: '', method: 'near', bend: [], plasmid: 0, capture: '', targets: '', acryl: 0, unsure: false, two: 0, single: false, pair: 0, seen: [], away: [] };
   g.quad = quad ?? whole(g);
   setTone(g, true);
   setKind(g, g.tone.dark ? 'protein' : 'dna');
@@ -171,12 +172,13 @@ async function open(files) {
     } catch (e) { problems.push([{ none: 'pickNone', locked: 'pickLocked' }[e.code] ?? (e.code && e.code !== 'broken' ? 'badKind' : 'badFile'), { name: file.name }]); }
   }
   if (done.length) {
-    step = 'crop'; zoom = 1; remembered(old);
+    step = 'photo'; home = false; zoom = 1; lanePick = null; remembered(old);
     const flat = snapshot(), turned = fresh.map(findGel).at(-1);
     if (first) S.fig = cleanFig(recall('fig-' + fresh[0].kind), S.fig);
-    remembered(flat);
+    const found = fresh.map((g) => { now = g.id; const m = ready(g); return m?.[0] === 'lanesTurned' ? m : null; }).find(Boolean);
+    now = fresh[0].id; remembered(flat);
     if (turned !== null) done.push(Math.abs(turned) < 0.05 ? ['framed'] : ['framedTurned', { deg: num(turned, 1) }]);
-    if (recall('guide', true)) { now = fresh[0].id; go('check'); if (problems.length) say(...problems[0]); return; }
+    if (found) done.push(found);
   }
   render();
   say(...(problems[0] ?? done.at(-1) ?? [null]));
@@ -213,13 +215,15 @@ async function unpack(p) {
     ids.set(f.id, g);
   }
   for (const g of p.state.gels) fresh.push(tidy(g, ids.get(g.id)));
+  for (const g of fresh.filter((k) => k.pair)) { const both = fresh.filter((k) => k.pair === g.pair); if (both.length === 2) for (const k of both) k.pair = -both[0].id; } // numbers of this session
+  for (const g of fresh) g.pair = Math.max(0, -g.pair);
   return fresh;
 }
 async function openProject(text, name) {
   try {
     const p = JSON.parse(text), fresh = await unpack(p);
-    S = { gels: fresh, fig: cleanFig(p.state.fig, S.fig) };
-    past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'figure' : 'crop'; safe = snapshot();
+    const own = p.state.caption; S = { gels: fresh, fig: cleanFig(p.state.fig, S.fig), caption: typeof own?.auto === 'string' && typeof own.text === 'string' ? { auto: own.auto, text: own.text } : null };
+    past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'paper' : 'photo'; home = false; lanePick = null; for (const g of S.gels) ready(g); safe = snapshot();
     render();
     say('opened', { name }); keepRecent(name, text);
   } catch { render(); say('badProject', { name }); }
@@ -227,7 +231,7 @@ async function openProject(text, name) {
 // A project file can come from someone else: only known fields of the right type are taken over.
 const pick = (from, like) => Object.fromEntries(Object.entries(like).filter(([k, v]) => from?.[k] !== undefined && typeof from[k] === typeof v && (typeof v !== 'number' || Number.isFinite(from[k]))).map(([k]) => [k, from[k]]));
 function tidy(g, own) {
-  const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined, others: undefined, rows: undefined, top: undefined, front: undefined, hide: undefined, bend: undefined }), id: own.id };
+  const nr = (v, f = 0) => (Number.isFinite(v) ? v : f), out = { ...own, ...pick(g, { ...own, id: undefined, quad: undefined, lanes: undefined, notes: undefined, tone: undefined, others: undefined, rows: undefined, top: undefined, front: undefined, hide: undefined, bend: undefined, seen: undefined, away: undefined }), id: own.id };
   out.kind = g.kind === 'protein' ? 'protein' : 'dna';
   if (TYPES[out.type] !== out.kind) out.type = '';
   const last = photos.get(own.id)?.more?.length ?? 0; out.shot = Calc.clamp(Math.round(out.shot), 0, last); out.under = Calc.clamp(Math.round(out.under), -1, last);
@@ -243,7 +247,10 @@ function tidy(g, own) {
   for (const k of ['top', 'front']) out[k] = Number.isFinite(g[k]) ? g[k] : null;
   const q = Array.isArray(g.quad) && g.quad.length === 4 ? g.quad.map((p) => [nr(p?.[0]), nr(p?.[1])]) : null;
   out.quad = q && Calc.convex(q) ? q : whole(out);
-  out.lanes = (Array.isArray(g.lanes) ? g.lanes : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), 0, 1), name: String(l.name ?? ''), show: l.show !== false, role: ROLES.includes(l.role) ? l.role : '', expect: String(l.expect ?? ''), group: String(l.group ?? ''), vals: out.rows.map((_, i) => String(l.vals?.[i] ?? '')), ladder: !!l.ladder, key: typeof l.key === 'string' && (l.key === 'custom' || Object.hasOwn(Ladders, l.key)) ? l.key : '', marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => ({ y: Calc.clamp(nr(m.y), 0, 1), ...(m.size > 0 ? { size: Number(m.size) } : {}), ...(typeof m.form === 'string' && /^(sc|lin|oc|\d\dS)$/.test(m.form) ? { form: m.form } : {}) })) }));
+  const ys = (list) => (Array.isArray(list) ? list : []).filter((y) => Number.isFinite(y)).slice(0, 60), few = (l) => Object.fromEntries(['not', 'more'].map((k) => [k, ys(l[k])]).filter(([, v]) => v.length));
+  const lanesFrom = (list, a, b) => (Array.isArray(list) ? list : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), a, b), name: String(l.name ?? ''), show: l.show !== false, role: ROLES.includes(l.role) ? l.role : '', expect: String(l.expect ?? ''), group: String(l.group ?? ''), vals: out.rows.map((_, i) => String(l.vals?.[i] ?? '')), ladder: !!l.ladder, key: typeof l.key === 'string' && (l.key === 'custom' || Object.hasOwn(Ladders, l.key)) ? l.key : '', marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => ({ y: Calc.clamp(nr(m.y), 0, 1), ...(m.size > 0 ? { size: Number(m.size) } : {}), ...(typeof m.form === 'string' && /^(sc|lin|oc|\d\dS)$/.test(m.form) ? { form: m.form } : {}) })), ...few(l), ...(Array.isArray(l.off) && l.off.length ? { off: l.off.filter((m) => Number.isFinite(m?.y)).slice(0, 60).map((m) => ({ y: m.y, ...(m.size > 0 ? { size: Number(m.size) } : {}) })) } : {}) }));
+  out.lanes = lanesFrom(g.lanes, 0, 1); out.away = lanesFrom(g.away, -9, 9); out.seen = (Array.isArray(g.seen) ? g.seen : []).filter((k) => typeof k === 'string').slice(-100).map((k) => k.slice(0, 2000));
+  const loose = Array.isArray(g.loose) && g.loose.length === 4 ? g.loose.map((p) => [nr(p?.[0]), nr(p?.[1])]) : null; if (loose && Calc.convex(loose) && String(g.tightened) === String(g.quad)) { out.loose = loose; out.tightened = out.quad; out.mine = g.mine === true; }
   out.notes = (Array.isArray(g.notes) ? g.notes : []).slice(0, 100).filter((n) => PENS.includes(n.kind)).map((n) => ({ kind: n.kind, ...(n.about ? { about: String(n.about) } : {}), x: nr(n.x), y: nr(n.y), x2: nr(n.x2, n.x), y2: nr(n.y2, n.y), text: String(n.text ?? '') }));
   if (!COLOURS[out.noteColour] && out.noteColour !== 'auto') out.noteColour = 'auto';
   return out;
@@ -256,44 +263,57 @@ function moveFrame(g, quad, was = g.quad) {
   g.quad = quad;
   for (const k of ['top', 'front']) if (g[k] !== null) g[k] = move(0.5, g[k])[1];
   g.bend = g.bend.map((p) => { const [x, y] = move(p.x, p.y); return { x, y }; });
-  g.lanes = g.lanes.map((l) => ({ ...l, x: move(l.x, 0.5)[0], marks: l.marks.map((m) => ({ ...m, y: move(l.x, m.y)[1] })).filter((m) => m.y >= 0 && m.y <= 1) })).filter((l) => l.x > 0 && l.x < 1);
+  // What falls outside is kept beside the gel (away, and off for bands), so that it is back when the frame gets wider.
+  const moved = [...g.lanes, ...g.away ?? []].map((l) => {
+    const all = [...l.marks, ...l.off ?? []].map((m) => ({ ...m, y: move(l.x, m.y)[1] })), inside = (m) => m.y >= 0 && m.y <= 1, k = { ...l, x: move(l.x, 0.5)[0], marks: all.filter(inside) }, off = all.filter((m) => !inside(m));
+    if (off.length) k.off = off; else delete k.off;
+    for (const f of ['not', 'more']) if (l[f]) k[f] = l[f].map((y) => move(l.x, y)[1]);
+    return k;
+  }), here = (l) => l.x > 0 && l.x < 1, back = moved.slice(g.lanes.length).filter(here);
+  g.lanes = moved.slice(0, g.lanes.length).filter(here); g.away = moved.filter((l) => !here(l));
+  for (const l of back) { const at = g.lanes.findIndex((k) => k.x > l.x); g.lanes.splice(at < 0 ? g.lanes.length : at, 0, l); }
   g.notes = g.notes.map((n) => { const [x, y] = move(n.x, n.y), [x2, y2] = move(n.x2, n.y2); return { ...n, x, y, x2, y2 }; });
 }
-// The frame as small as the lanes, the bands and the user's own marks allow.
-function tighten(g) {
-  if (!g.lanes.length && !findLanes(g, null)) return false;
-  const own = JSON.stringify(g.lanes) !== g.auto, w = wellsOf(g), to = Calc.project(g.quad), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder).map((k) => k.x));
-  const ys = [...g.lanes.flatMap((k) => k.marks.map((m) => m.y)), ...g.notes.flatMap((k) => [k.y, k.y2])], xs = g.notes.flatMap((k) => [k.x, k.x2]);
-  const [L, T, R, B] = [Math.min(l, ...xs), Math.min(t, ...ys.map((y) => y - 0.02)), Math.max(r, ...xs), Math.max(b, ...ys.map((y) => y + 0.02))].map((v) => Calc.clamp(v, 0, 1));
-  moveFrame(g, [to(L, T), to(R, T), to(R, B), to(L, B)]);
-  setTone(g);
-  if (!own) g.auto = JSON.stringify(g.lanes);
+// The frame as small as the lanes, the bands and the user's own marks allow. Two rows keep the same width, and the line between them stays where it is.
+function tighten(gelNow) {
+  const rows = rowsOfGel(gelNow); if (rows.some((g) => !g.lanes.length && !findLanes(g, null))) return false;
+  const each = rows.map(tightBox), L = Math.min(...each.map((k) => k[0])), R = Math.max(...each.map((k) => k[2]));
+  rows.forEach((g, i) => { const own = JSON.stringify(g.lanes) !== g.auto, to = Calc.project(g.quad), T = i ? 0 : each[i][1], B = i < rows.length - 1 ? 1 : each[i][3]; moveFrame(g, [to(L, T), to(R, T), to(R, B), to(L, B)]); if (!own) g.auto = JSON.stringify(g.lanes); });
+  setTone(gelNow); if (rows.length > 1) for (const k of rows) k.tone = { ...gelNow.tone };
   return true;
 }
+function tightBox(g) {
+  const w = wellsOf(g), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder).map((k) => k.x));
+  const ys = [...g.lanes.flatMap((k) => k.marks.map((m) => m.y)), ...g.notes.flatMap((k) => [k.y, k.y2])], xs = g.notes.flatMap((k) => [k.x, k.x2]);
+  return [Math.min(l, ...xs), Math.min(t, ...ys.map((y) => y - 0.02)), Math.max(r, ...xs), Math.max(b, ...ys.map((y) => y + 0.02))].map((v) => Calc.clamp(v, 0, 1));
+}
 const slope = (q) => Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) * 180 / Math.PI;
-function rotateTo(g, deg) { const q = Calc.turnPoints(g.quad, deg - slope(g.quad), Calc.middle(g.quad)); moveFrame(g, q); }
-// Turning by hand always starts from the frame at the start of the movement, so turning back brings every lane back.
+// Turning by hand always starts from the frame at the start of the movement, so turning back brings every lane back. The lanes turn along, and so does the frame from before the crop.
 const atStart = (g) => JSON.parse(held).gels.find((k) => k.id === g.id);
-function turnTo(g, deg) { const { quad, lanes, notes } = atStart(g); Object.assign(g, { quad, lanes, notes }); rotateTo(g, -Calc.clamp(Math.round(deg * 10) / 10, -45, 45)); }
-function turned(g) { // lanes nobody has changed are found again; own work turns along
-  const { lanes, auto } = atStart(g), own = JSON.stringify(lanes) !== auto;
+function turnTo(g, deg) {
+  const { rows } = unitOf(g); for (const k of rows) { const was = atStart(k); for (const f of ['quad', 'lanes', 'notes', 'away', 'top', 'front', 'bend', 'loose', 'tightened']) k[f] = was[f]; }
+  const { quad } = unitOf(g), mid = Calc.middle(quad), by = -Calc.clamp(Math.round(deg * 10) / 10, -45, 45) - slope(quad);
+  for (const k of rows) { const loose = hasLoose(k), now_ = Calc.turnPoints(k.quad, by, mid); moveFrame(k, now_); if (loose) { k.loose = Calc.turnPoints(k.loose, by, mid); k.tightened = k.quad; } }
+}
+function turned(g) { // after a large turn, lanes that nobody has changed are found again
+  const { lanes, auto, quad } = atStart(g), own = JSON.stringify(lanes) !== auto || g.pair, far = Math.abs(slope(g.quad) - slope(quad)) > 1;
   setTone(g);
-  if (lanes.length && !own) { g.lanes = []; findLanes(g, null); }
+  if (lanes.length && !own && far) { if (hasLoose(g) && !g.mine) { g.loose = null; g.lanes = []; findLanes(g, null); settle(g); } else { g.lanes = []; findLanes(g, null); } }
   letGo();
-  if (lanes.length && own) say('turnedOwn');
+  if (lanes.length && own && far) say('turnedOwn');
 }
 function quarter(g, n, flip = false) {
   // Turning starts again with the whole photo if the frame was not changed, and else takes the frame along.
   const v = viewOf(g), W = v.w, H = v.h, q = g.quad;
-  if (flip) { g.quad = [q[1], q[0], q[3], q[2]].map(([x, y]) => [W - x, y]); g.flip = !g.flip; for (const l of [...g.lanes, ...g.bend]) l.x = 1 - l.x; g.lanes.reverse(); for (const k of g.notes) { k.x = 1 - k.x; k.x2 = 1 - k.x2; } return; }
+  if (flip) { g.quad = [q[1], q[0], q[3], q[2]].map(([x, y]) => [W - x, y]); g.flip = !g.flip; for (const l of [...g.lanes, ...g.away ?? [], ...g.bend]) l.x = 1 - l.x; if (g.loose) { const loose = hasLoose(g) || String(g.tightened) === String(q); g.loose = [g.loose[1], g.loose[0], g.loose[3], g.loose[2]].map(([x, y]) => [W - x, y]); g.tightened = loose ? g.quad : null; } g.lanes.reverse(); for (const k of g.notes) { k.x = 1 - k.x; k.x2 = 1 - k.x2; } return; }
   if (n === 1) { const p = q.map(([x, y]) => [H - y, x]); g.quad = [p[3], p[0], p[1], p[2]]; } else { const p = q.map(([x, y]) => [y, W - x]); g.quad = [p[1], p[2], p[3], p[0]]; }
   g.turn = (g.turn + (n === 1 ? 1 : 3) + 4) % 4;
-  g.lanes = []; g.notes = []; g.upside = false; g.top = g.front = null; g.bend = [];
+  g.lanes = []; g.away = []; g.loose = null; g.notes = []; g.upside = false; g.top = g.front = null; g.bend = [];
 }
 
 // ---------- lanes, ladder, bands ----------
 const natural = (g) => [...g.lanes].sort((a, b) => a.x - b.x);
-const numberOf = (g, l) => natural(g).indexOf(l) + 1;
+const numberOf = (g, l) => offsetOf(g) + natural(g).indexOf(l) + 1; // the lanes of a second row count on
 const ladderOf = (g, l) => l?.key || g.ladder; // a lane can have another ladder than the rest of the gel
 const sizesOf = (g, l) => (ladderOf(g, l) === 'custom' ? [...new Set(sizeList(g.custom))].sort((a, b) => b - a) : Ladders[ladderOf(g, l)]?.sizes ?? []);
 const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? g.customName || t('customLadder') : Ladders[ladderOf(g, l)]?.name ?? '');
@@ -339,17 +359,17 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
   if (later) waits = xs.other ?? null;
   else if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
-  g.auto = JSON.stringify(g.lanes); g.unsure = unsure; // only a warning, the lanes stay
+  g.away = []; g.auto = JSON.stringify(g.lanes); g.unsure = unsure; // only a warning, the lanes stay
   return xs.length;
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
 function splitRows(g) {
-  const at = secondRow(g) || g.two, to = Calc.project(g.quad), copy = (id, top, bottom) => {
+  const at = secondRow(g) || g.two || 0.5, to = Calc.project(g.quad), copy = (id, top, bottom) => {
     const k = { ...JSON.parse(JSON.stringify(g)), id };
     moveFrame(k, [to(0, top), to(1, top), to(1, bottom), to(0, bottom)]);
-    Object.assign(k, { notes: k.notes.filter((n) => n.y >= 0 && n.y <= 1), others: [], two: 0, top: null, front: null });
+    Object.assign(k, { notes: k.notes.filter((n) => n.y >= 0 && n.y <= 1), others: [], two: 0, single: true, loose: null, seen: [], away: [], top: null, front: null });
     setTone(k);
-    k.lanes = k.lanes.map((l) => ({ ...l, name: '', expect: '', group: '', vals: [], ladder: false, key: '', marks: [] })); // one comb made both rows, so the lanes of the whole gel hold for each
+    k.lanes = k.lanes.map(({ not, more, off, ...l }) => ({ ...l, name: '', expect: '', group: '', vals: [], ladder: false, key: '', marks: [] })); // one comb made both rows, so the lanes of the whole gel hold for each
     guessLadder(k, null, true);
     k.auto = JSON.stringify(k.lanes);
     return k;
@@ -368,6 +388,7 @@ function splitRows(g) {
     }
     for (const k of pair) k.auto = JSON.stringify(k.lanes);
   }
+  loosen(g); a.pair = b.pair = g.id;
   S.gels.splice(S.gels.indexOf(g), 1, ...pair);
   now = g.id;
 }
@@ -388,7 +409,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   else if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - Math.max(r.score, blue ? fit(profiles, ['dna'])[0].score : 0) >= Calc.K.upside; /* the gel must fit badly this way up, by any ladder */ surelyOver = g.upside && over.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
   g.others = r.others;
-  g.two = kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0; // a protein gel has one row
+  g.two = !g.single && kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0; // a protein gel has one row
   const rows = g.two ? Calc.twoRows(profiles, laddersFor('dna'), Calc.CURVE.dna, g.two) : [];
   if (g.tone.dark && !g.chosen && !g.picked && !rows.some(Boolean)) g.two = 0; // dark bands are mostly a protein gel or a blot, so there a DNA ladder must confirm it
   if (g.two && !g.picked) { // ladder lanes, but no sizes: those differ per row
@@ -427,13 +448,13 @@ function shift(g, by) { // moves the values along the bands that were found
 }
 const laddersOf = (g) => g.lanes.filter((l) => l.ladder && l.marks.filter((m) => m.size).length > 1);
 // The kinds of ladder with sizes in this gel, from left to right. With more than one they are called M1, M2 and so on.
-const ladderSets = (g) => { const sets = new Map(); for (const l of natural(g).filter((k) => k.ladder)) { const key = ladderOf(g, l), set = sets.get(key) ?? { key, name: ladderName(g, l), lanes: [] }; set.lanes.push(l); sets.set(key, set); } const list = [...sets.values()]; list.forEach((s, i) => { s.mark = list.length > 1 ? `M${i + 1}` : 'M'; }); return list; };
+const ladderSets = (g) => { const sets = new Map(); for (const k of rowsOfGel(g)) for (const l of natural(k).filter((m) => m.ladder)) { const name = ladderName(k, l), key = `${ladderOf(k, l)} ${name}`, set = sets.get(key) ?? { key: ladderOf(k, l), name, lanes: [] }; if (k === g) set.lanes.push(l); sets.set(key, set); } const list = [...sets.values()]; list.forEach((s, i) => { s.mark = list.length > 1 ? `M${i + 1}` : 'M'; }); return list.filter((s) => s.lanes.length); };
 const show = (g, size) => (g.unit === 'kb' ? num(size / 1000, size < 10000 ? 2 : 1) : num(size, size < 10 ? 1 : 0));
 
 // ---------- what is in each lane ----------
 // The name the user typed, else what the lane holds. Samples without a name are counted from left to right.
 function labelOf(g, l) {
-  const role = roleOf(l), count = g.lanes.filter((k) => k.show && roleOf(k) === 'sample');
+  const role = roleOf(l), count = rowsOfGel(g).flatMap((k) => k.lanes).filter((k) => k.show && roleOf(k) === 'sample');
   if (role === 'ladder' && (!l.name || l.name === 'M')) return ladderSets(g).find((s) => s.lanes.includes(l)).mark;
   return l.name || (['neg', 'pos', 'uncut', 'empty'].includes(role) ? t('short_' + role) : String(role === 'sample' && l.show ? count.indexOf(l) + 1 : numberOf(g, l)));
 }
@@ -460,7 +481,12 @@ function bandsIn(g, l, weak = false) {
 // known: the user has said what is in the lanes, so the controls can be judged too.
 const measured = (g) => kept(`trouble ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.lanes.map((l) => l.x)}`, () => { const w = wellsOf(g); return new Map(Trouble.measure(baseOf(g), g.tone.dark, g.lanes.map((l) => l.x), Calc.borders, w.sure && w.top < 0.3 ? w.top : 0).map((m, i) => [g.lanes[i].x, m])); });
 // Judged in the frame from before the crop, so that cropping changes nothing about it.
-const wideOf = (g) => { if (!g.loose || String(g.tightened) !== String(g.quad)) return g; const k = JSON.parse(JSON.stringify(g)); moveFrame(k, g.loose); return k.lanes.length === g.lanes.length ? k : g; };
+let wideWas = [];
+function wideOf(g) {
+  if (!hasLoose(g)) return g;
+  const key = JSON.stringify(g), had = wideWas.find((w) => w[0] === key); if (had) return had[1] ?? g;
+  const k = JSON.parse(key); moveFrame(k, g.loose); const same = k.lanes.length === g.lanes.length; wideWas = [[key, same ? k : null], ...wideWas].slice(0, 6); return same ? k : g;
+}
 function remarks(gelNow, known = true) {
   const g = wideOf(gelNow);
   const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), hoped = [...new Set([...sizeList(g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)), ...g.lanes.flatMap((l) => wantsOf(g, l))])], sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
@@ -523,17 +549,17 @@ function figureOf(most, list = S.gels, special = {}) {
     const image = composed(g, most), pieces = Calc.pieces(g.lanes), shown = pieces.flatMap((p) => p.lanes), withMarks = laddersOf(g), light = lightOnDark(g);
     const lanes = new Map(shown.map((l) => [l, { i: g.lanes.indexOf(l), x: l.x, text: labelOf(g, l), sizes: l.ladder ? [] : l.marks.map((m) => ({ y: m.y, half: 0.008, text: sizeText(g, l, m) })) }]));
     return {
-      id: `gel${g.id}`, image: image.url, ratio: image.ratio, pieces: pieces.map((p) => ({ a: p.a, b: p.b, lanes: p.lanes.map((l) => lanes.get(l)) })), unit: g.unit, title: g.title, notes: special.whole ? g.notes.filter((n) => n.kind !== 'zoom') : g.notes, light, aside: asideOf(g), strips: special.whole ? [] : stripsOf(g), label: g.side,
+      id: `gel${g.id}`, under: rowsOfGel(g)[0] !== g && list.includes(rowsOfGel(g)[0]), image: image.url, ratio: image.ratio, pieces: pieces.map((p) => ({ a: p.a, b: p.b, lanes: p.lanes.map((l) => lanes.get(l)) })), unit: g.unit, title: g.title, notes: special.whole ? g.notes.filter((n) => n.kind !== 'zoom') : g.notes, light, aside: asideOf(g), strips: special.whole ? [] : stripsOf(g), label: g.side,
       colour: COLOURS[g.noteColour] ?? (light ? '#fff' : '#000'),
       ladders: columnsOf(g, shown, withMarks), ...rowsOf(g, shown),
     };
   });
   const { width, cols, font, labelAngle, letters, frame, sizes, face, glass: clear } = S.fig;
-  return Figure.build(gels, { width, cols, font, angle: labelAngle, letters: letters && gels.length > 1, frame, sizes, face, clear, ...special }, measure);
+  return Figure.build(gels, { width, cols, font, angle: labelAngle, letters: letters && several() && list.length > 1, frame, sizes, face, clear, ...special }, measure);
 }
 function photoDpi() { // the lowest resolution of the photos at the size they have in the figure
-  const cols = Math.min(S.fig.cols, S.gels.length), each = (S.fig.width - (cols - 1) * 6) / cols;
-  return Math.round(Math.min(...S.gels.map((g) => Calc.frameSize(g.quad)[0] * Calc.pieces(g.lanes).reduce((s, p) => s + p.b - p.a, 0) / (each * 0.9 / 25.4))));
+  const { info } = figureOf(64, S.gels, { edit: true });
+  return Math.round(Math.min(...S.gels.map((g, i) => Calc.frameSize(g.quad)[0] * Calc.pieces(g.lanes).reduce((s, p) => s + p.b - p.a, 0) / (info[i].pic[2] / 25.4))));
 }
 async function drawn(list, clear = S.fig.glass) { // the figure as pixels
   const f = figureOf(6000, list, { clear }), k = S.fig.dpi / 25.4;
@@ -553,15 +579,25 @@ async function saveFigure(kind) {
     if (kind === 'png') download(name, await pngOf(c), 'image/png');
     else download(name, Tiff.write(c.getContext('2d').getImageData(0, 0, c.width, c.height).data, c.width, c.height, S.fig.dpi), 'image/tiff');
   }
-  if (step === 'verify') $('saveReport').onclick(); // the list of edits belongs with the figure
+  if (step === 'paper' && kind !== 'docx') $('saveReport').onclick(); // the list of edits belongs with the figure
   safe = snapshot();
   say('saved', { name });
 }
 function captionText(list = S.gels) {
-  const parts = list.map((g, i) => {
-    const signs = new Map(g.notes.filter((n) => n.kind === 'mark' && n.about).map((n) => [n.text, n.about])), pieces = Calc.pieces(g.lanes), bits = [], tone = g.tone;
-    const head = [list.length > 1 && S.fig.letters ? `(${String.fromCharCode(65 + i)})` : '', Figure.plain([g.title, g.side, g.detail].filter(Boolean).join(', '))].filter(Boolean).join(' ');
-    if (head) bits.push(head + '.');
+  const firsts = list.filter((g) => !list.includes(rowsOfGel(g)[0]) || rowsOfGel(g)[0] === g), letters = firsts.length > 1 && S.fig.letters;
+  return firsts.map((first) => {
+    const rows = rowsOfGel(first).filter((k) => list.includes(k)), out = [], head = [letters ? `(${letterOf(first)})` : '', Figure.plain([first.title, first.side, first.detail].filter(Boolean).join(', '))].filter(Boolean).join(' ');
+    if (head) out.push(head + '.');
+    if (rows.length > 1) out.push(t('cap_rows'));
+    for (const g of rows) for (const bit of captionBits(g)) if (!out.includes(bit)) out.push(bit);
+    const hidden = rows.flatMap((g) => natural(g).filter((l) => !l.show).map((l) => numberOf(g, l))), away = awayText(first);
+    if (hidden.length) out.push(t('cap_hidden', { list: hidden.join(', ') }));
+    if (away) out.push(t('cap_away', { list: away }));
+    return out.join(' ');
+  }).join('\n');
+}
+function captionBits(g) {
+  const signs = new Map(g.notes.filter((n) => n.kind === 'mark' && n.about).map((n) => [n.text, n.about])), pieces = Calc.pieces(g.lanes), bits = [], tone = g.tone;
     const sets = ladderSets(g).filter((s) => s.lanes.some((l) => laddersOf(g).includes(l)));
     if (sets.length) bits.push(sets.map((s) => t('cap_ladder', { mark: s.mark, name: s.name, unit: g.unit })).join('; ') + '.');
     const kinds = ['neg', 'pos'].filter((r) => pieces.some((p) => p.lanes.some((l) => roleOf(l) === r && !l.name)));
@@ -576,9 +612,7 @@ function captionText(list = S.gels) {
     if (tone.flat) bits.push(t('cap_flat'));
     if (tone.gamma !== 1) bits.push(t('cap_gamma', { v: num(tone.gamma, 2) })); else if (tone.black > 0 || tone.white < 1) bits.push(t('cap_linear'));
     if (tone.invert) bits.push(t('cap_invert'));
-    return bits.join(' ');
-  });
-  return parts.join('\n');
+  return bits;
 }
 const percent = (x) => num(x * 100, x < 0.01 ? 2 : 1);
 function reportText(l = lang) {
@@ -613,33 +647,32 @@ function reportText(l = lang) {
 // ---------- drawing the screen ----------
 const svg = (tag, props, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) e.setAttribute(k, v); e.append(...kids); return e; };
 const options = (id, list, value) => { $(id).replaceChildren(...list.map(([v, text]) => el('option', { value: v }, text))); $(id).value = value; };
+const PANELS = { photo: photoPanel, gel: lanePanel, paper: paperPanel, crop: cropPanel, light: lightPanel, lanes: lanesPanel, fill: fillPanel, bands: bandsPanel, compare: comparePanel, notes: notesPanel, remarks: remarksPanel, figure: figurePanel, gels: renderRack };
 function render() {
-  const g = gel();
-  $('start').hidden = !!g; $('work').hidden = $('history').hidden = !g; $('clear').disabled = !g;
+  const g = gel(), start = !g || home;
+  $('start').hidden = !start; $('work').hidden = start; $('history').hidden = !g; $('clear').disabled = !g;
   $('status').textContent = message?.[0] ? t(...message) : '';
   $('sources').replaceChildren(...TEXT[lang].sources.map(([name, url]) => el('li', {}, el('a', { href: url, target: '_blank', rel: 'noreferrer' }, name))));
-  if (!g) { drawStart(); layoutPanel(); recentPanel(); if (tourAt >= 0) endTour(); return; }
-  document.body.dataset.kind = g.kind;
+  document.body.dataset.step = start ? 'start' : step; if (g) { document.body.dataset.kind = g.kind; document.body.dataset.gel = lightOnDark(g) ? 'dark' : 'light'; }
+  barPanel(); if (!$('tools').hidden) toolPanel();
+  $('shortcuts').replaceChildren(...TEXT[lang].shortcuts.map(([k, what]) => el('tr', {}, el('td', {}, el('b', {}, k)), el('td', {}, what))));
+  if (start) { layoutPanel(); recentPanel(); if (!g && tourAt >= 0) endTour(); return; }
   $('undo').disabled = !past.length; $('redo').disabled = !future.length;
-  renderRack();
-  $('steps').replaceChildren(...(guided() ? GUIDE : STEPS).map((s, i) => { const b = el('button', { type: 'button', id: 'step-' + s, onclick: () => go(s) }, guided() ? `${i + 1}  ${t(s)}` : t(s)); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', s === step); return b; }));
+  const main = MAIN.includes(step);
+  $('gelView').hidden = step !== 'gel'; $('paperView').hidden = step !== 'paper'; $('stage').hidden = step === 'gel' || step === 'paper'; $('toolRow').hidden = main; $('toolBack').hidden = main;
   document.querySelectorAll('#panel [data-step]').forEach((e) => { e.hidden = !e.dataset.step.split(' ').includes(step); });
-  $('mode').textContent = t(guided() ? 'modeAll' : 'modeGuide');
-  const tabs = $('steps'), tab = $('step-' + step);
-  tabs.scrollLeft = tab.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - tab.offsetWidth) / 2;
-  $('tip').textContent = t('tip_' + step);
+  const tip = main ? '' : TEXT[lang]['tip_' + step] ?? '';
+  $('tip').textContent = tip; $('tip').hidden = !tip;
   $('before').hidden = step === 'crop' || view() === 'figure';
   $('before').setAttribute('aria-pressed', before);
   $('full').title = t('full'); $('full').setAttribute('aria-label', t('full'));
   $('split').hidden = !before || $('before').hidden; $('split').setAttribute('aria-label', t('split')); $('split').title = t('split');
-  $('shortcuts').replaceChildren(...TEXT[lang].shortcuts.map(([k, what]) => el('tr', {}, el('td', {}, el('b', {}, k)), el('td', {}, what))));
   $('zoomIn').hidden = $('zoomOut').hidden = $('zoomFit').hidden = view() === 'figure';
-  const list = guided() ? GUIDE : STEPS, i = list.indexOf(step), other = step === 'fill' && S.gels.find((k) => k !== g && !k.done);
-  $('next').hidden = i === list.length - 1;
-  if (i < list.length - 1) $('next').textContent = step === 'check' ? t('checkRight') : other ? t('nextGel', { name: String.fromCharCode(65 + S.gels.indexOf(other)) }) : t('nextStep', { step: t(list[i + 1]).toLowerCase() });
-  ({ crop: cropPanel, light: lightPanel, lanes: lanesPanel, bands: bandsPanel, compare: comparePanel, notes: notesPanel, figure: figurePanel, check: checkPanel, fill: fillPanel, verify: verifyPanel })[step](g);
-  if (['lanes', 'fill', 'notes', 'figure', 'verify'].includes(step)) signPanel();
-  whyPanel();
+  PANELS[step](g);
+  if (step === 'photo' || step === 'gel') leftPanel();
+  if (step === 'paper') paperSee();
+  if (['lanes', 'fill', 'notes', 'figure'].includes(step)) signPanel();
+  whyPanel(); showPart();
   drawStage();
 }
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
@@ -656,35 +689,35 @@ function prepare(g) { // finds the lanes and the ladder of a new gel, and gives 
   }
   return n ? [over ? 'lanesTurned' : g.two ? 'twoRows' : foundText(g), { n }] : ['lanesNone'];
 }
-function go(s) {
-  step = s; before = false; zoom = 1; aim = null; chosen = null; many.clear(); hideLens();
-  const g = gel();
-  if (g && s !== 'crop' && g.loose && String(g.tightened) === String(g.quad) && s === 'check') { const old = snapshot(); moveFrame(g, g.loose); setTone(g); g.loose = null; remembered(old); } // the wells back in sight
-  if (['lanes', 'bands', 'compare', ...GUIDE].includes(s) && g && !g.lanes.length) {
-    const old = snapshot(), found = prepare(g);
-    remembered(old);
-    message = found;
-  } else message = null;
-  render();
+function go(s, only = '') {
+  step = s; part = only; home = false; before = false; zoom = 1; aim = null; chosen = null; many.clear(); hideLens(); adding = false; paperPen = ''; bandPick = null;
+  if (MAIN.includes(s)) cameFrom = s;
+  const g = gel(); message = null;
+  if (g && !g.lanes.length && !['photo', 'crop', 'light', 'gels'].includes(s)) {
+    const old = snapshot(), found = ready(g) ?? (s === 'paper' ? null : prepare(g));
+    tie(); remembered(old); message = found;
+  }
+  render(); toPart();
 }
 let carried = null; // the gel that is being dragged to another place in the figure
 function renderRack() {
-  $('thumbs').replaceChildren(...S.gels.map((g, i) => {
+  const list = units(), move = (from, to) => change(() => { const all = units().map(rowsOfGel); all.splice(to, 0, all.splice(from, 1)[0]); S.gels = all.flat(); }); // both rows of one gel move together
+  $('thumbs').replaceChildren(...list.map((g, i) => {
     const small = kept(`thumb ${JSON.stringify(g.tone)} ${flatKey(g, 160)}`, () => { const b = baseOf(g, 160); return toCanvas(document.createElement('canvas'), Calc.paint(b, g.tone), b.w, b.h).toDataURL(); });
-    const b = el('button', { type: 'button', className: 'thumb', onclick: () => { now = g.id; zoom = 1; if (guided()) go(g.done ? step : 'check'); else render(); } }, el('img', { src: small, alt: '' }), el('span', {}, `${String.fromCharCode(65 + i)}  ${Figure.plain(g.title) || g.name}`));
-    b.setAttribute('aria-current', g.id === now);
+    const b = el('button', { type: 'button', className: 'thumb', onclick: () => { now = g.id; lanePick = null; go(cameFrom); } }, el('img', { src: small, alt: '' }), el('span', {}, `${letterOf(g)}  ${Figure.plain(g.title) || g.name}`));
+    b.setAttribute('aria-current', rowsOfGel(g).includes(gel()));
     const row = el('div', { className: 'thumbRow' }, b);
-    if (S.gels.length > 1) {
+    if (list.length > 1) {
       row.draggable = true; row.title = t('gelDrag');
       row.ondragstart = (e) => { carried = g.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); };
       row.ondragend = () => { carried = null; };
       row.ondragover = (e) => { if (carried === null || carried === g.id) return; e.preventDefault(); row.classList.add('over'); };
       row.ondragleave = () => row.classList.remove('over');
-      row.ondrop = (e) => { if (carried === null) return; e.preventDefault(); row.classList.remove('over'); const from = S.gels.findIndex((k) => k.id === carried); change(() => { S.gels.splice(i, 0, S.gels.splice(from, 1)[0]); }); };
+      row.ondrop = (e) => { if (carried === null) return; e.preventDefault(); row.classList.remove('over'); move(units().findIndex((k) => k.id === carried), i); };
     }
     const tools = el('div', { className: 'row' });
-    if (i) tools.append(button('↑', t('gelEarlier', { name: g.name }), () => change(() => { S.gels.splice(i - 1, 0, S.gels.splice(i, 1)[0]); })));
-    tools.append(button('×', t('removeGel', { name: g.name }), () => change(() => { S.gels = S.gels.filter((x) => x.id !== g.id); if (now === g.id) now = S.gels[0]?.id ?? null; })));
+    if (i) tools.append(button('↑', t('gelEarlier', { name: g.name }), () => move(i, i - 1)));
+    tools.append(button('×', t('removeGel', { name: g.name }), () => change(() => { const gone = rowsOfGel(g); S.gels = S.gels.filter((x) => !gone.includes(x)); if (!gel()) now = S.gels[0]?.id ?? null; lanePick = null; })));
     row.append(tools);
     return row;
   }));
@@ -693,7 +726,7 @@ const button = (text, label, onclick, className = 'small') => { const b = el('bu
 function cropPanel(g) {
   $('kindDna').checked = g.kind === 'dna'; $('kindProtein').checked = g.kind === 'protein';
   $('free').checked = g.free;
-  const a = Math.round(slope(g.quad) * 100) / 100;
+  const a = Math.round(slope(unitOf(g).quad) * 100) / 100;
   $('angle').value = -a; $('angleOut').value = (-a || 0).toFixed(1);
   $('angle').disabled = $('angleOut').disabled = g.free;
   shotsPanel(g);
@@ -715,16 +748,16 @@ function lightPanel(g) {
   $('warnings').replaceChildren(...(list.length ? list : [t('warnNone')]).map((x) => el('li', { className: list.length ? 'warn' : 'dim' }, x)));
   drawHistogram(base, tone);
 }
-function drawHistogram(base, { black, white, gamma, invert }) {
-  const c = $('histogram'), p = c.getContext('2d'), W = c.width, H = c.height, bins = new Float64Array(150), css = getComputedStyle(c), ink = (v) => { c.style.color = `var(${v})`; return css.color; };
+function drawHistogram(base, { black, white, gamma, invert }, c = $('histogram')) {
+  const p = c.getContext('2d'), W = c.width, H = c.height, bins = new Float64Array(150), css = getComputedStyle(c), ink = (v) => { c.style.color = `var(${v})`; return css.color; };
   c.setAttribute('aria-label', t('histogram'));
   for (const plane of base.planes) for (const v of Calc.sample(plane, 20000)) bins[Calc.clamp(Math.floor(v * 150), 0, 149)]++;
   const most = Math.log(1 + Math.max(...bins));
   p.clearRect(0, 0, W, H);
-  p.fillStyle = ink('--bars');
+  p.fillStyle = ink('--dim');
   bins.forEach((n, i) => { const h = Math.log(1 + n) / most * (H - 26); p.fillRect(i * W / 150, H - 22 - h, W / 150 - 0.6, h); });
   for (let x = 0; x < W; x += 2) { const v = Calc.clamp((x / W - black) / Math.max(1e-6, white - black), 0, 1) ** (1 / gamma), s = Math.round((invert ? 1 - v : v) * 255); p.fillStyle = `rgb(${s},${s},${s})`; p.fillRect(x, H - 16, 2, 16); }
-  p.strokeStyle = ink('--act'); p.lineWidth = 3;
+  p.strokeStyle = ink('--ink'); p.lineWidth = 3;
   for (const v of [black, white]) { p.beginPath(); p.moveTo(v * W, 0); p.lineTo(v * W, H); p.stroke(); }
 }
 function lanesPanel(g) {
@@ -747,17 +780,11 @@ function lanesPanel(g) {
   $('evenLanes').disabled = g.lanes.length < 3;
   $('allLanes').disabled = !g.lanes.length || (g.lanes.every((l) => l.show) && natural(g).every((l, i) => l === g.lanes[i]));
 }
-function checkPanel(g) {
-  lanesPanel(g); bandsPanel(g);
-  const seen = remarkList(g, false);
-  $('troubles').parentElement.hidden = !seen.length; $('troubles').replaceChildren(...seen);
-  $('ladderLanes').replaceChildren(...natural(g).map((l, i) => { const b = button(String(i + 1), t('ladderLane', { n: i + 1 }), () => { change(() => setRole(g, l, l.ladder ? '' : 'ladder')); $('ladderLanes').children[i]?.focus(); }); b.setAttribute('aria-pressed', l.ladder); return b; }));
-}
 function fillPanel(g) {
   perLanePanel(g); bulkPanel(g); calcPanel(g); layoutPanel();
   $('expect').value = g.expect; $('expectUnit').textContent = g.unit;
   $('roles').replaceChildren(...natural(g).map((l, i) => {
-    const n = i + 1, role = roleOf(l), pick = el('select', {}, ...['sample', 'neg', 'pos', 'own', ...(g.kind === 'dna' && !isRna(g) || role === 'uncut' ? ['uncut'] : []), 'empty', 'ladder'].map((r) => el('option', { value: r }, t('role_' + r)))), name = el('input', { type: 'text', value: l.name, placeholder: role === 'own' ? t('ownHint') : labelOf(g, l) });
+    const n = numberOf(g, l), role = roleOf(l), pick = el('select', {}, ...['sample', 'neg', 'pos', 'own', ...(g.kind === 'dna' && !isRna(g) || role === 'uncut' ? ['uncut'] : []), 'empty', 'ladder'].map((r) => el('option', { value: r }, t('role_' + r)))), name = el('input', { type: 'text', value: l.name, placeholder: role === 'own' ? t('ownHint') : labelOf(g, l) });
     pick.value = role; pick.setAttribute('aria-label', t('laneRole', { n })); name.setAttribute('aria-label', t('laneName', { n }));
     const at = (k, what) => $('roles').children[k]?.querySelector(what)?.focus();
     pick.onchange = () => { change(() => setRole(g, l, pick.value)); at(i, pick.value === 'own' ? 'input' : 'select'); };
@@ -768,15 +795,14 @@ function fillPanel(g) {
   }));
   assayPanels(g); namesPanel(g);
 }
-function verifyPanel(g) {
-  figurePanel(g); resultPanel(g); curvePanel(g); assayPanels(g);
-  const rows = S.gels.flatMap((k, i) => remarkList(k, true, S.gels.length > 1 ? String.fromCharCode(65 + i) + ': ' : ''));
+function remarksPanel(g) {
+  resultPanel(g); curvePanel(g); assayPanels(g); allowSave();
+  const rows = S.gels.flatMap((k) => remarkList(k, true, S.gels.length > 1 ? nameOf(k) + ': ' : ''));
   rows.push(el('li', { className: 'dim' }, t(S.gels.some((k) => k.lanes.some((l) => ['neg', 'pos'].includes(l.role))) ? 'see_limit' : 'see_noControls')));
   $('remarks').replaceChildren(...rows); nextPanel();
-  $('verified').checked = verified === snapshot();
-  allowSave();
 }
-function allowSave() { for (const id of ['savePng', 'saveTiff', 'saveSvg', 'savePdf', 'saveDocx', 'savePptx', 'savePptxSteps', 'saveXlsx', 'saveEln', 'copy', 'saveEach', 'saveAll']) $(id).disabled = step === 'verify' && !$('verified').checked; }
+// A figure can only be saved once everything the program found has been checked. The project can always be saved.
+function allowSave() { const no = leftChecks().length > 0; for (const id of ['savePng', 'saveTiff', 'saveSvg', 'savePdf', 'saveDocx', 'savePptx', 'savePptxSteps', 'saveXlsx', 'saveEln', 'copy', 'saveEach', 'saveAll']) { $(id).disabled = no; $(id).title = no ? t('goNext') : ''; } }
 function pasteNames(e, g, lanes, i) { // a list, one name per lane
   const list = (e.clipboardData?.getData('text') ?? '').replace(/\r/g, '').replace(/\n+$/, '').split(/[\n\t]/);
   if (list.length < 2) return;
@@ -786,6 +812,7 @@ function pasteNames(e, g, lanes, i) { // a list, one name per lane
 function bandsPanel(g) {
   curvePanel(g); sizingPanel(g); assayPanels(g); $('formsBox').hidden = !g.lanes.some((l) => formsOf(g, l).length);
   const sizes = sizesOf(g), ladders = g.lanes.filter((l) => l.ladder);
+  $('ladderLanes').replaceChildren(...natural(g).map((l, i) => { const n = numberOf(g, l), b = button(String(n), t('ladderLane', { n }), () => { change(() => setRole(g, l, l.ladder ? '' : 'ladder')); $('ladderLanes').children[i]?.focus(); }); b.setAttribute('aria-pressed', l.ladder); return b; }));
   options('ladder', ladderKinds(g), ladderValue(g, g.ladder));
   $('keepLadder').hidden = !g.picked || !['dna', 'protein'].includes(Ladders[g.ladder]?.kind) || recall('my-ladders', []).includes(g.ladder); // only on request: a wrong ladder in the list costs more names than a right one gains
   $('myLadders').replaceChildren(...['dna', 'protein'].map((kind) => el('fieldset', {}, el('legend', {}, t(kind === 'dna' ? 'kindDna' : 'kindProtein')), ...Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => {
@@ -839,19 +866,23 @@ function figurePanel(g) {
   $('gelTitle').value = g.title; $('detail').value = g.detail; $('detail').placeholder = t('detailExample_' + g.kind); $('capture').value = g.capture; $('capture').placeholder = t('captureExample');
   options('width', [...new Set([85, 120, 160, 174, f.width])].sort((a, b) => a - b).map((w) => [w, `${w} mm`]), f.width); options('cols', [1, 2, 3].map((n) => [n, n]), f.cols); options('font', [...new Set([5, 6, 7, 8, 9, 10, 12, f.font])].sort((a, b) => a - b).map((n) => [n, `${n} pt`]), f.font);
   options('labelAngle', [['auto', t('angleAuto')], ['0', t('angle0')], ['45', t('angle45')], ['90', t('angle90')]], f.labelAngle); options('dpi', [...new Set([150, 300, 600, f.dpi])].sort((a, b) => a - b).map((n) => [n, `${n} dpi`]), f.dpi);
-  $('cols').parentElement.hidden = $('letters').parentElement.hidden = S.gels.length < 2;
+  $('cols').parentElement.hidden = $('letters').parentElement.hidden = !several();
   $('letters').checked = f.letters; $('frame').checked = f.frame; $('sizes').checked = f.sizes;
-  if (!captionEdited) $('caption').value = captionText();
+  $('caption').value = captionNow();
   options('reportLang', [['nl', 'Nederlands'], ['en', 'English'], ['both', t('both')]], recall('report-lang', '') || lang);
   $('report').value = reportLangs().map(reportText).join('\n\n'); $('methods').value = reportLangs().map(methodsText).join('\n');
-  $('saveEach').hidden = S.gels.length < 2; lastPanel(g);
+  $('saveEach').hidden = !several(); lastPanel(g);
 }
 
 // ---------- the stage ----------
 function drawStage() {
   const g = gel();
-  if (!g) return;
-  const fig = view() === 'figure';
+  if (!g || home) return;
+  if (step === 'photo') return drawPhoto();
+  if (step === 'gel') return drawStrips();
+  if (step === 'paper') return drawPaper();
+  for (const k of ['width', 'height']) $('stage').style[k] = ''; for (const k of ['left', 'top', 'transform']) $('sheet').style[k] = '';
+  const fig = view() === 'figure'; $('paperFigure').replaceChildren(); sheetTurn = 0; // one figure at a time, so that every id is there once
   $('sheet').hidden = fig; $('figure').hidden = !fig;
   if (fig) {
     const f = figureOf(PREVIEW, S.gels, { edit: true }), have = photoDpi();
@@ -884,16 +915,14 @@ function drawStage() {
 const scale = () => $('photo').width / Math.max(1, $('sheet').clientWidth); // picture pixels per screen pixel
 function drawOverlay() {
   const g = gel(), o = $('overlay'), W = $('photo').width, H = $('photo').height, s = scale(), kids = [];
-  o.classList.toggle('grab', step === 'crop' || (view() === 'notes' && !CLICKED.includes(pen)));
+  o.classList.toggle('grab', view() === 'crop' || (view() === 'notes' && !CLICKED.includes(pen)));
   o.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const handle = (id, x, y, label, r = 7) => { const h = svg('circle', { cx: x, cy: y, r: r * s, class: 'handle', 'data-h': id, tabindex: 0, role: 'button', 'aria-label': label }); return h; };
-  if (step === 'crop') {
-    const k = W / viewOf(g).w, q = g.quad.map(([x, y]) => [x * k, y * k]), line = q.map((p) => p.join(',')).join(' ');
-    kids.push(svg('path', { d: `M0 0H${W}V${H}H0Z M${q.map((p) => p.join(' ')).join('L')}Z`, class: 'shade', 'fill-rule': 'evenodd' }), svg('polygon', { points: line, class: 'frame', 'data-h': 'move' }));
+  if (step === 'photo') kids.push(...cropOverlay(W, H, s, g));
+  else if (step === 'crop') {
+    const k = W / viewOf(g).w, q = (drag?.now ?? unitOf(g)).quad.map(([x, y]) => [x * k, y * k]);
+    kids.push(...cropOverlay(W, H, s, g));
     const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-    for (const u of [0.25, 0.5, 0.75]) for (const [a, b] of [[mix(q[0], q[3], u), mix(q[1], q[2], u)]]) kids.push(svg('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'guide' }));
-    if (!g.free) q.forEach((p, i) => { const m = mix(p, q[(i + 1) % 4], 0.5); kids.push(handle('e' + i, ...m, t('edge', { n: i + 1 }), 5)); });
-    q.forEach((p, i) => kids.push(handle('c' + i, ...p, t('corner', { n: i + 1 }))));
     if (!g.free) { // the handle to turn stands above the frame, or inside it if there is no room
       const m = mix(q[0], q[1], 0.5), a = slope(q) * Math.PI / 180, end = (r) => [m[0] + r * s * Math.sin(a), m[1] - r * s * Math.cos(a)], e = end(34), p = e[1] > 9 * s && e[0] > 9 * s && e[0] < W - 9 * s ? e : end(-34);
       kids.push(svg('line', { x1: m[0], y1: m[1], x2: p[0], y2: p[1], class: 'guide' }), handle('turn', ...p, t('turnHandle', { deg: num(-slope(q) || 0, 1) }), 9));
@@ -936,7 +965,10 @@ function noteShape(n, W, H, s, colour) {
 }
 
 // ---------- mouse, touch and arrow keys on the stage ----------
-const place = (e) => { const b = $('overlay').getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
+const place = (e) => { // as shares of the photo, also when it is turned on the screen
+  const b = $('overlay').getBoundingClientRect(), a = -sheetTurn * Math.PI / 180, dx = e.clientX - (b.left + b.width / 2), dy = e.clientY - (b.top + b.height / 2);
+  return [(dx * Math.cos(a) - dy * Math.sin(a)) / $('sheet').clientWidth + 0.5, (dx * Math.sin(a) + dy * Math.cos(a)) / $('sheet').clientHeight + 0.5];
+};
 // The frame after moving corner or edge i to point p. Without separate corners it stays a rectangle.
 function pulled(g, q, id, p) {
   const i = Number(id.slice(1)), out = q.map((c) => [...c]);
@@ -951,12 +983,12 @@ let drag = null;
 $('overlay').addEventListener('pointerdown', (e) => {
   const g = gel();
   if (!g || before || e.button) return;
-  const [x, y] = place(e), id = e.target.dataset?.h, thing = id && step !== 'crop' ? thingAt(g, id) : null;
+  const [x, y] = place(e), id = e.target.dataset?.h, thing = id && view() !== 'crop' ? thingAt(g, id) : null;
   chosen = thing;
-  if (step === 'crop') {
+  if (view() === 'crop') {
     const v = viewOf(g), p = [x * v.w, y * v.h];
     hold();
-    drag = { id: id ?? 'new', from: p, quad: g.quad.map((c) => [...c]), g };
+    drag = { id: id ?? 'new', from: p, quad: unitOf(g).quad.map((c) => [...c]), split: unitOf(g).split };
   } else if (view() === 'lanes') {
     if (!id) return;
     hold();
@@ -976,7 +1008,7 @@ $('overlay').addEventListener('pointerdown', (e) => {
   } else return;
   e.preventDefault();
   $('overlay').setPointerCapture(e.pointerId);
-  if (step !== 'crop') drawOverlay();
+  if (view() !== 'crop') drawOverlay();
 });
 $('overlay').addEventListener('pointermove', (e) => {
   if (!drag) return;
@@ -999,25 +1031,35 @@ $('overlay').addEventListener('pointermove', (e) => {
   }
   else if (drag.note) { if (!['strip', 'bracket'].includes(drag.note.kind)) drag.note.x2 = x; drag.note.y2 = y; } else {
     const v = viewOf(g), p = [x * v.w, y * v.h], d = [p[0] - drag.from[0], p[1] - drag.from[1]];
-    if (drag.id === 'move') g.quad = drag.quad.map(([a, b]) => [a + d[0], b + d[1]]);
+    let quad = null, { split } = drag;
+    if (drag.id === 'split') { const to = Calc.project(drag.quad); split = Calc.clamp(to.back(...p)[1], 0.05, 0.95); quad = drag.quad; }
+    else if (drag.id === 'move') quad = drag.quad.map(([a, b]) => [a + d[0], b + d[1]]);
     else if (drag.id === 'new') {
       if (Math.hypot(...d) < 8 * v.w / $('sheet').clientWidth) return;
       const a = g.free ? 0 : slope(drag.quad) * Math.PI / 180, ax = [Math.cos(a), Math.sin(a)], ay = [-Math.sin(a), Math.cos(a)], u = d[0] * ax[0] + d[1] * ax[1], w = d[0] * ay[0] + d[1] * ay[1], o = drag.from, at = (s, r) => [o[0] + s * ax[0] + r * ay[0], o[1] + s * ax[1] + r * ay[1]];
       const [l, r] = [Math.min(0, u), Math.max(0, u)], [top, b] = [Math.min(0, w), Math.max(0, w)];
-      g.quad = [at(l, top), at(r, top), at(r, b), at(l, b)];
-    } else g.quad = pulled(g, drag.quad, drag.id, p);
+      quad = [at(l, top), at(r, top), at(r, b), at(l, b)];
+    } else quad = pulled(g, drag.quad, drag.id, p);
+    if (!['move', 'split'].includes(drag.id)) split = splitIn(g, quad);
+    drag.now = { quad, split };
   }
   if (drag.id !== 'move' && !drag.lane) showLens(e, drag.mark ? 'y' : '');
   drawOverlay();
 });
+// The user changes the crop. If it now shows more of the photo than the program has looked at, the lanes are found again, unless the user changed them.
+function reframe(g, quad, split) {
+  const untouched = !g.pair && JSON.stringify(g.lanes) === g.auto, seenIn = Calc.project(hasLoose(g) ? g.loose : g.quad);
+  placeUnit(g, quad, split); for (const k of rowsOfGel(g)) k.mine = true; // from now on the crop only changes when the user asks for it
+  if (!untouched) return;
+  if (quad.some((p) => seenIn.back(...p).some((v) => v < -0.02 || v > 1.02))) { g.lanes = []; findLanes(g, null); } else g.auto = JSON.stringify(g.lanes);
+}
 const stop = () => {
   if (!drag) return;
   const g = gel(), d = drag;
   drag = null; hideLens();
   if (d.id === 'turn') return turned(g);
-  if (d.quad) {
-    const q = g.quad;
-    if (!Calc.convex(q) || Math.min(...Calc.frameSize(q)) < 12) g.quad = d.quad; else { g.quad = d.quad; moveFrame(g, q, d.quad); setTone(g); }
+  if (d.now && Calc.convex(d.now.quad) && Math.min(...Calc.frameSize(d.now.quad)) >= 12) {
+    reframe(g, d.now.quad, d.now.split);
   }
   if (d.note && Math.hypot(d.note.x2 - d.note.x, d.note.y2 - d.note.y) < 0.012) g.notes.pop();
   if (d.lane && d.pick && !d.moved) { if (!many.delete(d.lane)) many.add(d.lane); chosen = null; }
@@ -1048,13 +1090,14 @@ $('overlay').addEventListener('keydown', (e) => {
   if (!id || !move) return;
   e.preventDefault();
   const far = e.shiftKey ? 10 : 1;
-  if (id === 'turn') { hold(); turnTo(g, -slope(g.quad) + (move[0] + move[1]) * -far / 10); cropPanel(g); drawOverlay(); $('overlay').querySelector('[data-h="turn"]').focus(); return; } // the end of the movement is when the key comes up
+  if (id === 'turn') { hold(); turnTo(g, -slope(unitOf(g).quad) + (move[0] + move[1]) * -far / 10); cropPanel(g); drawOverlay(); $('overlay').querySelector('[data-h="turn"]').focus(); return; } // the end of the movement is when the key comes up
   if (view() === 'lanes') { const l = thingAt(g, id); change(() => shiftLanes(chosenLanes(g, l), move[0] * far * 0.001)); }
   else if (view() === 'bands') { const m = thingAt(g, id); chosen = m; change(() => { m.y = Calc.clamp(m.y + move[1] * far * 0.001, 0, 1); }); }
   else if (view() === 'notes') { const n = thingAt(g, id), end = id.at(-1), [dx, dy] = move.map((v) => v * far * 0.001); change(() => { if (end !== 'b') { n.x += dx; n.y += dy; } if (end !== 'a') { n.x2 += dx; n.y2 += dy; } }); }
+  else if (id === 'split') change(() => { const { quad, split } = unitOf(g); reframe(g, quad, Calc.clamp(split + move[1] * far * 0.001, 0.05, 0.95)); });
   else {
-    const v = viewOf(g), unit = v.w / 1000 * far, q = g.quad, i = Number(id.slice(1)), p = id[0] === 'c' ? q[i] : [(q[i][0] + q[(i + 1) % 4][0]) / 2, (q[i][1] + q[(i + 1) % 4][1]) / 2], next = pulled(g, q, id, [p[0] + move[0] * unit, p[1] + move[1] * unit]);
-    if (Calc.convex(next)) change(() => { moveFrame(g, next); setTone(g); });
+    const v = viewOf(g), unit = v.w / 1000 * far, { quad: q } = unitOf(g), i = Number(id.slice(1)), p = id === 'move' ? null : id[0] === 'c' ? q[i] : [(q[i][0] + q[(i + 1) % 4][0]) / 2, (q[i][1] + q[(i + 1) % 4][1]) / 2], next = !p ? q.map(([x, y]) => [x + move[0] * unit, y + move[1] * unit]) : pulled(g, q, id, [p[0] + move[0] * unit, p[1] + move[1] * unit]);
+    if (Calc.convex(next)) change(() => reframe(g, next));
   }
   $('overlay').querySelector(`[data-h="${id}"]`)?.focus();
 });
@@ -1068,14 +1111,6 @@ function addBand(g, x, y) {
   });
 }
 
-// ---------- start screen ----------
-function drawStart() {
-  for (const [id, make] of [['startDna', 'agarose'], ['startProtein', 'protein']]) {
-    const c = $(id), small = kept('start ' + id, () => { const p = Example[make]() , pic = Calc.picture(p); return Calc.cut(pic, p.quad ?? [[0, 0], [p.w, 0], [p.w, p.h], [0, p.h]], 620); });
-    toCanvas(c, Calc.paint(planesOf(small), PLAIN), small.w, small.h);
-  }
-}
-
 // ---------- buttons ----------
 $('undo').onclick = () => travel(past, future);
 $('redo').onclick = () => travel(future, past);
@@ -1084,22 +1119,6 @@ addEventListener('keydown', (e) => {
   if (e.key === 'z' && !e.shiftKey) { e.preventDefault(); travel(past, future); } else if (e.key === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) { e.preventDefault(); travel(future, past); }
 });
 $('saveProject').onclick = saveProject;
-$('next').onclick = () => {
-  if (step !== 'fill') return go(guided() ? GUIDE[GUIDE.indexOf(step) + 1] : STEPS[STEPS.indexOf(step) + 1]);
-  const g = gel(), nameless = natural(g).findIndex((l) => roleOf(l) === 'own' && !l.name);
-  if (nameless >= 0) { say('ownNeeds', { n: nameless + 1 }); $('roles').children[nameless].querySelector('input').focus(); return; }
-  const old = snapshot(), loose = g.quad;
-  if (!g.loose && tighten(g)) { g.loose = loose; g.tightened = g.quad; }
-  g.done = true;
-  remembered(old);
-  const other = S.gels.find((k) => !k.done);
-  if (other) now = other.id;
-  go(other ? 'check' : 'verify');
-  if (!other) say('tightDone');
-};
-$('mode').onclick = () => { const on = !guided(); remember('guide', on); go(on ? (gel().done ? 'verify' : 'check') : ({ check: 'lanes', fill: 'lanes', verify: 'figure' })[step]); };
-$('fixFrame').onclick = () => go('crop');
-$('verified').onchange = () => { verified = $('verified').checked ? snapshot() : ''; allowSave(); };
 $('expect').onchange = () => change(() => { gel().expect = $('expect').value.trim(); });
 $('before').onclick = () => { before = !before; render(); };
 $('split').oninput = drawStage;
@@ -1107,33 +1126,34 @@ $('zoomIn').onclick = () => zoomMiddle(zoom * 1.4);
 $('zoomOut').onclick = () => zoomMiddle(zoom / 1.4);
 $('zoomFit').onclick = () => { zoom = 1; drawStage(); };
 addEventListener('resize', () => { if (gel()) drawStage(); });
+const quarters = (n, flip = false) => change(() => { const g = n ? joinRows(gel()) : gel(); for (const k of rowsOfGel(g)) quarter(k, n, flip); if (n) g.done = false; setTone(g); tie(); });
 
-$('splitRows').onclick = () => { change(() => splitRows(gel())); say('rowsSplit'); };
-$('turnOver').onclick = () => change(() => { const g = gel(); quarter(g, 1); quarter(g, 1); findLanes(g, null); });
-$('kindDna').onchange = $('kindProtein').onchange = () => change(() => { const g = gel(); g.chosen = true; g.picked = false; g.others = []; setKind(g, $('kindDna').checked ? 'dna' : 'protein'); });
+$('splitRows').onclick = () => { makeRows(); say('rowsSplit'); };
+$('turnOver').onclick = () => change(() => { const g = joinRows(gel()); quarter(g, 1); quarter(g, 1); findLanes(g, null); settle(g); lanePick = null; });
+$('kindDna').onchange = $('kindProtein').onchange = () => change(() => { for (const g of rowsOfGel(gel())) { g.chosen = true; g.picked = false; g.others = []; setKind(g, $('kindDna').checked ? 'dna' : 'protein'); } });
 $('straighten').onclick = () => {
-  const g = gel(), s = Calc.slant(Calc.cut(viewOf(g), Calc.grow(g.quad, 1.12), 900)); // a little more than the frame: half a lane at the edge would pull the angle aside
+  const g = gel(), s = Calc.slant(Calc.cut(viewOf(g), Calc.grow(unitOf(g).quad, 1.12), 900)); // a little more than the frame: half a lane at the edge would pull the angle aside
   if (s === null) return say('straightNone');
   if (Math.abs(s) < 0.15) return say('straightFine');
-  hold(); turnTo(g, -slope(g.quad) - s); turned(g);
+  hold(); turnTo(g, -slope(unitOf(g).quad) - s); turned(g);
   say('straightDone', { deg: num(-s, 1) });
 };
-$('whole').onclick = () => change(() => { const g = gel(); g.free = false; moveFrame(g, whole(g)); setTone(g); });
+$('whole').onclick = () => change(() => { const g = gel(); g.free = false; reframe(g, whole(g)); });
 $('angle').oninput = () => { hold(); turnTo(gel(), Number($('angle').value)); $('angleOut').value = Number($('angle').value).toFixed(1); drawOverlay(); };
 $('angle').onchange = () => { hold(); turned(gel()); };
 $('angleOut').onchange = () => { hold(); turnTo(gel(), Number($('angleOut').value) || 0); turned(gel()); };
 $('tight').onclick = () => {
   let n;
-  change(() => { n = tighten(gel()); });
+  change(() => { n = crops(gel()); });
   say(n ? 'tightDone' : 'lanesNone');
 };
-$('turnLeft').onclick = () => change(() => { quarter(gel(), -1); setTone(gel()); });
-$('turnRight').onclick = () => change(() => { quarter(gel(), 1); setTone(gel()); });
-$('mirror').onclick = () => change(() => { quarter(gel(), 0, true); setTone(gel()); });
+$('turnLeft').onclick = () => quarters(-1);
+$('turnRight').onclick = () => quarters(1);
+$('mirror').onclick = () => quarters(0, true);
 $('free').onchange = () => change(() => {
   const g = gel();
   g.free = $('free').checked;
-  if (!g.free) { const [w, h] = Calc.frameSize(g.quad), [x, y] = Calc.middle(g.quad); moveFrame(g, Calc.turnPoints([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], slope(g.quad), [x, y])); }
+  if (!g.free) { const { quad } = unitOf(g), [w, h] = Calc.frameSize(quad), [x, y] = Calc.middle(quad); placeUnit(g, Calc.turnPoints([[x - w / 2, y - h / 2], [x + w / 2, y - h / 2], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], slope(quad), [x, y])); }
 });
 
 for (const id of ['black', 'white', 'gamma']) {
@@ -1141,7 +1161,7 @@ for (const id of ['black', 'white', 'gamma']) {
     hold();
     const tone = gel().tone, v = Number($(id).value) / 1000;
     if (id === 'gamma') tone.gamma = Math.round(3 ** (v * 10) * 100) / 100; else { tone.auto = false; if (id === 'black') tone.black = Math.min(v, tone.white - 0.01); else tone.white = Math.max(v, tone.black + 0.01); }
-    lightPanel(gel()); drawStage();
+    tie(); lightPanel(gel()); drawStage();
   };
   $(id).onchange = letGo;
 }
@@ -1153,10 +1173,12 @@ $('channel').onchange = () => change(() => { gel().tone.channel = $('channel').v
 $('polarity').onchange = () => change(() => { gel().tone.dark = $('polarity').value === 'dark'; setTone(gel()); });
 $('showOver').onchange = drawStage;
 
-$('findLanes').onclick = () => { let n; change(() => { n = findLanes(gel(), null); }); say(...(n ? [foundText(gel()), { n }] : ['lanesNone'])); };
-$('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => findLanes(gel(), n)); else render(); };
+$('findLanes').onclick = () => { let n; change(() => { n = relane(gel(), null); }); say(...(n ? [foundText(gel()), { n }] : ['lanesNone'])); };
+$('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => relane(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
-$('ladder').onchange = () => { const g = gel(); change(() => { g.ladder = takeOwn(g, $('ladder').value); remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); };
+$('ladder').onchange = () => pickLadder(gel(), $('ladder').value);
+function pickLadder(g, value, only = null) { // only: just this lane, when the ladders on the gel differ
+  change(() => { const key = takeOwn(g, value); if (only) { only.key = key === g.ladder ? '' : key; g.others = []; findLadder(g, only); return; } g.ladder = key; remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); }
 $('keepLadder').onclick = () => { const g = gel(); remember('my-ladders', [...recall('my-ladders', []), g.ladder]); render(); say('ladderKept', { name: ladderName(g) }); $('ladder').focus(); };
 $('myLadders').onchange = (e) => {
   const at = e.target.value;
@@ -1189,7 +1211,7 @@ $('savePdf').onclick = () => saveFigure('pdf');
 $('saveDocx').onclick = () => saveFigure('docx');
 $('savePptx').onclick = () => saveFigure('pptx');
 $('copy').onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': drawn().then(pngOf).then((b) => new Blob([b], { type: 'image/png' })) })]); say('copied'); } catch { say('copyFail'); } };
-$('caption').oninput = () => { captionEdited = true; };
+$('caption').onchange = () => ownCaption($('caption').value);
 $('saveReport').onclick = () => download(fileName(t('reportFile'), 'txt'), notesFile(), 'text/plain');
 
 $('example').onclick = async () => {
@@ -1201,12 +1223,13 @@ $('example').onclick = async () => {
     g.tone.flat = true; setTone(g);
     findLanes(g, null);
     g.lanes.forEach((l, i) => { l.name = all('exampleLanes_' + kind)[i] ?? ''; });
+    if (kind === 'dna' && g.lanes[4]) g.lanes[4].role = 'neg'; g.done = true;
     g.title = t('exampleTitle_' + kind); g.detail = t('detailExample_' + kind);
     if (kind === 'protein') { const l = g.lanes[6]; if (l) l.marks.push({ y: Calc.snap(profileOf(g, l), Example.proteinAt(29)) }); g.notes = []; } else for (const [i, bp] of [[1, 1480], [3, 620]]) if (g.lanes[i]) g.lanes[i].marks.push({ y: Calc.snap(profileOf(g, g.lanes[i]), Example.dnaAt(bp)) });
     S.gels.push(g);
   }
   S.fig = { ...S.fig, width: 174, cols: 2 };
-  now = S.gels[0].id; step = 'figure'; past = [];
+  now = S.gels[0].id; step = 'gel'; home = false; lanePick = null; past = [];
   render();
 };
 const all = (key) => TEXT[lang][key];

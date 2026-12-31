@@ -213,7 +213,7 @@ function comparePanel(g) {
   if (isOpen('classes')) table('classes', classRows(true));
   if (isOpen('tree')) { const d = treeSvg(); drawing('tree', d); table('alike', d ? alikeRows(d) : []); }
   if (isOpen('besideLanes')) {
-    $('besideLanes').replaceChildren(...S.gels.filter((k) => ladderKind(k) === ladderKind(g)).flatMap((k) => natural(k).filter((l) => l.show).map((l) => { const id = `${k.id} ${k.lanes.indexOf(l)}`, name = `${S.gels.length > 1 ? letterOf(k) : ''}${numberOf(k, l)}`, b = button(name, `${name} ${plainOf(k, l)}`, () => { if (!beside.delete(id)) beside.add(id); comparePanel(gel()); $('besideLanes').querySelector(`[data-id="${id}"]`)?.focus(); }); b.dataset.id = id; b.setAttribute('aria-pressed', beside.has(id)); return b; })));
+    $('besideLanes').replaceChildren(...S.gels.filter((k) => ladderKind(k) === ladderKind(g)).flatMap((k) => natural(k).filter((l) => l.show).map((l) => { const id = `${k.id} ${k.lanes.indexOf(l)}`, name = `${several() ? letterOf(k) : ''}${numberOf(k, l)}`, b = button(name, `${name} ${plainOf(k, l)}`, () => { if (!beside.delete(id)) beside.add(id); comparePanel(gel()); $('besideLanes').querySelector(`[data-id="${id}"]`)?.focus(); }); b.dataset.id = id; b.setAttribute('aria-pressed', beside.has(id)); return b; })));
     const c = besideCanvas(); $('beside').replaceChildren(...(c ? [c] : [])); $('besidePng').disabled = !c;
   }
   if (isOpen('averages')) { const rows = averages(); table('averages', rows.length ? meanRows(rows) : []); $('averageNote').textContent = rows.length ? (rows.some((r) => r.gels < 3) ? t('meanFew') : '') : t('meanNone'); }

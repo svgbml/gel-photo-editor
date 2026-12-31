@@ -2,7 +2,7 @@
 
 Maakt van een gelfoto een figuur voor je labjournaal of verslag, voor agarosegels en SDS-PAGE. Je zet de gel recht, verbetert licht en contrast, geeft de lanen namen en zet de ladder erbij. Het programma houdt bij wat je aan de foto hebt veranderd.
 
-*English: turns a photo of an agarose or SDS-PAGE gel into a figure: straighten, crop, contrast, lane names, ladder and arrows, with a record of every edit. Use the English button at the top right.*
+*English: turns a photo of an agarose or SDS-PAGE gel into a figure: straighten, crop, contrast, lane names, ladder and arrows, with a record of every edit. Use the English button on the first screen.*
 
 <!-- screenshots:start -->
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png"><img src="docs/screenshots/overview.png" alt="Het voorbeeld in Geldoka" width="1200"></picture>
@@ -13,11 +13,13 @@ Maakt van een gelfoto een figuur voor je labjournaal of verslag, voor agarosegel
 1. Download `Gel-Photo-Editor.html` bij [Releases](../../releases/latest).
 2. Dubbelklik op het bestand. Het opent in je browser.
 3. Sleep een of meer gelfoto's in het venster. Neem liefst de originele TIFF van je imager.
-4. Kijk na of het kader, de lanen en de ladderlaan kloppen. Het programma heeft de gel dan al rechtgezet.
-5. Kies per laan wat erin zit: monster, negatieve controle, positieve controle, leeg, of iets wat je zelf invult.
-6. Het programma zet de namen en de ladder erbij en snijdt de foto bij. Kijk het figuur en de meldingen na en sla het op.
+4. *Foto*: het programma heeft de gel al rechtgezet en bijgesneden. Loop de lijn van de uitsnede na en verschuif hem als er iets buiten valt.
+5. *Lanen*: klik op een laan en kies wat erin zit: ladder, monster, positieve controle, negatieve controle of leeg. De groottes staan ernaast, wat er gevonden is staat eronder.
+6. *Figuur*: vink de controles af, kies waarvoor je het figuur nodig hebt en sla het op. Opslaan kan pas als alle controles gedaan zijn.
 
-Wil je alles met de hand instellen, klik dan op *Alles zelf instellen*. Je krijgt dan zeven tabbladen, van *Uitsnede* tot *Figuur*.
+De uitsnede geldt ook bij *Lanen* en in het figuur, met dezelfde verhouding tussen breedte en hoogte. Staan er twee rijen slotjes onder elkaar op de foto, dan krijgt elke rij eigen lanen en een eigen ladder, en staan ze in het figuur ook onder elkaar.
+
+Alle andere onderdelen vind je met *Gereedschap zoeken* of Ctrl+K.
 
 Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met een rondleiding.
 
@@ -37,7 +39,7 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met
 - Overbelichte plekken laten zien
 - De slots opzoeken met een klein getraind netwerk en daar de lanen op zetten; namen geven, weglaten en verplaatsen kan met de hand, en het programma zegt het erbij als het twijfelt over het aantal
 - Met één knop strak bijsnijden tot de lanen en banden
-- Een agarosegel met twee rijen slots herkennen en met één knop in twee gels splitsen
+- Twee rijen lanen onder elkaar herkennen en als één gel behandelen; de lijn ertussen kun je verslepen
 - Zoeken welke lanen de ladder zijn en welke ladder het is; bij twijfel kies jij
 - De naam van de ladder boven de maten zetten, en meer dan één soort ladder in een gel aan
 - Per laan melden wat er mis lijkt: te veel geladen, een smeer (alleen DNA), een band in een lege laan of negatieve controle, of geen band in een positieve controle. Bij de meeste meldingen staan een mogelijke oorzaak, hoe je het voorkomt en de bron
@@ -140,7 +142,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - De beste belichting is de foto met het sterkste signaal zonder overbelichte plekken (hoogstens 0,05% van het kader). De waarschuwing voor JPEG komt onder kwaliteit 80. Beide grenzen heeft Claude gekozen.
 - Beveiligde PDF's gaan niet open. Beelden in een PDF met een kleurtabel worden overgeslagen; het programma zegt het als dat zo is.
 - Klopt het aantal lanen niet, vul het dan in. Tel alle slotjes mee, ook de lege: het programma zoekt dan de rij met precies dat aantal. Het zoeken gaat vaker mis bij banden die elkaar raken en bij foto's waar tekst op staat. Controleer eerst of het kader precies om de gel ligt.
-- Meldt het programma twee rijen slots, klik dan bij *Lanen* op *In twee gels splitsen* en controleer beide kaders. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
+- Meldt het programma twee rijen slots, klik dan bij *Foto* op *In twee rijen verdelen* en controleer de lijn ertussen. Tot je dat doet, vult het geen maten in. Soms is het toch één rij: kies dan zelf je ladder, dan komen de maten er wel bij. Bij donkere banden op een lichte achtergrond meldt het twee rijen alleen als het ook een DNA-ladder ziet.
 - Van de GeneRuler 100 bp, 100 bp Plus en 50 bp, de Precision Plus en de NEB P7719 en P7717 zijn het aantal banden en het bereik nagekeken bij de fabrikant, maar niet elke waarde. Vergelijk die met je eigen verpakking.
 - De gebogen lijn is een parabool door de logaritme van de groottes. Claude heeft die gekozen; er is geen bron voor gevonden dat dit bij gradiëntgels de beste is. Kijk bij *Klopt de ladder met de lijn?* of hij past.
 - De controle van het figuur waarschuwt alleen. Een kopie van een laan in een andere foto vindt het alleen als de korrel nog gelijk is, dus niet na draaien, vergroten of sterk samenpersen. Bij heel veel lanen (meer dan 3.000 paren) vergelijkt het de rest niet.
@@ -231,6 +233,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - Een lijn die op de foto is getekend kon voor slots worden aangezien, waarna een rechte gel een kwartslag draaide. Vanaf versie 1.14.5 gebeurt dat niet als de lanen al rechtop staan. Een eiwitgel met donkere banden die echt op zijn kant ligt en hoger is dan breed, draait het programma niet zelf: in een proef met 20 gedraaide gels draaide het er geen een terug.
 - TIFF-bestanden in CMYK of met JPEG-compressie, zoals tijdschriften ze soms bij brongegevens zetten, gaan open vanaf versie 1.14.5. Bij negen echte bestanden (acht in CMYK, een met JPEG) waren de pixels op vijf plekken per foto gelijk aan die van Pillow. CMYK wordt omgerekend zonder kleurprofiel, dus de tint kan iets afwijken.
 - Ladderlaan zonder passende ladder (versie 1.14.2): past geen enkele ladder, dan wijst het programma bij agarose de laan met een aantal sterke banden dicht bij elkaar aan, zonder maten. Op 145 labgels die niet zijn gebruikt om de regel te maken, gaf dat 20 nieuwe ladderlanen: 18 terecht, 1 onterecht en 1 onduidelijk.
+- De schermen *Foto*, *Lanen* en *Figuur* (versie 1.15.0): met verzonnen gels doorgewerkt in beide talen, met 8, 30 en 2 x 16 lanen en in vensters van verschillende maten.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
@@ -247,14 +250,15 @@ Je bestanden blijven op je eigen computer. Zodra je een bestand opent, blokkeert
 
 ## Voor ontwikkelaars
 
-Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `read.js` rekent aan groottes, sequenties en vergelijkingen, `study.js` is het scherm daarvan, `sources.js` leest .1sc, PNG met 16 bit en foto's in andere bestanden, `photos.js` is het scherm daarvan, `learn.js` tekent de oefengels en `lessons.js` is het scherm om te leren, `office.js` schrijft Word en PowerPoint, `bench.js` rekent aan vaste tests, reeksen, volumes en de controles, `assays.js` en `guard.js` zijn de schermen daarvan, `pack.js` schrijft Excel, .eln en de dia in stappen, `shelf.js` regelt opslaan, zoeken en monsterlijsten, `words.js` en `terms.js` hebben de teksten bij die onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
+Geschreven in JavaScript, zodat het zonder installatie in de browser werkt. Er zijn geen dependencies. `calc.js` bevat het rekenwerk, `wells.js` zoekt de slots, `figure.js` tekent het figuur, `ladders.js` bevat de ladders, `tiff.js` leest en schrijft TIFF, `scn.js` leest .scn-bestanden, `extras.js` rekent en tekent de ijklijn en de bijlage, `more.js` is het scherm daarvan, `handy.js` regelt kiezen, zoomen, sneltoetsen en meer lanen tegelijk, `finish.js` regelt de afwerking van het figuur en het opslaan, `read.js` rekent aan groottes, sequenties en vergelijkingen, `study.js` is het scherm daarvan, `sources.js` leest .1sc, PNG met 16 bit en foto's in andere bestanden, `photos.js` is het scherm daarvan, `learn.js` tekent de oefengels en `lessons.js` is het scherm om te leren, `office.js` schrijft Word en PowerPoint, `bench.js` rekent aan vaste tests, reeksen, volumes en de controles, `assays.js` en `guard.js` zijn de schermen daarvan, `pack.js` schrijft Excel, .eln en de dia in stappen, `shelf.js` regelt opslaan, zoeken en monsterlijsten, `table.js` is het scherm voor foto, lanen en figuur en het zoeken van gereedschap, `words.js` en `terms.js` hebben de teksten bij die onderdelen, `app.js` is de interface, `text.js` bevat de teksten en `example.js` tekent het voorbeeld. De bestanden die met `kit` beginnen komen uit [tool-starter](https://github.com/svgbml/tool-starter).
 
 ```
 node --test        # tests
 node build.js      # maakt dist/Gel-Photo-Editor.html
 node look.js       # schermafbeeldingen in beide talen (heeft Playwright nodig)
 node look-gel.js   # werkt het programma door in een echte browser (heeft Playwright nodig)
-node look-guide.js # hetzelfde voor de begeleide route: nakijken, invullen, opslaan
+node look-guide.js # hetzelfde voor de weg van foto tot figuur: nakijken, invullen, opslaan
+node look-table.js # hetzelfde voor de uitsnede, twee rijen, veel lanen, gereedschap zoeken en alle venstermaten
 node look-handy.js # hetzelfde voor kiezen, verslepen, zoomen en sneltoetsen
 node look-finish.js # hetzelfde voor stijlen, stroken, tekens, Word, PowerPoint en PDF
 node look-study.js  # hetzelfde voor soorten gels, groottes, sequenties en vergelijken

@@ -3,10 +3,10 @@
 const fs = require('node:fs');
 const TOOL = require('./tool.js');
 const hosts = [`https://raw.githubusercontent.com/svgbml/${TOOL.id}/program/`, ...TOOL.connect]; // the first is for updates
-const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src ${hosts.join(' ')}; form-action 'none'; base-uri 'none'">`;
+const csp = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src ${hosts.join(' ')}; form-action 'none'; base-uri 'none'">`;
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 const html = read('index.html').replace('<!-- CSP -->', () => csp)
-  .replace(/<link rel="stylesheet" href="(.+?)">/g, (_, f) => `<style>\n${read(f)}</style>`)
+  .replace(/<link rel="stylesheet" href="(.+?)">/g, (_, f) => `<style>\n${read(f).replace(/url\((fonts\/.+?)\)/g, (_, font) => `url(data:font/woff2;base64,${fs.readFileSync(`${__dirname}/${font}`, 'base64')})`)}</style>`)
   .replace(/<script src="(.+?)"><\/script>/g, (_, f) => `<script>\n${read(f)}</script>`);
 fs.mkdirSync(`${__dirname}/dist`, { recursive: true });
 fs.writeFileSync(`${__dirname}/dist/${TOOL.file}`, html);

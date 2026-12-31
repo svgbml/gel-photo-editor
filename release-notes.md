@@ -1,3 +1,4 @@
-- Is het programma bij een eiwitgel niet zeker van de lanen, dan zoekt een klein getraind netwerk de rij lanen. De lanen blijven als onzeker gemarkeerd, zodat je ze nakijkt.
-- Op 127 SDS-PAGE-gels uit het lab kloppen alle lanen nu bij 105 (was 101) en op 99 openbare gels bij 76 (was 72). Op beide sets werd 1 gel slechter.
-- Foto's die uitlopen in een lege achtergrond storen het zoeken naar slots en lanen niet meer.
+- Nieuwe schermen: foto, lanen en figuur. Bij een laan staat meteen wat erin zit en wat er gevonden is, en de controles zeggen wat je nog moet nakijken voordat je opslaat.
+- De uitsnede geldt overal, met op elk scherm dezelfde verhouding.
+- Twee rijen lanen onder elkaar blijven één gel: elke rij krijgt eigen lanen en een eigen ladder.
+- Alle andere onderdelen vind je met Gereedschap zoeken (Ctrl+K).

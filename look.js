@@ -21,10 +21,12 @@ const TOOL = require('./tool.js');
       await page.screenshot({ path: `${__dirname}/shots/${name}-${part}.png` });
     };
     await shot('start');
-    await page.click('#example');
-    await shot('example');
     await page.click('#help');
     await shot('help');
+    await page.keyboard.press('Escape');
+    await page.click('#example');
+    await page.waitForSelector('#work:not([hidden])');
+    await shot('example');
     await context.close();
   }
   await browser.close();

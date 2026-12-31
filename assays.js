@@ -148,8 +148,8 @@ $('pipCsv').onclick = () => download(`${safeName($('layoutName').value) || t('pi
 // ---------- which panels to draw ----------
 function assayPanels(g) {
   if (['lanes', 'fill'].includes(step)) { assayPanel(g); seriesPanel(g); }
-  if (['compare', 'verify'].includes(step)) { if (isOpen('faultList')) faultPanel(g); if (isOpen('seriesSay')) seriesOut(g); if (isOpen('closeUp')) closeUpPanel(g); }
+  if (['compare', 'remarks'].includes(step)) { if (isOpen('faultList')) faultPanel(g); if (isOpen('seriesSay')) seriesOut(g); if (isOpen('closeUp')) closeUpPanel(g); }
   if (step === 'compare') { if (isOpen('family')) familyPanel(g); if (isOpen('ferguson')) fergusonPanel(g); }
-  if (['bands', 'check', 'verify'].includes(step)) ladderCheckPanel(g);
+  if (['bands', 'remarks'].includes(step)) ladderCheckPanel(g);
 }
 for (const id of ['family', 'ferguson', 'faultList', 'seriesSay', 'closeUp']) $(id).closest('details').addEventListener('toggle', (e) => { if (e.target.open && gel()) assayPanels(gel()); });
