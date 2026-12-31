@@ -127,17 +127,17 @@ addEventListener('keydown', (e) => {
 // ---------- many lanes at once ----------
 function bulkPanel(g) {
   options('bulkRole', [['', t('bulkKeep')], ...ROLES.map((r) => [r, t('role_' + r)])], $('bulkRole').value);
-  $('bulkFrom').min = $('bulkTo').min = 1 + offsetOf(g); $('bulkFrom').max = $('bulkTo').max = g.lanes.length + offsetOf(g);
+  [$('bulkFrom').min, $('bulkFrom').max] = [$('bulkTo').min, $('bulkTo').max] = numbersOf(g);
   const others = S.gels.filter((k) => k !== g);
   $('copyBox').hidden = !others.length;
   options('copyTo', others.map((k) => [k.id, `${nameOf(k)}  ${k.title || k.name}`]), others.some((k) => String(k.id) === $('copyTo').value) ? $('copyTo').value : others[0]?.id);
 }
 const letterOf = (g) => String.fromCharCode(65 + units().indexOf(rowsOfGel(g)[0]));
 $('bulkApply').onclick = () => {
-  const g = gel(), lanes = natural(g), off = offsetOf(g), a = $('bulkFrom').value ? Math.round(Number($('bulkFrom').value)) - off : 1, b = $('bulkTo').value ? Math.round(Number($('bulkTo').value)) - off : lanes.length, [from, to] = [Math.max(1, Math.min(a, b)), Math.min(lanes.length, Math.max(a, b))], role = $('bulkRole').value, name = $('bulkName').value.trim(), count = $('bulkCount').checked;
+  const g = gel(), [low, high] = numbersOf(g), at = (id, none) => ($(id).value ? Calc.clamp(Math.round(Number($(id).value)), low, high) : none), lanes = between(g, at('bulkFrom', low), at('bulkTo', high)), role = $('bulkRole').value, name = $('bulkName').value.trim(), count = $('bulkCount').checked;
   change(() => {
     let n = 0;
-    for (const l of lanes.slice(from - 1, to)) { // the ladder stays the ladder
+    for (const l of lanes) { // the ladder stays the ladder
       if (l.ladder) continue;
       n++;
       if (role) setRole(g, l, role);

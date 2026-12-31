@@ -37,7 +37,7 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   // the line between without and with edits
   await go('light'); await page.click('#before'); await page.locator('#split').fill('40'); await page.screenshot({ path: dir + 'handy-split.png' }); await page.click('#before');
   // many lanes at once, and to the other gel
-  await go('lanes'); await page.locator('summary', { hasText: 'Meer lanen tegelijk' }).click(); await page.fill('#bulkFrom', '2'); await page.fill('#bulkTo', '7'); await page.fill('#bulkName', 'P'); await page.check('#bulkCount'); await page.click('#bulkApply');
+  await go('lanes'); await page.locator('summary', { hasText: 'Meer lanen tegelijk' }).click(); await page.fill('#bulkFrom', '1'); await page.fill('#bulkTo', '6'); await page.fill('#bulkName', 'P'); await page.check('#bulkCount'); await page.click('#bulkApply');
   assert.deepEqual(await look(() => gel().lanes.map((l) => l.name)), ['M', 'P 1', 'P 2', 'P 3', 'P 4', 'P 5', 'P 6', 'M']);
   await page.locator('#copyBox summary').click(); await page.click('#copyDo'); assert.deepEqual(await look(() => S.gels[1].lanes.map((l) => l.name).slice(0, 8)), ['M', 'P 1', 'P 2', 'P 3', 'P 4', 'P 5', 'P 6', 'Elutie 2']); assert.match(await page.innerText('#status'), /9 lanen en deze 8/);
   const height = await look(() => $('bar').offsetHeight); await look(() => say('ladderUnsure', { name: 'x'.repeat(60), others: 'y'.repeat(90) })); assert.equal(await look(() => $('bar').offsetHeight), height, 'the bar stays as high'); await page.screenshot({ path: dir + 'handy-bar.png' });

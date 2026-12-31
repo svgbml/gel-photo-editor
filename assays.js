@@ -30,13 +30,13 @@ const SERIES = { temp: '°C', even: '', step: '', factor: '', half: '' };
 function seriesPanel(g) {
   options('seriesKind', Object.keys(SERIES).map((k) => [k, t('series_' + k)]), $('seriesKind').value || 'temp'); const kind = $('seriesKind').value;
   $('seriesFirst').textContent = t('seriesA_' + kind); $('seriesSecond').textContent = t('seriesB_' + kind); $('seriesNote').hidden = kind !== 'temp';
-  $('seriesName').placeholder = t('seriesName_' + kind); $('seriesFrom').max = $('seriesTo').max = g.lanes.length;
+  $('seriesName').placeholder = t('seriesName_' + kind); [$('seriesFrom').min, $('seriesFrom').max] = [$('seriesTo').min, $('seriesTo').max] = numbersOf(g);
 }
 $('seriesKind').onchange = () => seriesPanel(gel());
 $('seriesDo').onclick = () => {
-  const g = gel(), lanes = natural(g), kind = $('seriesKind').value, a = Kit.number($('seriesA').value), b = Kit.number($('seriesB').value), from = Math.round(Number($('seriesFrom').value)), to = Math.round(Number($('seriesTo').value)), name = $('seriesName').value.trim() || t('seriesName_' + kind);
-  if (a === null || b === null || !(from >= 1 && to > from && to <= lanes.length) || (kind === 'half' && !(b > 0))) return say('seriesNeeds', { n: lanes.length });
-  const run = lanes.slice(from - 1, to).filter(inSeries), list = Bench.series(kind, a, b, run.length);
+  const g = gel(), kind = $('seriesKind').value, a = Kit.number($('seriesA').value), b = Kit.number($('seriesB').value), from = Math.round(Number($('seriesFrom').value)), to = Math.round(Number($('seriesTo').value)), name = $('seriesName').value.trim() || t('seriesName_' + kind);
+  if (a === null || b === null || !(to > from && between(g, from, to).length) || (kind === 'half' && !(b > 0))) return say('seriesNeeds', { from: numbersOf(g)[0], n: numbersOf(g)[1] });
+  const run = between(g, from, to).filter(inSeries), list = Bench.series(kind, a, b, run.length);
   if (!g.rows.includes(name) && g.rows.length >= 8) return say('seriesFull');
   change(() => { let at = g.rows.indexOf(name); if (at < 0) at = g.rows.push(name) - 1; run.forEach((l, i) => { l.vals = Array.from({ length: g.rows.length }, (_, k) => (k === at ? num(list[i], 3) : l.vals?.[k] ?? '')); }); });
   say('seriesDone', { name, n: run.length });

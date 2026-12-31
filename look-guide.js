@@ -25,23 +25,23 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   // the ladder lanes, in the tool for it
   await go('lanes'); assert.equal(await page.inputValue('#laneCount'), '8'); await go('bands');
   const pressed = () => page.locator('#ladderLanes button[aria-pressed=true]').allInnerTexts();
-  assert.deepEqual(await pressed(), ['1', '8'], 'both ladder lanes');
-  await page.click('#ladderLanes button:nth-child(3)'); assert.deepEqual(await pressed(), ['1', '3', '8']); await page.click('#ladderLanes button:nth-child(3)');
+  assert.deepEqual(await pressed(), ['M', 'M'], 'both ladder lanes');
+  await page.click('#ladderLanes button:nth-child(3)'); assert.deepEqual(await pressed(), ['M', 'M', 'M']); await page.click('#ladderLanes button:nth-child(3)');
   // 2. Lanes: what is where, by clicking on the gel; the shape is that of the crop
   await page.click('#step-gel'); const shape = await page.evaluate(() => { const b = document.querySelector('#strips svg').getBoundingClientRect(); return b.height / b.width; }); assert.ok(Math.abs(shape / (size[1] / size[0]) - 1) < 0.01, `the shape of the crop: ${shape}`);
   const pick = async (n, r) => { await foot(n).click(); await panel.locator('input[type=radio]').nth(['ladder', 'sample', 'pos', 'neg', 'empty'].indexOf(r)).check(); };
   assert.deepEqual(await page.evaluate(() => [0, 1, 7].map((i) => roleOf(gel().lanes[i]))), ['ladder', 'sample', 'ladder']);
   await pick(5, 'neg'); await pick(2, 'pos'); await foot(3).click(); await panel.locator('.laneTitle input').fill('K7'); await panel.locator('.laneTitle input').press('Tab'); assert.equal(await page.evaluate(() => gel().lanes[2].name), 'K7');
-  await foot(3).press('ArrowRight'); assert.equal(await panel.locator('.laneTitle span').innerText(), 'Laan 4', 'the arrow keys go along the lanes');
+  await foot(3).press('ArrowRight'); assert.equal(await panel.locator('.laneTitle span').innerText(), 'Laan 3', 'the arrow keys go along the lanes');
   await page.screenshot({ path: dir + 'guide-2.png' });
   // the same in one list
   await go('fill'); assert.deepEqual(await Promise.all([1, 2, 5, 8].map((n) => role(n).inputValue())), ['ladder', 'pos', 'neg', 'ladder']); assert.equal(await name(3).inputValue(), 'K7'); await name(3).focus(); await name(3).press('Enter');
   assert.equal(await page.evaluate(() => document.activeElement.closest('li') === $('roles').children[3]), true, 'Enter goes to the next lane');
-  await role(4).selectOption('own'); await go('paper'); assert.match(await text('paperSee'), /zonder naam: .*4/, 'a custom lane needs a text'); await go('fill'); await name(4).fill('Wild type'); await name(4).press('Tab');
+  await role(4).selectOption('own'); await go('paper'); assert.match(await text('paperSee'), /zonder naam: .*3/, 'a custom lane needs a text'); await go('fill'); await name(4).fill('Wild type'); await name(4).press('Tab');
   await page.fill('#expect', '1480'); await page.press('#expect', 'Tab');
   // 3. Figure: both gels, saving only after every check
   await page.click('#step-paper'); const figure = await text('paperFigure'); for (const x of ['PC', 'K7', 'Wild type', 'NC']) assert.ok(figure.includes(x), x);
-  assert.match(await page.inputValue('#paperCaption'), /NC: negatieve controle; PC: positieve controle/); assert.match(await page.evaluate(() => reportText()), /5 \(negatieve controle\)/);
+  assert.match(await page.inputValue('#paperCaption'), /NC: negatieve controle; PC: positieve controle/); assert.match(await page.evaluate(() => reportText()), /4 \(negatieve controle\)/);
   const inFigure = await page.evaluate(() => { const [, , w, h] = paperInfo.info[0].pic; return h / w; }); assert.ok(Math.abs(inFigure / (size[1] / size[0]) - 1) < 0.01, `the figure has the crop: ${inFigure}`);
   await go('figure'); assert.ok(await page.isDisabled('#savePng')); await page.click('#step-paper'); await page.screenshot({ path: dir + 'guide-3.png' });
   const files = []; page.on('download', (d) => files.push(d.suggestedFilename())); let asked = 0;
@@ -81,9 +81,9 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   { // a gel on which things went wrong: each lane gets its cause, with an explanation, a remedy and a source
     const { base: { w, h, grey } } = require('./wrong-gel.js')(false), b64 = Buffer.from(Uint8Array.from(grey, (v) => v * 255)).toString('base64');
     await page.evaluate(async ([W, H, s]) => { const d = atob(s), g = await addPhoto('wrong', { w: W, h: H, channels: 1, data: Uint8Array.from(d, (c) => c.charCodeAt(0)), bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; ready(g); go('remarks'); }, [w, h, b64]);
-    assert.equal(await page.evaluate(() => gel().lanes.length), 8); const seen = await page.locator('#remarks').innerText(); for (const [n, x] of [[3, 'te veel geladen'], [4, 'smeer']]) assert.match(seen, new RegExp(`Laan ${n}: .*${x}`)); assert.doesNotMatch(seen, /slotje/); // lane 5 has some, but on real gels that remark was never right
+    assert.equal(await page.evaluate(() => gel().lanes.length), 8); const seen = await page.locator('#remarks').innerText(); for (const [n, x] of [[2, 'te veel geladen'], [3, 'smeer']]) assert.match(seen, new RegExp(`Laan ${n}: .*${x}`)); assert.doesNotMatch(seen, /slotje/); // lane 5 has some, but on real gels that remark was never right
     await page.locator('#remarks summary').filter({ hasText: 'smeer' }).click(); assert.match(await page.locator('#remarks details[open]').innerText(), /Voorkomen: .*Bron: Thermo Fisher/s); await page.locator('#remarks').scrollIntoViewIfNeeded(); await page.screenshot({ path: dir + 'guide-wrong.png' });
-    await go('fill'); await role(6).selectOption('pos'); await role(8).selectOption('neg'); await go('remarks'); const end = await page.locator('#remarks').innerText(); assert.match(end, /Laan 6, positieve controle: geen/); assert.match(end, /Laan 8, negatieve controle: .*besmetting/); await page.screenshot({ path: dir + 'guide-wrong-end.png' });
+    await go('fill'); await role(6).selectOption('pos'); await role(8).selectOption('neg'); await go('remarks'); const end = await page.locator('#remarks').innerText(); assert.match(end, /Laan 5, positieve controle: geen/); assert.match(end, /Laan 7, negatieve controle: .*besmetting/); await page.screenshot({ path: dir + 'guide-wrong-end.png' });
   }
   { // a photo from the clipboard opens like a file; text in a name field stays text
     const n = await page.evaluate(() => S.gels.length); await page.evaluate((b64) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'image.png', { type: 'image/png' })); dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, dna.buffer.toString('base64'));
