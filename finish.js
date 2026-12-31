@@ -75,7 +75,7 @@ function finishPanel(g, info) {
   stylePanel(); checkPanel_();
   $('side').value = g.side;
   const idle = emptySides(g); $('sides').hidden = !idle.length; $('sidesText').textContent = t('sidesEmpty', { list: idle.map((l) => numberOf(g, l)).sort((a, b) => a - b).join(', ') });
-  const tight = info.some((k) => k.wide < 20); $('tight').hidden = !tight; $('tight').textContent = t('gelSmall', { mm: num(Math.min(...info.map((k) => k.wide)), 0) });
+  const tight = info.some((k) => k.wide < 20); $('gelSmall').hidden = !tight; $('gelSmall').textContent = t('gelSmall', { mm: num(Math.min(...info.map((k) => k.wide)), 0) });
   const bare = S.gels.filter((k, i) => laddersOf(k).length && !info[i].sized); $('bare').hidden = !bare.length; $('bare').textContent = t('sizesMissing');
   const sizes = [...new Set(natural(g).filter((l) => l.ladder).flatMap((l) => l.marks.map((m) => m.size).filter(Boolean)))].sort((a, b) => b - a);
   $('hideBox').hidden = !sizes.length;
@@ -110,14 +110,14 @@ function editText(target) {
     cell: () => { const l = g.lanes[Number(rest[1])]; return [l.vals?.[i] ?? '', (v) => { l.vals = g.rows.map((_, k) => (k === i ? MINUS(v) : l.vals?.[k] ?? '')); }]; },
     group: () => { const list = rest[0].split('-').map((k) => g.lanes[Number(k)]); return [list[0].group, (v) => { for (const l of list) l.group = v; }]; },
   }[what]();
-  const box = target.getBoundingClientRect(), home = $('figure').getBoundingClientRect(), e = el('input', { type: 'text', value }), wide = Math.min(home.width, Math.max(90, box.width + 30)); let done = false;
+  const box = target.getBoundingClientRect(), paper = target.closest('#figure, #paperFigure'), home = paper.getBoundingClientRect(), e = el('input', { type: 'text', value }), wide = Math.min(home.width, Math.max(90, box.width + 30)); let done = false;
   e.setAttribute('aria-label', t('textChange')); e.style.width = `${wide}px`; e.style.left = `${Calc.clamp(box.left + box.width / 2 - home.left - wide / 2, 0, home.width - wide)}px`; e.style.top = `${box.top + box.height / 2 - home.top - 17}px`;
   const stop = (keep) => { if (done) return; done = true; const v = e.value.trim(); e.remove(); now = g.id; if (keep && v !== value) change(() => save(v)); };
   e.onkeydown = (k) => { if (k.key === 'Enter') stop(true); else if (k.key === 'Escape') stop(false); };
   e.addEventListener('blur', () => setTimeout(() => stop(true)));
-  $('figure').append(e); e.focus(); e.select();
+  paper.append(e); e.focus(); e.select();
 }
-$('figure').addEventListener('click', (e) => { const target = e.target.closest?.('[data-e]'); if (target) editText(target); });
+for (const id of ['figure', 'paperFigure']) $(id).addEventListener('click', (e) => { const target = e.target.closest?.('[data-e]'); if (target && !paperPen) editText(target); });
 
 // ---------- the list of edits in one or both languages, and one sentence for the methods ----------
 const textIn = (l, key, vars = {}) => TEXT[l][key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
@@ -152,7 +152,7 @@ async function figurePdf() {
 }
 async function figureDocx() {
   const f = figureOf(PREVIEW, S.gels, { clear: false }), blocks = [{ image: new Uint8Array(await pngOf(await drawn(S.gels, false))), w: f.w, h: f.h, alt: $('caption').value }, { text: $('caption').value }];
-  S.gels.forEach((g) => { const rows = sizeRows(g); if (rows.length > 1) blocks.push({ heading: `${t('sizeTable')}${S.gels.length > 1 ? ` ${letterOf(g)}` : ''}` }, { rows: rows.map((r) => [r[0], r[1], `${r[3] ? r[3] + ' ' : ''}${typeof r[2] === 'number' ? num(r[2], 1) : r[2]}${r[4] ? ` ± ${num(r[4], 1)}` : ''}`]) }); });
+  S.gels.forEach((g) => { const rows = sizeRows(g); if (rows.length > 1) blocks.push({ heading: `${t('sizeTable')}${S.gels.length > 1 ? ` ${nameOf(g)}` : ''}` }, { rows: rows.map((r) => [r[0], r[1], `${r[3] ? r[3] + ' ' : ''}${typeof r[2] === 'number' ? num(r[2], 1) : r[2]}${r[4] ? ` ± ${num(r[4], 1)}` : ''}`]) }); });
   blocks.push({ heading: t('report') }, { text: `${$('methods').value}\n${$('report').value}` });
   return Office.docx(blocks, { face: Figure.FACES[S.fig.face][1] });
 }
@@ -167,7 +167,7 @@ $('saveAll').onclick = async () => {
   const enc = new TextEncoder(), files = [], name = fileName(t('allFile'), 'zip'), seen = new Set();
   for (const g of S.gels) { const p = photos.get(g.id); for (const q of [p, ...p.more ?? []]) if (q.bytes && !seen.has(q)) { seen.add(q); files.push({ name: `${t('folderOriginal')}/${q.name.replace(/[\\/:*?"<>|]+/g, '_')}`, data: q.bytes }); } }
   files.push({ name: fileName(t('figureFile'), 'png'), data: await pngOf(await drawn()) }, { name: fileName(t('projectFile'), 'gelproject'), data: enc.encode(projectText()) }, { name: fileName(t('reportFile'), 'txt'), data: enc.encode(notesFile()) });
-  for (const g of S.gels) { const rows = sizeRows(g); if (rows.length > 1) files.push({ name: `${t('sizesFile')}${S.gels.length > 1 ? ` ${letterOf(g)}` : ''}.csv`, data: enc.encode(Kit.toCsv(rows, lang)) }); }
+  for (const g of S.gels) { const rows = sizeRows(g); if (rows.length > 1) files.push({ name: `${t('sizesFile')}${S.gels.length > 1 ? ` ${nameOf(g)}` : ''}.csv`, data: enc.encode(Kit.toCsv(rows, lang)) }); }
   download(name, Extras.zip(files), 'application/zip');
   safe = snapshot(); say('saved', { name });
 };

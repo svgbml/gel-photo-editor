@@ -1,0 +1,97 @@
+// node look-table.js    (needs Playwright, which is not part of the tool)
+// The three screens in a real browser: the crop, two rows of wells, many lanes, the caption, sketching, the finder, and every window size. All pictures are invented.
+const { chromium } = require('playwright');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const TOOL = require('./tool.js'), help = require('./look-help.js'), dir = `${__dirname}/shots/`, url = `file://${__dirname}/dist/${TOOL.file}`;
+execFileSync(process.execPath, [`${__dirname}/build.js`]);
+fs.mkdirSync(dir, { recursive: true });
+const ALL = ['photo', 'gel', 'paper', 'crop', 'light', 'lanes', 'fill', 'bands', 'compare', 'notes', 'remarks', 'figure', 'gels'];
+// Runs in the page (the tick boxes in the list of lanes are 16 px, but far enough apart: WCAG 2.5.8): what does not fit, is too small to hit, or is hard to read.
+const faults = () => {
+  const out = [], seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 0;
+  if (document.documentElement.scrollWidth > innerWidth) out.push('wider than the window');
+  for (const e of document.querySelectorAll('button, select, summary, input:not([type=file])')) if (seen(e) && !e.closest('label.check, #saveFor label') && !(e.type === 'checkbox' && e.closest('#laneList'))) { const b = e.getBoundingClientRect(); if (b.height < 23.5 && !e.matches('input[type=range]')) out.push(`low: ${e.id || e.className || e.textContent.slice(0, 20)} ${b.height.toFixed(0)}`); }
+  const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), rgb = (s) => { c.clearRect(0, 0, 1, 1); c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }, light = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const e of document.querySelectorAll('header *, #work *')) {
+    if (e.closest('svg, #overlay, #paper, #figure') || e.matches(':disabled, option') || !seen(e) || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+    let at = e, back = [0, 0, 0, 0]; while (at && back[3] < 250) { back = rgb(getComputedStyle(at).backgroundColor); at = at.parentElement; } if (back[3] < 250) back = [255, 255, 255];
+    const [a, b] = [light(rgb(getComputedStyle(e).color)), light(back)].sort((p, q) => q - p), ratio = (a + 0.05) / (b + 0.05); if (ratio < 4.5) out.push(`pale: ${e.textContent.trim().slice(0, 30)} ${ratio.toFixed(1)}`);
+  }
+  return [...new Set(out)];
+};
+const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a} and ${b}`);
+(async () => {
+  const browser = await chromium.launch(), problems = [];
+  const open = async (options = {}) => { const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options }); await context.route(/^https?:/, (r) => r.abort()); const page = await context.newPage(); page.setDefaultTimeout(30000); page.on('pageerror', (e) => problems.push(e.message)); await page.goto(url); return page; };
+  // every screen and tool in every window size, in both languages and colours
+  const sizes = async () => {
+    const page = await open(); await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); const file = await page.evaluate(() => projectText()), bad = [];
+    await page.context().close();
+    await Promise.all([[1280, 720, 'nl-NL', 'light'], [1366, 768, 'en-GB', 'dark'], [1920, 1080, 'nl-NL', 'dark'], [390, 844, 'nl-NL', 'light'], [800, 1000, 'en-GB', 'light']].map(async ([width, height, locale, colorScheme]) => {
+      const p = await open({ viewport: { width, height }, locale, colorScheme }); await p.setInputFiles('#files', { name: 'x.gelproject', mimeType: 'application/json', buffer: Buffer.from(file) }); await p.waitForSelector('#work:not([hidden])');
+      for (const s of ALL) { await help.go(p)(s); await p.waitForTimeout(60); for (const f of await p.evaluate(faults)) bad.push(`${width} ${locale} ${colorScheme} ${s}: ${f}`); if (['photo', 'gel', 'paper'].includes(s)) await p.screenshot({ path: `${dir}table-${width}-${s}.png` }); }
+      const ratio = await p.evaluate(() => { go('gel'); const b = document.querySelector('#strips svg').getBoundingClientRect(), [w, h] = Calc.frameSize(gel().quad); return b.height / b.width / (h / w); }); near(ratio, 1, 0.01, `the shape at ${width}`);
+      await p.context().close();
+    }));
+    assert.deepEqual(bad, []);
+  };
+  // the finder: every line opens its own part, without an error
+  const finder = async () => {
+    const page = await open(); await page.click('#example'); await page.waitForSelector('#work:not([hidden])');
+    const wrong = await page.evaluate(async () => {
+      const bad = [];
+      for (const [, list] of TOOLS) for (const [key, to, id] of list) {
+        if (typeof to === 'function' || id === 'layoutPick') continue; openTool(to, id ?? ''); await new Promise((r) => setTimeout(r, 0));
+        if (id) { const e = $(id), box = e.closest('details'); if (!e.closest('[data-step]:not([hidden])') || box && !box.open || !(e.checkVisibility() || box?.checkVisibility())) bad.push(key); } if (step !== to) bad.push(key + ' ' + step);
+      }
+      return bad;
+    });
+    assert.deepEqual(wrong, []);
+    await help.go(page)('gel'); await page.keyboard.press('Control+k'); await page.keyboard.type('ladder'); assert.ok(await page.locator('#toolList button').count() >= 2); await page.keyboard.press('Escape'); assert.ok(await page.isHidden('#tools')); await page.keyboard.press('Control+k'); await page.keyboard.type('qqqq'); assert.equal(await page.locator('#toolList button').count(), 0); await page.keyboard.press('Escape');
+    await help.tool(page)('other'); assert.equal(await page.locator('#tabs button').first().innerText(), 'Photo'); assert.ok(await page.isHidden('#tools')); await page.context().close();
+  };
+  // the crop, by hand, and what follows from it on the other two screens
+  const crop = async () => {
+    const page = await open(), look = (f, a) => page.evaluate(f, a), go = help.go(page); await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); await go('photo');
+    const pull = async (id, dx, dy) => { const b = await page.locator(`#overlay [data-h=${id}]`).last().boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx / 2, y + dy / 2); await page.mouse.move(x + dx, y + dy); await page.mouse.up(); };
+    const area = () => look(() => { const [w, h] = Calc.frameSize(gel().quad); return { w, h, lanes: gel().lanes.length, seen: gel().away?.length ?? 0 }; }), a = await area();
+    await pull('e1', -150, 0); const b = await area(); assert.ok(b.w < a.w * 0.9 && b.lanes < a.lanes && b.lanes + b.seen === a.lanes, JSON.stringify([a, b])); near(b.h, a.h, 1, 'the height stays'); assert.match(await page.innerText('#photoAsk'), /Buiten de lijn/); await page.screenshot({ path: dir + 'table-crop.png' });
+    await go('gel'); assert.equal(await page.locator('#strips .laneFoot').count(), b.lanes); near(await look(() => { const k = document.querySelector('#strips svg').getBoundingClientRect(); return k.height / k.width; }), b.h / b.w, 0.01, 'Lanes has the crop');
+    await go('paper'); near(await look(() => { const [, , w, h] = paperInfo.info[0].pic; return h / w; }), b.h / b.w, 0.01, 'the figure has the crop');
+    await page.click('#undo'); assert.equal((await area()).lanes, a.lanes, 'undo brings the lanes back'); await go('photo'); await pull('c0', 60, 60); await pull('c0', -60, -60); const c = await area(); near(c.w, a.w, 3, 'there and back'); assert.equal(c.lanes, a.lanes);
+    // turning keeps the user's own crop
+    await pull('e2', 0, -40); const d = await area(); await page.click('#turnUp'); await page.fill('#photoAngle', '4'); await page.press('#photoAngle', 'Tab'); const e = await area(); near(e.w, d.w, 1, 'the width after turning'); near(e.h, d.h, 1, 'the height after turning'); await page.context().close();
+  };
+  // two rows of wells under each other, and 26 lanes. An invented gel
+  const rows = async () => {
+    const page = await open(), look = (f, a) => page.evaluate(f, a), go = help.go(page);
+    await look(async () => {
+      const w = 1500, h = 1000, n = 13, data = new Uint8Array(w * h * 3), [mid, slope_] = Calc.CURVE.dna; let seed = 3; const grey = new Float32Array(w * h).map(() => 40 + 6 * ((seed = seed * 48271 % 2147483647) / 2147483647)), X = (k) => 70 + 113 * k;
+      const box = (x, y, high, a) => { for (let j = -22; j <= 22; j++) for (let i = -45; i <= 45; i++) grey[(Math.round(y) + j) * w + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.2)) / (1 + Math.exp((Math.abs(i) - 36) / 1.5)); };
+      [60, 540].forEach((top) => { for (let k = 0; k < n; k++) box(X(k), top, 8, -30); for (const s of Ladders.neb100.sizes) box(X(0), top + 40 + 360 / (1 + (s / mid) ** slope_), 1.5, Ladders.neb100.bright.includes(s) ? 140 : 90); for (let k = 1; k < n; k++) box(X(k), top + 180 + 10 * (k % 5), 5, 140); });
+      grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3)); const g = await addPhoto('twee rijen.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = []; ready(g); go('photo');
+    });
+    if (await page.locator('#photoAsk button.act').count() && await look(() => !!gel().two)) await page.locator('#photoAsk button.act').first().click(); else await look(() => makeRows());
+    const state = () => look(() => S.gels.map((g) => [g.lanes.length, Math.round(Calc.frameSize(g.quad)[1]), !!g.pair])), two = await state(); assert.equal(two.length, 2); assert.deepEqual(two.map((r) => r[0]), [13, 13]); assert.ok(two.every((r) => r[2]));
+    await page.screenshot({ path: dir + 'table-rows-photo.png' }); const line = await page.locator('#overlay [data-h=split]').boundingBox(); await page.mouse.move(line.x + 300, line.y + line.height / 2); await page.mouse.down(); await page.mouse.move(line.x + 300, line.y + 8); await page.mouse.move(line.x + 300, line.y + 15); await page.mouse.up(); const moved = await state(); assert.ok(moved[0][1] > two[0][1] && moved[1][1] < two[1][1], 'the line between the rows moves'); near(moved[0][1] + moved[1][1], two[0][1] + two[1][1], 2, 'together as high'); await page.click('#undo'); assert.deepEqual(await state(), two);
+    await go('gel'); assert.equal(await page.locator('#strips .laneFoot').count(), 26); assert.deepEqual([(await page.locator('#strips .laneFoot b').allInnerTexts()).at(0), (await page.locator('#strips .laneFoot b').allInnerTexts()).at(-1)], ['1', '26']); await page.screenshot({ path: dir + 'table-rows-lanes.png' });
+    assert.equal(await look(() => S.gels.flatMap((g) => g.lanes.filter((l) => !l.ladder && foundIn(g, l).length === 1)).length), 24, 'one band in every sample lane');
+    const wide = await look(() => [...document.querySelectorAll('#strips .laneFoot')].map((e) => e.getBoundingClientRect().width)); assert.ok(Math.min(...wide) >= 24, 'every lane can be hit');
+    await go('paper'); const pics = await look(() => paperInfo.info.map((k) => k.pic)); near(pics[0][0], pics[1][0], 0.1, 'under each other'); assert.ok(pics[1][1] > pics[0][1] + pics[0][3]); near(pics[0][2] / pics[1][2], 1, 0.01, 'as wide'); assert.match(await page.inputValue('#paperCaption'), /[Bb]eide rijen/); await page.screenshot({ path: dir + 'table-rows-figure.png' });
+    const text = await look(() => projectText()), was = await state(); await page.setInputFiles('#files', { name: 'x.gelproject', mimeType: 'application/json', buffer: Buffer.from(text) }); await page.waitForTimeout(800); assert.deepEqual(await state(), was, 'the project keeps the rows'); assert.equal(await look(() => units().length), 1);
+    await go('photo'); await page.locator('#photoAsk button', { hasText: 'één' }).click(); assert.equal((await state()).length, 1, 'and one gel again'); await page.click('#undo'); assert.equal((await state()).length, 2); await page.context().close();
+  };
+  // the caption, sketching on the figure, and a check that comes back
+  const paper = async () => {
+    const page = await open(), look = (f, a) => page.evaluate(f, a), go = help.go(page); await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); await go('paper');
+    const auto = await page.inputValue('#paperCaption'); await page.fill('#paperCaption', 'Eigen bijschrift'); await page.press('#paperCaption', 'Tab'); assert.equal(await look(() => captionNow()), 'Eigen bijschrift'); await go('gel'); await go('paper'); assert.equal(await page.inputValue('#paperCaption'), 'Eigen bijschrift'); await page.click('#undo'); assert.equal(await page.inputValue('#paperCaption'), auto);
+    await page.locator('#paperPens button').nth(1).click(); const f = await page.locator('#paperFigure').boundingBox(), [x, y, w, h, k] = await look(() => { const { pic: [x, y, w, h] } = paperInfo.info[0], b = $('paperFigure').firstElementChild.getBoundingClientRect(); return [b.x, b.y, 0, 0, b.width / paperInfo.w].concat([x, y, w, h]); }).then((v) => [v[0] + (v[5] + v[7] * 0.4) * v[4], v[1] + (v[6] + v[8] * 0.5) * v[4], v[7], v[8], v[4]]); assert.ok(f && w && h && k);
+    const notes = await look(() => S.gels[0].notes.length); await page.mouse.click(x, y); assert.equal(await look(() => S.gels[0].notes.length), notes + 1); const n = await look(() => S.gels[0].notes.at(-1)); assert.equal(n.kind, 'mark'); near(n.x, 0.4, 0.03, 'where it was clicked'); near(n.y, 0.5, 0.03, 'where it was clicked'); await page.screenshot({ path: dir + 'table-pen.png' }); await page.click('#undo'); assert.equal(await look(() => S.gels[0].notes.length), notes);
+    await help.seen(page); assert.equal(await look(() => leftChecks().length), 0); await look(() => { change(() => { gel().lanes[1].expect = '99999'; }); }); assert.ok(await look(() => leftChecks().length) > 0, 'a new result asks again'); await page.context().close();
+  };
+  const parts = { sizes, finder, crop, rows, paper }, only = process.argv.slice(2);
+  await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
+  await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
+})().catch((e) => { console.error(e); process.exit(1); });

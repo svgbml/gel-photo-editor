@@ -4,13 +4,13 @@ const { chromium } = require('playwright');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
-const TOOL = require('./tool.js');
+const TOOL = require('./tool.js'), help = require('./look-help.js');
 execFileSync(process.execPath, [`${__dirname}/build.js`]);
 (async () => {
   const browser = await chromium.launch(), context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 900 }, acceptDownloads: true }), problems = [], dir = `${__dirname}/shots/`; fs.mkdirSync(dir, { recursive: true });
   const page = await context.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => problems.push(e.message)); page.on('dialog', (d) => d.accept());
   await page.goto(`file://${__dirname}/dist/${TOOL.file}`); await page.click('#example'); await page.waitForSelector('#work:not([hidden])');
-  const go = (s) => page.click('#step-' + s), look = (f, a) => page.evaluate(f, a), at = async (x, y) => { const b = await page.locator('#overlay').boundingBox(); return [b.x + x * b.width, b.y + y * b.height]; }, open = (key) => page.locator(`summary[data-t=${key}]`).click(), shot = (name) => page.screenshot({ path: dir + name });
+  const go = help.go(page), seen = () => help.seen(page), look = (f, a) => page.evaluate(f, a), at = async (x, y) => { const b = await page.locator('#overlay').boundingBox(); return [b.x + x * b.width, b.y + y * b.height]; }, open = (key) => page.locator(`summary[data-t=${key}]`).click(), shot = (name) => page.screenshot({ path: dir + name });
   const save = async (id, name) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click('#' + id)]); await d.saveAs(dir + name); return fs.readFileSync(dir + name); }, text = (id) => page.innerText('#' + id);
   // the way a size is calculated, and points along a curved band
   await go('bands'); await open('curveTitle'); assert.match(await text('marginNote'), /ongeveer \d+%/);
@@ -36,7 +36,7 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   await page.locator('#profile').scrollIntoViewIfNeeded(); await shot('study-compare.png'); await page.locator('#panel').evaluate((e) => { e.style.height = 'auto'; e.style.overflow = 'visible'; }); await page.locator('#panel').screenshot({ path: dir + 'study-panel.png' });
   await save('profilePng', 'study-profile.png'); assert.match((await save('profileCsv', 'study-profile.csv')).toString(), /Hoogte|%/); await save('virtualPng', 'study-virtual.png'); await save('treePng', 'study-tree.png'); await save('treeCsv', 'study-tree.csv'); await save('classesCsv', 'study-classes.csv'); await save('averageCsv', 'study-mean.csv'); await save('besidePng', 'study-beside.png');
   // a protein gel: mass from a sequence
-  await page.locator('.thumb').nth(1).click(); await go('lanes'); await page.fill('#protein', 'MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG'); await page.click('#mass'); assert.match(await text('calcOut'), /76 aminozuren, 8,6 kDa/);
+  await page.locator('#gelTabs button').nth(1).click(); await go('fill'); await page.fill('#protein', 'MQIFVKTLTGKTITLEVEPSDTIENVKAKIQDKEGIPPDQQRLIFAGKQLEDGRTLSDYNIQKESTLHLVLRLRGG'); await page.click('#mass'); assert.match(await text('calcOut'), /76 aminozuren, 8,6 kDa/);
   // the project keeps the type and the names of the bands; nonsense in it does no harm
   await page.setInputFiles('#files', { name: 'x.gelproject', mimeType: 'application/json', buffer: Buffer.from(saved) }); await page.waitForFunction(() => S.gels[0].type === 'rna'); assert.ok(await look(() => S.gels[0].lanes.some((l) => l.marks.some((m) => m.form === '18S'))));
   const odd = JSON.parse(saved); Object.assign(odd.state.gels[0], { type: 'sds', bend: [1, { x: 'a' }, { x: 0.2, y: 0.3 }], method: 'x', plasmid: -5 }); await page.setInputFiles('#files', { name: 'y.gelproject', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(odd)) }); await page.waitForFunction(() => S.gels[0].type === ''); assert.deepEqual(await look(() => [S.gels[0].bend, S.gels[0].method, S.gels[0].plasmid]), [[{ x: 0.2, y: 0.3 }], 'near', 0]);

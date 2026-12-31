@@ -6,7 +6,7 @@
 const bareName = (g) => safeName(g.title || g.name.replace(/\.[a-z0-9]{2,5}$/i, ''));
 const resultRows = (g) => [[t('colLane'), t('laneName', { n: '' }).trim(), `${t('colExpect')} (${g.unit})`, `${t('colFound')} (${g.unit})`, t('colResult')], ...resultLanes(g).map((l) => { const bands = foundIn(g, l), v = verdictOf(g, l, bands); return [numberOf(g, l), plainOf(g, l), wantText(g, l), bands.map((b) => namedBand(g, l, bands, b)).join(' / '), (v.key ? t(v.key, v) : '') + (missingNames(g, l, bands).length ? `; ${t('resMissing', { list: missingNames(g, l, bands).join(', ') })}` : '')]; })];
 // A sheet for each gel: what was found on top, and below it every measured band.
-const tableSheets = () => S.gels.map((g) => ({ name: `${S.gels.length > 1 ? letterOf(g) + ' ' : ''}${bareName(g)}`, rows: [...resultRows(g), ...(sizeRows(g).length > 1 ? [[], ...sizeRows(g)] : [])] }));
+const tableSheets = () => S.gels.map((g) => ({ name: `${S.gels.length > 1 ? nameOf(g) + ' ' : ''}${bareName(g)}`, rows: [...resultRows(g), ...(sizeRows(g).length > 1 ? [[], ...sizeRows(g)] : [])] }));
 $('saveXlsx').onclick = () => { const name = fileName(t('tablesFile'), 'xlsx'); download(name, Pack.xlsx(tableSheets()), Pack.TYPES.xlsx); say('saved', { name }); };
 $('saveEln').onclick = async () => {
   say('busy'); await later();

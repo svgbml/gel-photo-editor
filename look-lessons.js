@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
-const TOOL = require('./tool.js');
+const TOOL = require('./tool.js'), help = require('./look-help.js');
 execFileSync(process.execPath, [`${__dirname}/build.js`]);
 (async () => {
   const browser = await chromium.launch(), context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 900 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] }), problems = [], dir = `${__dirname}/shots/`; fs.mkdirSync(dir, { recursive: true });
@@ -21,10 +21,10 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   await page.click('#startTour'); await page.waitForSelector('#tour:not([hidden])'); for (let i = 1; i <= 7; i++) { assert.match(await text('tourCount'), new RegExp(`${i} van 7`)); assert.equal(await page.locator('.lit').count(), 1, 'stop ' + i); assert.ok(await page.locator('.lit').isVisible(), 'stop ' + i); if ([1, 4, 5].includes(i)) await shot(`lessons-tour-${i}.png`); await page.click('#tourNext'); }
   assert.ok(await page.locator('#tour').isHidden()); assert.equal(await page.locator('.lit').count(), 0);
   // why, and the list for the next gel with a band in the negative control
-  await look(() => { change(() => { gel().lanes[2].role = 'neg'; }); go('verify'); }); await page.click('#whyBox summary'); assert.match(await text('whyText'), /Nature/); await page.click('#nextBox summary'); assert.match(await text('nextList'), /filtertips/); await shot('lessons-next.png'); await page.click('#nextCopy'); assert.match(await look(() => navigator.clipboard.readText()), /\[ \] Gebruik filtertips[^]*Bron/);
+  await look(() => { change(() => { gel().lanes[2].role = 'neg'; }); go('remarks'); }); await page.click('#whyBox summary'); assert.match(await text('whyText'), /Nature/); await page.click('#nextBox summary'); assert.match(await text('nextList'), /filtertips/); await shot('lessons-next.png'); await page.click('#nextCopy'); assert.match(await look(() => navigator.clipboard.readText()), /\[ \] Gebruik filtertips[^]*Bron/);
   await page.locator('#remarks summary', { hasText: 'controle' }).first().click(); await page.locator('#remarks button', { hasText: 'Hoe ziet' }).first().click(); assert.ok(await page.locator('#prob-contamination').isVisible()); await page.keyboard.press('Escape');
   const [d] = await Promise.all([page.waitForEvent('download'), page.click('#nextSave')]); await d.saveAs(dir + 'lessons-next.txt'); assert.match(fs.readFileSync(dir + 'lessons-next.txt', 'utf8'), /Voor de volgende gel/);
-  for (const s of ['crop', 'light', 'lanes', 'bands', 'compare', 'notes', 'figure', 'check', 'fill']) { await look((k) => go(k), s); assert.ok((await text('whyText')).length > 40, s); }
-  await page.setViewportSize({ width: 390, height: 800 }); await page.click('#clear'); await page.click('#startQuiz'); await shot('lessons-phone.png'); assert.ok(await look(() => document.documentElement.scrollWidth <= innerWidth));
+  for (const s of ['crop', 'light', 'lanes', 'bands', 'compare', 'notes', 'figure', 'remarks', 'fill']) { await look((k) => go(k), s); assert.ok((await text('whyText')).length > 40, s); }
+  await page.setViewportSize({ width: 390, height: 800 }); await help.tool(page)('tool_clear'); await page.click('#startQuiz'); await shot('lessons-phone.png'); assert.ok(await look(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(problems, []); await browser.close(); console.log('Everything works');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -50,10 +50,10 @@ async function searchCopies() {
 
 // ---------- the check of the figure ----------
 const SMALLEST = 5; // points; Nature asks for letters of 5 to 7
-const names_ = (g) => (S.gels.length > 1 ? `${letterOf(g)}: ` : '');
+const names_ = (g) => (S.gels.length > 1 ? `${nameOf(g)}: ` : '');
 // Every remark: { text, to: [step, field] }.
 function figureCheck() {
-  const out = [], add = (g, key, v, to) => out.push({ text: (g ? names_(g) : '') + t(key, v), g, to }), f = figureOf(PREVIEW, S.gels, { edit: true }), scene = Office.parts(f.svg.replace(/href="data:[^"]*"/g, 'href=""')), texts = scene.shapes.filter((s) => s.kind === 'text' && s.runs.some((r) => r.text.trim())), small = Math.min(...texts.map((s) => s.size)) / 0.3528;
+  const out = [], add = (g, key, v, to) => out.push({ key, text: (g ? names_(g) : '') + t(key, v), g, to }), f = figureOf(PREVIEW, S.gels, { edit: true }), scene = Office.parts(f.svg.replace(/href="data:[^"]*"/g, 'href=""')), texts = scene.shapes.filter((s) => s.kind === 'text' && s.runs.some((r) => r.text.trim())), small = Math.min(...texts.map((s) => s.size)) / 0.3528;
   if (small < SMALLEST - 0.05) add(null, 'chkSmall', { pt: num(small, 1), least: SMALLEST }, 'font');
   const boxes = texts.map((s) => { const say = s.runs.map((r) => r.text).join(''), w = measure(say, s.size, s.bold), x = s.anchor === 'middle' ? -w / 2 : s.anchor === 'end' ? -w : 0, a = s.turn * Math.PI / 180, at = (u, v) => [s.x + u * Math.cos(a) - v * Math.sin(a), s.y + u * Math.sin(a) + v * Math.cos(a)]; return { say, box: [at(x, -s.size * 0.72), at(x + w, -s.size * 0.72), at(x + w, 0), at(x, 0)] }; }), hit = new Set();
   boxes.forEach((p, i) => boxes.slice(i + 1).forEach((q) => { if (Bench.over(p.box, q.box)) hit.add(`“${p.say}” / “${q.say}”`); }));
@@ -67,14 +67,14 @@ function figureCheck() {
     const cut = cutOff(g); for (const side of ['top', 'bottom', 'left', 'right']) { const c = cut.filter((k) => k.side === side); if (c.length) add(g, ['left', 'right'].includes(side) ? 'chkCutSide' : 'chkCut', { side: t('side_' + side), n: c.map((k) => k.n).join(', ') }, 'crop'); }
     const xs = natural(g).filter((l) => l.show).map((l) => l.x), pitch = xs.length > 2 ? Calc.at(Calc.sort(xs.slice(1).map((x, k) => x - xs[k])), 0.5) : 0, close = shown.filter((l, k) => k && l.x - shown[k - 1].x < pitch * 0.35); if (close.length) add(g, 'chkClose', { list: close.map((l) => `${numberOf(g, l) - 1} / ${numberOf(g, l)}`).join(', ') }, 'lanes');
   });
-  S.gels.forEach((a, i) => S.gels.slice(i + 1).forEach((b) => { const same = samePlaces(a, b); if (same?.length) add(null, 'chkSame', { a: letterOf(a), b: letterOf(b), list: same.map(([p, q]) => `${letterOf(a)}${p} = ${letterOf(b)}${q}`).join(', ') }, ''); }));
+  S.gels.forEach((a, i) => S.gels.slice(i + 1).forEach((b) => { const same = samePlaces(a, b); if (same?.length) add(null, 'chkSame', { a: nameOf(a), b: nameOf(b), list: same.map(([p, q]) => `${letterOf(a)}${p + offsetOf(a)} = ${letterOf(b)}${q + offsetOf(b)}`).join(', ') }, ''); }));
   const copies = copyList().filter((p) => pairs.get(p.key)); if (copies.length) add(null, 'chkCopy', { list: copies.map((p) => `${letterOf(p.a)}${numberOf(p.a, p.l)} / ${letterOf(p.b)}${numberOf(p.b, p.k)}`).join(', ') }, '');
   return out;
 }
-// Goes to the place where it can be changed, in the guided route or in the tabs.
+// Goes to the place where it can be changed.
 function goTo(r) {
-  if (r.g) now = r.g.id; const where = { crop: 'crop', lanes: 'lanes', ladder: guided() ? 'check' : 'bands', roles: guided() ? 'fill' : 'lanes' }[r.to]; if (where) go(where); else render();
-  const e = r.to === 'roles' ? (guided() ? $('roles') : $('laneList')).querySelector('input[type=text]') : where && r.to !== 'ladder' ? null : $(r.to); if (!e) return;
+  if (r.g) now = r.g.id; const where = { crop: 'photo', lanes: 'lanes', ladder: 'bands', roles: 'fill' }[r.to] ?? 'figure'; if (step === where) render(); else go(where);
+  const e = r.to === 'roles' ? $('roles').querySelector('input[type=text]') : where !== 'figure' && r.to !== 'ladder' ? null : $(r.to); if (!e) return;
   const box = e.closest('details'); if (box) box.open = true; e.scrollIntoView({ block: 'center' }); (e.matches('select, input') ? e : e.querySelector('input'))?.focus();
 }
 function checkPanel_() {

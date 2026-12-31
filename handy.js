@@ -38,6 +38,7 @@ $('evenLanes').onclick = () => {
 };
 
 // ---------- zooming and moving the view ----------
+const canZoom = () => !!gel() && !home && !MAIN.includes(step) && view() !== 'figure'; // on the three screens the gel always fits
 function zoomTo(z, x, y) { // the spot under x, y (on the screen) stays where it is
   const box = $('stage'), was = $('sheet').getBoundingClientRect(), u = (x - was.left) / was.width, v = (y - was.top) / was.height;
   zoom = Calc.clamp(z, 1, 8);
@@ -47,14 +48,14 @@ function zoomTo(z, x, y) { // the spot under x, y (on the screen) stays where it
 }
 const zoomMiddle = (z) => { const b = $('stage').getBoundingClientRect(); zoomTo(z, b.left + b.width / 2, b.top + b.height / 2); };
 $('stage').addEventListener('wheel', (e) => {
-  if (!gel() || view() === 'figure' || e.shiftKey) return;
+  if (!canZoom() || e.shiftKey) return;
   e.preventDefault();
   zoomTo(zoom * Math.exp(-Calc.clamp(e.deltaY * (e.deltaMode ? 30 : 1), -200, 200) * 0.002), e.clientX, e.clientY);
 }, { passive: false });
 let pinch = null, pan = null, panned = false;
 const twoFingers = ({ touches: [a, b] }) => ({ far: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 });
 $('stage').addEventListener('touchstart', (e) => {
-  if (e.touches.length !== 2 || !gel() || view() === 'figure') return;
+  if (e.touches.length !== 2 || !canZoom()) return;
   e.preventDefault();
   if (drag) { drag = null; if (held) { S = JSON.parse(held); held = null; render(); } } // the first finger had started to move something: that does not count
   hideLens(); pinch = { ...twoFingers(e), zoom }; panned = true;
@@ -92,8 +93,8 @@ addEventListener('fullscreenchange', () => { $('full').setAttribute('aria-presse
 // ---------- magnifier ----------
 // The picture around the pointer, three times as large, with the line that is being placed.
 function showLens(e, way) { // way: 'y' for a height, such as a band, or '' for a point
-  const c = $('lens'), p = c.getContext('2d'), photo = $('photo'), b = photo.getBoundingClientRect(), N = c.width, k = photo.width / b.width, part = N / 3 * k, x = (e.clientX - b.left) * k, y = (e.clientY - b.top) * k;
-  p.fillStyle = '#0e0d11'; p.fillRect(0, 0, N, N);
+  const c = $('lens'), p = c.getContext('2d'), photo = $('photo'), N = c.width, part = N / 3 * scale(), [u, v] = place(e), x = u * photo.width, y = v * photo.height;
+  p.fillStyle = '#000'; p.fillRect(0, 0, N, N);
   p.imageSmoothingEnabled = false;
   p.drawImage(photo, x - part / 2, y - part / 2, part, part, 0, 0, N, N);
   p.strokeStyle = getComputedStyle(document.body).getPropertyValue('--lamp'); p.lineWidth = 2;
@@ -116,7 +117,7 @@ addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input, select, textarea')) return;
   if (e.key === 'Delete' || e.key === 'Backspace') { if (removeChosen()) e.preventDefault(); }
   else if (e.key === 'Escape') { if (aim) { aim = null; say(null); hideLens(); render(); } else if (chosen || many.size) { chosen = null; many.clear(); drawOverlay(); } }
-  else if (view() === 'figure') return;
+  else if (!canZoom()) return;
   else if (e.key === '+' || e.key === '=') zoomMiddle(zoom * 1.4);
   else if (e.key === '-') zoomMiddle(zoom / 1.4);
   else if (e.key === '0') zoomMiddle(1);
@@ -126,14 +127,14 @@ addEventListener('keydown', (e) => {
 // ---------- many lanes at once ----------
 function bulkPanel(g) {
   options('bulkRole', [['', t('bulkKeep')], ...ROLES.map((r) => [r, t('role_' + r)])], $('bulkRole').value);
-  $('bulkFrom').max = $('bulkTo').max = g.lanes.length;
+  $('bulkFrom').min = $('bulkTo').min = 1 + offsetOf(g); $('bulkFrom').max = $('bulkTo').max = g.lanes.length + offsetOf(g);
   const others = S.gels.filter((k) => k !== g);
   $('copyBox').hidden = !others.length;
-  options('copyTo', others.map((k) => [k.id, `${letterOf(k)}  ${k.title || k.name}`]), others.some((k) => String(k.id) === $('copyTo').value) ? $('copyTo').value : others[0]?.id);
+  options('copyTo', others.map((k) => [k.id, `${nameOf(k)}  ${k.title || k.name}`]), others.some((k) => String(k.id) === $('copyTo').value) ? $('copyTo').value : others[0]?.id);
 }
-const letterOf = (g) => String.fromCharCode(65 + S.gels.indexOf(g));
+const letterOf = (g) => String.fromCharCode(65 + units().indexOf(rowsOfGel(g)[0]));
 $('bulkApply').onclick = () => {
-  const g = gel(), lanes = natural(g), a = Math.round(Number($('bulkFrom').value)) || 1, b = Math.round(Number($('bulkTo').value)) || lanes.length, [from, to] = [Math.max(1, Math.min(a, b)), Math.min(lanes.length, Math.max(a, b))], role = $('bulkRole').value, name = $('bulkName').value.trim(), count = $('bulkCount').checked;
+  const g = gel(), lanes = natural(g), off = offsetOf(g), a = $('bulkFrom').value ? Math.round(Number($('bulkFrom').value)) - off : 1, b = $('bulkTo').value ? Math.round(Number($('bulkTo').value)) - off : lanes.length, [from, to] = [Math.max(1, Math.min(a, b)), Math.min(lanes.length, Math.max(a, b))], role = $('bulkRole').value, name = $('bulkName').value.trim(), count = $('bulkCount').checked;
   change(() => {
     let n = 0;
     for (const l of lanes.slice(from - 1, to)) { // the ladder stays the ladder
@@ -160,7 +161,7 @@ $('copyDo').onclick = () => {
     });
   });
   const a = g.lanes.length, b = other.lanes.length;
-  say(a === b ? 'copyDone' : 'copyUneven', { n, a, b, name: letterOf(other) });
+  say(a === b ? 'copyDone' : 'copyUneven', { n, a, b, name: nameOf(other) });
 };
 
 // ---------- as last time ----------
@@ -194,9 +195,9 @@ $('saveEach').onclick = async () => {
   say('busy');
   await new Promise((r) => setTimeout(r, 20));
   const files = [], name = fileName(t('eachFile'), 'zip'), enc = new TextEncoder();
-  for (const g of S.gels) {
+  for (const g of units()) { // both rows of one gel are one figure
     const own = `${letterOf(g)} ${safeName(g.title || g.name.replace(/\.[a-z]{2,5}$/i, ''))}`.trim();
-    files.push({ name: `${own}.png`, data: await pngOf(await drawn([g])) }, { name: `${own} ${t('captionFile')}.txt`, data: enc.encode(captionText([g]) + '\n') });
+    files.push({ name: `${own}.png`, data: await pngOf(await drawn(rowsOfGel(g))) }, { name: `${own} ${t('captionFile')}.txt`, data: enc.encode(captionText(rowsOfGel(g)) + '\n') });
   }
   download(name, Extras.zip(files), 'application/zip');
   say('saved', { name });
