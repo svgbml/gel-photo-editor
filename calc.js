@@ -788,7 +788,7 @@ const Calc = {
   },
   // No gel follows the curve exactly. Once the ladder is chosen, walk from the middle bands to both ends: the shift against the curve tells where the next band must be.
   // Weaker peaks count here too. None of this counts for the choice, because with it a wrong ladder fits better too.
-  finish(best, sizes, peaks, bright = []) {
+  finish(best, sizes, peaks, bright = [], dna = false) {
     if (best.hits.length < 5) return best.hits;
     const model = sizes.map((v) => best.top + best.k / (1 + (v / best.c) ** best.slope)), shift = new Map(), from = (best.hits.length >> 1) - 1;
     for (const h of best.hits.slice(from, from + 3)) { const i = sizes.indexOf(h.size); shift.set(i, h.y - model[i]); }
@@ -805,7 +805,9 @@ const Calc = {
     for (let i = first[2] + 1; i < sizes.length; i++) look(i, known().slice(-3).reverse(), model[i] - model[i - 1]);
     for (let i = first[0] - 1; i >= 0; i--) look(i, known().slice(0, 3), model[i + 1] - model[i]);
     const hits = known().map((i) => ({ y: model[i] + shift.get(i), size: sizes[i] }));
-    return Calc.lit(hits.length >= best.hits.length - 1 ? hits : best.hits, sizes, peaks, bright, usual);
+    const [plain, full] = [best.hits, hits].map((list) => Calc.lit(list, sizes, peaks, bright, usual));
+    const lost = dna && plain.some((h) => peaks.some((p) => Math.abs(p.y - h.y) < 1e-6 && p.rise > usual / 2) && !full.some((q) => Math.abs(q.y - h.y) < 1e-6)); // a clear band would lose its size, to a speck
+    return hits.length >= best.hits.length - 1 && !lost ? full : plain;
   },
   // A size that the maker loads more of has no band yet: then it is the strong band between its neighbours, or a neighbour that is much too strong for its own size.
   lit(hits, sizes, peaks, bright, usual) {
@@ -896,7 +898,7 @@ const Calc = {
     const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; return (l === lead ? value(l, k) : l.fits[k].score) >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
     // Without a clear lowest band all sizes can be one band off.
     const last = lead.fits[key].hits.at(-1), speck = !!last && lead.P.find((p) => p.y === last.y).rise < K.dust * lead.usual;
-    return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, own: lanes.map((l, i) => (chosen[i] ? l.fits[chosen[i]].score : 0)), marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest), ladders[chosen[i]].bright)) };
+    return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, own: lanes.map((l, i) => (chosen[i] ? l.fits[chosen[i]].score : 0)), marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest), ladders[chosen[i]].bright, curve === Calc.CURVE.dna)) };
   },
   // No ladder fits: a lane with several strong bands close together is still most likely the ladder. Ripples run over the whole length, and a sample has few strong bands.
   // Returns { i, key, next }: the lane and the two ladders that fit it best, or null.
@@ -936,7 +938,7 @@ const Calc = {
     const parts = [[0, cut], [cut, 1]].map(([a, b]) => Calc.which(profiles.map((p) => p.slice(Math.floor(a * p.length), Math.floor(b * p.length))), ladders, curve));
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
-  ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, bright, curve); return r.hits.length >= 3 && r.score > 0 ? Calc.finish(r, sizes, peaks, bright) : []; },
+  ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, bright, curve); return r.hits.length >= 3 && r.score > 0 ? Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna) : []; },
   // Size at a height: a straight line between the logarithms of the two nearest ladder bands. Outside the ladder only a limit.
   sizeAt(marks, y) {
     const m = marks.filter((k) => k.size > 0).sort((a, b) => a.y - b.y);

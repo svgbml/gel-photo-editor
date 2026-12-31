@@ -511,7 +511,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   if (r.kind === 'dna' && !g.tone.dark && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
     if (l.ladder) return;
     const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key);
-    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest), dna[hit.key].bright) });
+    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest), dna[hit.key].bright, true) });
   });
 }
 function findLadder(g, only = null) {

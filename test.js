@@ -181,6 +181,13 @@ test('NEB 100 bp: a reading that gives the strong 500 band the name 600 is refus
   assert.ok(read(bands(0.6), off)); // the strong band as 400: not what this rule is about
   assert.ok(read(bands(0.2), at)); // all equally strong, as in a photo that is too bright: says nothing
 });
+test('finishing a ladder never moves a size from a clear band to a speck', () => {
+  const { sizes, bright } = Ladders.neb1k, best = { top: 0.1, k: 0.7, c: 1500, slope: 1, far: 1 }, model = sizes.map((v) => best.top + best.k / (1 + v / best.c));
+  const at = model.map((y, i) => (sizes[i] > 1500 ? y : y - 0.55 * (y - model[sizes.indexOf(2000)]))); // the small bands stayed behind
+  const clear = at.map((y) => ({ y, rise: 0.4 })), specks = model.filter((_, i) => sizes[i] < 1500).map((y) => ({ y, rise: 0.03 }));
+  const hits = Calc.finish({ ...best, hits: clear.map((p, i) => ({ y: p.y, size: sizes[i] })) }, sizes, [...clear, ...specks].sort((p, q) => p.y - q.y), bright, true);
+  for (const size of [1500, 1000, 500]) assert.equal(hits.find((h) => h.size === size)?.y, at[sizes.indexOf(size)]);
+});
 test('ticked DNA ladders: only those compete, unless another one fits clearly better', () => {
   const l = (only) => ({ only }), ask = (scores, own) => Calc.among(Object.fromEntries(Object.keys(scores).map((k) => [k, l(own.includes(k))])), (k) => scores[k]);
   assert.deepEqual(ask({ a: 5, b: 3, c: 6.4 }, ['a', 'b']), ['a', 'b']);
