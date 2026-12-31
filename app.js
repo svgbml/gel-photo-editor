@@ -338,6 +338,24 @@ const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind 
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder
+// So many lanes on a gel with dark bands, starting from the lanes that were found: new ones in the gaps first and then at the sides, or the least clear ones away. null if they do not fit.
+function fittedLanes(g, count, lanes) {
+  if (!g.tone.dark || lanes.length < 3) return null;
+  const base = baseOf(g), seen = Wells.photo.find(viewOf(g), g.quad, true), high = new Map(lanes.map((x) => [x, Math.max(0, ...Calc.fine(Calc.profile(base, true, Calc.borders(lanes, x))).map((p) => p.rise))])), top = Math.max(...high.values()), step = Calc.at(Calc.sort(lanes.slice(1).map((x, i) => x - lanes[i])), 0.5);
+  const best = (list) => list.map(([x, extra, rest]) => [seen.worth(rest) + extra, x]).sort((p, q) => q[0] - p[0])[0][1];
+  let xs = [...lanes];
+  while (xs.length < count) {
+    const free = []; xs.slice(1).forEach((x, i) => { const n = Math.round((x - xs[i]) / step); for (let k = 1; k < n; k++) free.push([xs[i] + (x - xs[i]) * k / n, 1]); });
+    for (const x of [xs[0] - step, xs.at(-1) + step]) if (x > 0.2 * step && x < 1 - 0.2 * step) free.push([x, 0]);
+    if (!free.length) return null;
+    xs = [...xs, best(free.map(([x, extra]) => [x, extra, [...xs, x]]))].sort((p, q) => p - q);
+  }
+  while (xs.length > count) {
+    if (xs.length < 3) return null;
+    const away = best(xs.map((x, i) => [x, (high.get(x) > Calc.K.loud * top ? -4 : 0) - (i && i < xs.length - 1 ? 1 : 0), xs.filter((y) => y !== x)])); xs = xs.filter((y) => y !== away);
+  }
+  return xs;
+}
 // The user gives the number: the row with that many wells, if at least half of the lanes with clear bands lie on it. Else that many lanes from the bands alone.
 // If a clear row has more wells and the shorter one would leave out clear bands, only the filled lanes were counted: then those with the clearest bands.
 function countedLanes(g, count) {
@@ -349,9 +367,13 @@ function countedLanes(g, count) {
 }
 let waits = null; // lanes that were possible too, for a ladder that is still to be looked for
 function findLanes(g, count, later = false) { // later: without the ladder, because the frame can still change
-  if (count) { const lanes = g.lanes; findLanes(g); if (g.lanes.length === count) return count; g.lanes = lanes; } // found that many by itself: those lie best
+  let fitted = null;
+  if (count) { // found that many by itself: those lie best
+    const lanes = g.lanes; findLanes(g); wholePhoto(g); if (g.lanes.length === count) { guessLadder(g); return count; }
+    fitted = fittedLanes(g, count, g.lanes.map((l) => l.x)); g.lanes = lanes;
+  }
   const base = baseOf(g), { dark } = g.tone, wells = count ? [] : wellsOf(g), inside = wells.sure ? wells.filter((x) => x > 0 && x < 1) : [], old = natural(g);
-  const found = count ? countedLanes(g, count) : kept(`steady ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.steady(base, dark)), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
+  const found = count ? fitted ?? countedLanes(g, count) : kept(`steady ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.steady(base, dark)), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
