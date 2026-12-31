@@ -119,6 +119,23 @@ function widen(g) {
   }
   g.framed = String(g.quad);
 }
+// More lanes can lie outside the frame than one step at a time finds. A network that also knows whole photos looks for the row of lanes over the full width; lanes with clear bands outside the frame pull it outwards.
+function stretch(g) {
+  if (!g.tone.dark || g.framed !== String(g.quad) || wellsOf(g).sure || !g.lanes.length) return;
+  const to = Calc.project(g.quad), v = viewOf(g), a = Math.min(0, to.back(0, to(0, 0.5)[1])[0]), b = Math.max(1, to.back(v.w, to(1, 0.5)[1])[0]), size = b - a; if (size < 1.05) return;
+  const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)), inside = (quad) => quad.map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
+  const seen = Wells.tracks.find(v, across(a, b), true, Wells.wide), row = seen.map((x) => a + x * size), p = seen.pitch * size; if (!seen.sure) return;
+  const t = structuredClone(g); t.lanes = []; t.quad = inside(across(a, b)); setTone(t);
+  const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, true, [here(x - p / 2), here(x + p / 2)])).map((q) => q.rise));
+  const xs = g.lanes.map((l) => l.x), high = xs.map(rise), rises = row.map(rise), top = Calc.K.loud * Math.max(...high, ...rises), strong = xs.filter((_, i) => high[i] > top);
+  const clear = row.filter((_, i) => rises[i] > top), beside = clear.filter((x) => x - 0.3 * p < 0 || x + 0.3 * p > 1); if (!beside.length) return;
+  // The lanes found so far must fit the row, unless the frame leaves out at least half of the clear lanes: then it lies around something else.
+  if (beside.length < clear.length / 2 && strong.filter((x) => row.some((r) => Math.abs(r - x) < p * 0.2)).length < Math.max(1, strong.length / 2)) return;
+  const was = JSON.stringify(g), many = g.lanes.length, over = surelyOver;
+  g.quad = inside(across(Math.max(a, Math.min(0, beside[0] - 0.6 * p)), Math.min(b, Math.max(1, beside.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null);
+  if (g.lanes.length < many) { Object.assign(g, JSON.parse(was)); surelyOver = over; }
+  g.framed = String(g.quad);
+}
 async function decode(name, bytes) {
   const head = new Uint8Array(bytes); if (Sources.is1sc(head)) return Sources.read1sc(bytes);
   const deep = await Sources.png16(bytes); if (deep) return deep;
@@ -620,7 +637,7 @@ function render() {
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null);
-  widen(g); n = g.lanes.length || n;
+  widen(g); stretch(g); n = g.lanes.length || n;
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then
     const asItWas = JSON.stringify(g), before = n;
