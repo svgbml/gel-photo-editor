@@ -75,7 +75,7 @@ function setKind(g, kind) {
   g.kind = kind; g.type = '';
   g.unit = kind === 'dna' ? 'bp' : 'kDa';
   for (const l of g.lanes) l.key = '';
-  g.ladder = recall('ladder-' + kind, kind === 'dna' ? 'gr1k' : 'prplus');
+  g.ladder = recall('ladder-' + kind, kind === 'dna' ? 'gr1k' : 'pp');
   g.custom = recall('custom-' + kind, ''); g.customName = recall('customName-' + kind, '');
   for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
@@ -413,16 +413,18 @@ let surelyOver = false; // the last gel that was looked at lies upside down, and
 const firm = (kind, r) => r.score >= Calc.K.firm[kind] + (r.speck ? Calc.K.extra : 0); // a good enough fit
 const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse than none: if it is not certain, the user chooses first
 // Many ladders look alike. Those the lab has settle a close call, and if none are ticked the protein ladder that was chosen last does. Not so for DNA: many labs use a 100 bp and a 1 kb ladder in turn.
-const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein')]; };
+const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein', 'pp')]; };
 const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: ownLadders(kind).includes(k) }]));
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null, half = false) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
   const profiles = g.lanes.map((l) => profileOf(g, l)), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
-  const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : laddersFor(kind), Calc.CURVE[kind], kind === 'dna' && !g.tone.dark) })).sort((a, b) => b.score - a.score || (a.kind === 'dna' ? -1 : 1)), all = fit(profiles), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
+  // With dark bands the lanes that look like a ladder come first, and only those say which ladder it is: a sample can fit some ladder just as well.
+  const looks = g.tone.dark && !g.picked && !half && kinds.includes('protein') && profiles.length > 2, seen = (list) => Calc.ladderLanes(list, laddersFor('protein'), Calc.CURVE.protein), near = looks ? seen(profiles) : null, none = looks && !near, over = profiles.map((p) => p.slice().reverse()), only = (list, on = near) => (on ? list.map((p, i) => (on[i] ? p : new Float64Array(p.length))) : list);
+  const fit = (list, of = kinds) => of.map((kind) => ({ kind, ...Calc.which(list, g.picked ? { [g.ladder]: { sizes: sizesOf(g), bright: Ladders[g.ladder]?.bright ?? [] } } : laddersFor(kind), Calc.CURVE[kind], kind === 'dna' && !g.tone.dark) })).sort((a, b) => b.score - a.score - (near && a.kind !== b.kind ? (b.kind === 'dna' ? 1 : -1) * Calc.K.dnaToo : 0) || (a.kind === 'dna' ? -1 : 1)), all = none ? [{ kind: 'protein', key: null, score: 0, others: [] }] : fit(only(profiles)), r = all.find((f) => all.length < 2 || g.tone.dark || f.kind === 'dna' || f.score >= Calc.K.second);
   surelyOver = false;
   const w = wellsOf(g), rightWay = w.sure && w.top >= 0 && w.top <= Wells.HIGH; // a clear row of wells at the top: then it does not lie upside down, whatever the ladder looks like
   if (rightWay) g.upside = false;
-  else if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const over = fit(profiles.map((p) => p.slice().reverse()), ['protein'])[0]; g.upside = over.score - Math.max(r.score, blue ? fit(profiles, ['dna'])[0].score : 0) >= Calc.K.upside; /* the gel must fit badly this way up, by any ladder */ surelyOver = g.upside && over.sure; }
+  else if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const back = near ?? (none ? seen(over) : null), o = none && !back ? { score: 0 } : fit(only(over, back), ['protein'])[0]; g.upside = o.score - Math.max(r.score, blue && !none ? fit(only(profiles), ['dna'])[0].score : 0) >= Calc.K.upside; /* the gel must fit badly this way up, by any ladder */ surelyOver = g.upside && o.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
   g.others = r.others;
   g.two = !g.single && kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0; // a protein gel has one row
@@ -434,13 +436,19 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
     rows.forEach((yes, i) => { if (yes) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); });
     return;
   }
+  if (!r.key && near) { // a ladder by its looks, but none of the list fits well enough
+    const P = profiles.filter((_, i) => near[i]).map((p) => Calc.fine(p)), of = laddersFor('protein'), worth = Object.keys(of).map((k) => [k, P.reduce((t, p) => t + Calc.fit(p, of[k].sizes, of[k].bright, Calc.CURVE.protein).score, of[k].own ? Calc.K.own : 0)]).sort((p, q) => q[1] - p[1]);
+    if (g.kind !== 'protein') setKind(g, 'protein'); g.ladder = worth[0][0]; g.others = [worth[1][0]]; near.forEach((yes, i) => { if (yes) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); });
+    return;
+  }
+  if (none) return; // no lane looks like a ladder: a sample that fits one by chance is no ladder either
   if (!r.key) { // marked without sizes: the user says which ladder it is
     const s = !half && !g.tone.dark && !g.two && !g.picked && kinds.includes('dna') && Calc.strong(profiles, laddersFor('dna'), Calc.CURVE.dna);
     if (s) { if (g.kind !== 'dna') setKind(g, 'dna'); g.ladder = s.key; g.others = [s.next]; Object.assign(g.lanes[s.i], { ladder: true, name: 'M' }); }
     return;
   }
   if (other && !g.picked && !g.others.length) { // only certain if the other lanes give the same ladder
-    const q = fit(other.map((x) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(other, x))), [r.kind])[0];
+    const is = g.lanes.filter((_, i) => near?.[i]).map((l) => other.reduce((p, x) => (Math.abs(x - l.x) < Math.abs(p - l.x) ? x : p))), q = fit(only(other.map((x) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(other, x))), near && other.map((x) => is.includes(x))), [r.kind])[0];
     if (q.key !== r.key || q.others.length) g.others = [...new Set([q.key, ...q.others, r.next])].filter((k) => k && k !== r.key).slice(0, 3);
   }
   if (!g.picked && !g.others.length && !firm(r.kind, r)) g.others = [r.next]; // a poor fit: that can be a sample, or a ladder that lies upside down
@@ -448,6 +456,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   r.marks.forEach((m, i) => { if (m) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
+  if (near) g.lanes.forEach((l, i) => { if (near[i] && !l.ladder) Object.assign(l, { ladder: true, name: 'M', marks: certain(g) ? Calc.ladder(Calc.fine(profiles[i]), sizesOf(g, l), Ladders[g.ladder]?.bright ?? [], Calc.CURVE[g.kind]) : [] }); });
   // The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between. Dark bands are mostly a protein gel.
   const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4), dna = laddersFor('dna');
   if (r.kind === 'dna' && !g.tone.dark && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
