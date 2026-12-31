@@ -54,9 +54,9 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   { const [usual, weak] = await page.evaluate(() => [false, true].map((w) => gel().lanes.map((l) => bandsIn(gel(), l, w).map((b) => b.y)))); assert.ok(usual.flat().length > 20 && usual.every((ys, i) => ys.every((y) => weak[i].includes(y))), 'measuring weak bands too loses none of the others'); }
   const lane = async (n) => page.evaluate((k) => gel().lanes[k].x, n - 1);
   await page.mouse.click(...await at(await lane(2), Example.dnaAt(1480) + 0.012)); // a little beside the band
-  assert.match(await page.innerText('#marks tr:nth-child(16)'), /2 · WT\s+1\.500 ± 50 bp/);
+  assert.match(await page.innerText('#marks tr:nth-child(16)'), /1 · WT\s+1\.500 ± 50 bp/);
   await page.click('#shiftUp'); assert.equal(await page.inputValue('#marks tr:nth-child(2) select'), '8000'); await page.click('#undo');
-  const csv = String(await save('#saveSizes', 'maten.csv')); assert.match(csv, /2;WT;1500/);
+  const csv = String(await save('#saveSizes', 'maten.csv')); assert.match(csv, /1;WT;1500/);
   await page.screenshot({ path: dir + 'walk-bands.png' });
   // A lane left out gives a cut line, also in the caption; a lane that moves gives two.
   await go('lanes'); await page.locator('#laneList li:nth-child(5) input[type=checkbox]').first().click();
@@ -68,7 +68,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   await go('figure');
   assert.equal(await page.locator('#figure .cut').count(), 1);
   assert.equal(await page.locator('#figure polygon').count(), 1, 'the arrow that starts in the lane that was left out is still there');
-  assert.match(await page.inputValue('#report'), /5 \(NTC\)/);
+  assert.match(await page.inputValue('#report'), /4 \(NTC\)/);
   assert.match(await page.inputValue('#caption'), /lijn/i);
   await page.screenshot({ path: dir + 'walk-figure.png' });
   // The saved files

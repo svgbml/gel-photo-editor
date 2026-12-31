@@ -74,7 +74,7 @@ $('dropSides').onclick = () => change(() => { for (const l of emptySides(gel()))
 function finishPanel(g, info) {
   stylePanel(); checkPanel_();
   $('side').value = g.side;
-  const idle = emptySides(g); $('sides').hidden = !idle.length; $('sidesText').textContent = t('sidesEmpty', { list: idle.map((l) => numberOf(g, l)).sort((a, b) => a - b).join(', ') });
+  const idle = emptySides(g); $('sides').hidden = !idle.length; $('sidesText').textContent = t('sidesEmpty', { list: [...idle].sort((a, b) => a.x - b.x).map((l) => numberOf(g, l)).join(', ') });
   const tight = info.some((k) => k.wide < 20); $('gelSmall').hidden = !tight; $('gelSmall').textContent = t('gelSmall', { mm: num(Math.min(...info.map((k) => k.wide)), 0) });
   const bare = S.gels.filter((k, i) => laddersOf(k).length && !info[i].sized); $('bare').hidden = !bare.length; $('bare').textContent = t('sizesMissing');
   const sizes = [...new Set(natural(g).filter((l) => l.ladder).flatMap((l) => l.marks.map((m) => m.size).filter(Boolean)))].sort((a, b) => b - a);

@@ -35,9 +35,9 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   assert.deepEqual(await page.evaluate(() => gel().lanes.slice(1, 3).map((l) => l.vals)), [['−', ''], ['+', '']]);
   await at(0, 3).evaluate((e) => { const d = new DataTransfer(); d.setData('text', '620\t+\t+\r\n9000\t-\t+\r\n'); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); });
   assert.deepEqual(await page.evaluate(() => gel().lanes.slice(3, 5).map((l) => [l.expect, ...l.vals])), [['620', '+', '+'], ['9000', '−', '+']]);
-  await page.locator('summary', { hasText: 'Groepsnamen' }).click(); await page.click('#addGroup'); assert.match(await page.innerText('#status'), /1 tot en met 8/);
-  for (const [n, a, b] of [['Stam A', 2, 4], ['Stam B', 5, 7]]) { await page.fill('#groupName', n); await page.fill('#groupFrom', String(a)); await page.fill('#groupTo', String(b)); await page.click('#addGroup'); }
-  assert.match(await page.innerText('#groupList'), /Stam A: laan 2 tot en met 4/); await page.screenshot({ path: dir + 'extras-lanes.png' });
+  await page.locator('summary', { hasText: 'Groepsnamen' }).click(); await page.click('#addGroup'); assert.match(await page.innerText('#status'), /1 tot en met 6/);
+  for (const [n, a, b] of [['Stam A', 1, 3], ['Stam B', 4, 6]]) { await page.fill('#groupName', n); await page.fill('#groupFrom', String(a)); await page.fill('#groupTo', String(b)); await page.click('#addGroup'); }
+  assert.match(await page.innerText('#groupList'), /Stam A: laan 1 tot en met 3/); await page.screenshot({ path: dir + 'extras-lanes.png' });
   await page.locator('#roles li:nth-child(5) select').selectOption('sample'); await go('figure'); await seen();
   // verify: the figure, the table, measuring
   const figure = await page.locator('#figure').innerText(); for (const x of ['IPTG', 'Lactose', 'Stam A', 'Stam B', '−', '+']) assert.ok(figure.includes(x), x);

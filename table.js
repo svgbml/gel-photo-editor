@@ -94,8 +94,8 @@ function checksOf(first) {
     if (!g.lanes.length || g.two) continue;
     if (!lanes.length) add(g, 'noLadder', 'noLadder', 'gel', t('chk_noLadder', { gel: name }));
     else if (g.others.length || !sized.length) add(g, 'which', `which ${ladderOf(g, lanes[0])}`, 'gel', t('chk_which', { gel: name }), lanes[0], g.others.length > 0);
-    else add(g, 'ladder', `ladder ${lanes.map((l) => `${numberOf(g, l)} ${ladderName(g, l)} ${l.marks.map((m) => m.size ?? '?')}`).join('; ')}`, 'gel', t('chk_ladder', { gel: name, name: [...new Set(lanes.map((l) => ladderName(g, l)))].join(', ') }), lanes[0]);
-    for (const l of natural(g)) { const odd = oddOf(g, l); if (odd) add(g, 'lane', `lane ${numberOf(g, l)} ${roleOf(l)} ${wantsOf(g, l)} ${odd.text}`, 'gel', t('chk_lane', { gel: name, n: numberOf(g, l), text: odd.text[0].toLowerCase() + odd.text.slice(1).replace(/\.$/, '') }), l); }
+    else add(g, 'ladder', `ladder ${lanes.map((l) => `${spotOf(g, l)} ${ladderName(g, l)} ${l.marks.map((m) => m.size ?? '?')}`).join('; ')}`, 'gel', t('chk_ladder', { gel: name, name: [...new Set(lanes.map((l) => ladderName(g, l)))].join(', ') }), lanes[0]);
+    for (const l of natural(g)) { const odd = oddOf(g, l); if (odd) add(g, 'lane', `lane ${spotOf(g, l)} ${roleOf(l)} ${wantsOf(g, l)} ${odd.text}`, 'gel', t('chk_lane', { gel: name, n: numberOf(g, l), text: odd.text[0].toLowerCase() + odd.text.slice(1).replace(/\.$/, '') }), l); }
   }
   return out;
 }
@@ -126,6 +126,7 @@ $('hidePanel').onclick = () => { bare = !bare; render(); };
 
 // ---------- Lanes: the gel with everything around it ----------
 const wideText = (s, px, bold) => { probe.font = `${bold ? '700 ' : ''}${px}px B612, "Segoe UI", Arial, sans-serif`; return probe.measureText(s).width; };
+const typedName = (l) => (l.ladder && l.name === 'M' ? '' : l.name); // M is given by the program; with two kinds of ladder it is M1 and M2
 const SIDE = 64, MOST = 6; // room for the scale, and how many sizes stand under a lane at most
 function footOf(g, l, sized) {
   if (l.ladder || !l.show) return { lines: [], odd: null };
@@ -134,7 +135,7 @@ function footOf(g, l, sized) {
 }
 function gelPlan(rows) { // how large the gel can be with the names, the sizes and the panel beside it. The shape is always that of the crop.
   const phone = isPhone(), room = Math.max(200, $('work').clientWidth - (phone || bare ? 0 : 276) - SIDE), shapes = rows.map((g) => { const [w, h] = Calc.frameSize(g.quad); return h / w; }), slim = Math.min(1, ...rows.flatMap((g) => { const xs = g.lanes.map((l) => l.x); return xs.map((x) => { const [a, b] = Calc.borders(xs, x); return b - a; }); }));
-  const least = Math.max(Math.min(620, room), Math.ceil(25 / slim)), info = rows.map((g) => { const sized = laddersOf(g).length > 0, lanes = natural(g); return { g, lanes, sized, labels: lanes.map((l) => Figure.plain(l.name) || labelOf(g, l)), feet: lanes.map((l) => footOf(g, l, sized)) }; });
+  const least = Math.max(Math.min(340, room), Math.ceil(25 / slim)), info = rows.map((g) => { const sized = laddersOf(g).length > 0, lanes = natural(g); return { g, lanes, sized, labels: lanes.map((l) => Figure.plain(labelOf(g, l))), feet: lanes.map((l) => footOf(g, l, sized)) }; });
   const long = Math.max(0, ...info.flatMap((r) => r.labels.map((s) => wideText(s, 16, true)))), broad = Math.max(0, ...info.flatMap((r) => r.feet.flatMap((f) => f.lines.map((s) => wideText(s, 13))))), lines = Math.max(0, ...info.flatMap((r) => r.feet.map((f) => f.lines.length))), odd = info.some((r) => r.feet.some((f) => f.odd));
   let px = room, up = false, upFoot = false, nameH = 35, footH = 24;
   for (let i = 0; i < 3; i++) {
@@ -153,16 +154,16 @@ function drawStrips() {
   strips = plan.info.map(({ g, lanes, labels, feet, sized }, r) => {
     const h = Math.round(px * plan.shapes[r]), b = baseOf(g), canvas = toCanvas(el('canvas'), Calc.paint(b, g.tone), b.w, b.h), xs = g.lanes.map((l) => l.x), at = lanes.map((l) => { const [a, z] = Calc.borders(xs, l.x); return { x: l.x * px, a: a * px, w: (z - a) * px }; });
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${t('chk_gel', { letter: letterOf(g) })} ${Figure.plain(g.title) || g.name}`);
-    const on = put(svg('svg', { class: 'on', viewBox: `0 0 ${px} ${h}`, width: px, height: h }), SIDE, nameH), scale = el('div', {}), bars = el('div', {});
+    const on = put(svg('svg', { class: 'on', viewBox: `0 0 ${px} ${h}`, width: px, height: h }), SIDE, nameH), scale = el('div', {}), bars = el('div', {}), unit = el('span', { className: 'tag' });
     on.addEventListener('click', (e) => clickStrip(r, e));
     const names = lanes.map((l, i) => {
-      const e = el('input', { type: 'text', value: l.name, placeholder: labels[i], className: `laneName${up ? ' up' : ''}${l.show ? '' : ' off'}` }), n = numberOf(g, l);
+      const own = typedName(l), e = el('input', { type: 'text', value: own, placeholder: labels[i], className: `laneName${up ? ' up' : ''}${l.show ? '' : ' off'}` }), n = numberOf(g, l);
       e.setAttribute('aria-label', t('laneName', { n }));
       if (up) put(e, SIDE + at[i].x + 13, nameH - 8 - 26, nameH - 12); else put(e, SIDE + at[i].a + 1, 4, at[i].w - 2);
       e.onfocus = () => chooseLane(g, i);
       e.onchange = () => { now = g.id; change(() => { l.name = e.value.trim(); }); };
       e.onpaste = (p) => { now = g.id; pasteNames(p, g, lanes, i); };
-      e.onkeydown = (k) => { if (k.key === 'Enter') { e.blur(); strips[r]?.names[i + 1]?.focus(); } else if (k.key === 'Escape') { e.value = l.name; e.blur(); } };
+      e.onkeydown = (k) => { if (k.key === 'Enter') { e.blur(); strips[r]?.names[i + 1]?.focus(); } else if (k.key === 'Escape') { e.value = own; e.blur(); } };
       return e;
     });
     const nums = lanes.map((l, i) => {
@@ -170,9 +171,9 @@ function drawStrips() {
       e.setAttribute('aria-label', `${t('laneNr', { n: numberOf(g, l) })}, ${labels[i]}${f.lines.length ? `: ${f.lines.join(', ')}` : ''}${f.odd ? `. ${f.odd.text}` : ''}`);
       return put(e, SIDE + at[i].a, nameH + h + 5, at[i].w);
     });
-    const box = el('div', { className: 'strip' }, put(el('div', { className: 'in' }, put(canvas, SIDE, nameH, px, h), on, bars, put(el('span', { className: 'tag' }, sized ? g.unit : ''), 0, nameH - 22), scale, put(el('span', { className: 'tag' }, t('unitTag')), 0, nameH + h + 5), ...(feet.some((f) => f.lines.length) && !upFoot ? [put(el('span', { className: 'tag' }, t('foundTag')), 0, nameH + h + 23)] : []), ...names, ...nums), 0, 0, SIDE + px, nameH + h + footH));
+    const box = el('div', { className: 'strip' }, put(el('div', { className: 'in' }, put(canvas, SIDE, nameH, px, h), on, bars, put(unit, 0, nameH - 22), scale, put(el('span', { className: 'tag' }, t('unitTag')), 0, nameH + h + 5), ...(feet.some((f) => f.lines.length) && !upFoot ? [put(el('span', { className: 'tag' }, t('foundTag')), 0, nameH + h + 23)] : []), ...names, ...nums), 0, 0, SIDE + px, nameH + h + footH));
     box.style.width = `${Math.min(plan.room, px) + SIDE}px`; box.onscroll = drawLeader;
-    return { g, lanes, feet, names, nums, svg: on, scale, bars, box, px, h, nameH, at };
+    return { g, lanes, feet, names, nums, svg: on, scale, unit, bars, box, px, h, nameH, at };
   });
   $('strips').replaceChildren(...strips.map((s) => s.box)); strips.forEach((s, i) => { s.box.scrollLeft = old[i] ?? 0; });
   markLane();
@@ -194,8 +195,9 @@ function markLane() {
     s.feet.forEach((f, i) => { const { a, w } = s.at[i]; for (const b of f.bands ?? []) { const c = `tick${f.odd?.bands.some((o) => o.y === b.y) ? ' odd' : ''}`; kids.push(line(a + w * 0.01, a + w * 0.08, b.y * h, c), line(a + w * 0.92, a + w * 0.99, b.y * h, c)); } });
     if (picked) kids.push(line(0, s.at[lanePick].a, picked.y * h, 'reach'));
     kids.push(svg('rect', { x: 0, y: 0, width: px, height: h, class: 'hit' })); s.svg.replaceChildren(...kids);
-    const ladder = natural(s.g).find((l) => laddersOf(s.g).includes(l)), labels = []; let last = -99;
+    const sized = laddersOf(s.g), own = mine ? s.lanes[lanePick] : null, ladder = sized.includes(own) ? own : natural(s.g).find((l) => sized.includes(l)), labels = []; let last = -99;
     if (ladder) for (const m of [...ladder.marks].filter((k) => k.size).sort((a, b) => a.y - b.y)) { const y = m.y * h; if (y - last < 14 || picked && Math.abs(y - picked.y * h) < 16) continue; last = y; labels.push([y, show(s.g, m.size)]); }
+    s.unit.textContent = ladder ? `${ladderSets(s.g).length > 1 ? `${numberOf(s.g, ladder)}, ` : ''}${s.g.unit}` : ''; // the scale of the chosen ladder, else of the first
     const text = ([y, words], bold) => { const e = el('span', { className: 'scale' }, words); e.style.top = `${nameH + y - 8}px`; if (bold) e.style.fontWeight = 700; return e; };
     s.scale.replaceChildren(...labels.map((k) => text(k)), ...(picked?.size ? [text([picked.y * h, sizeWords(s.g, picked.size)], true)] : []));
     const bar = (top) => { const e = el('i', { className: 'barAt' }), k = s.at[lanePick]; Object.assign(e.style, { left: `${SIDE + k.a}px`, width: `${k.w}px`, top: `${top}px` }); return e; };
@@ -243,7 +245,7 @@ function lanePanel(g) {
   const lanes = of('lanes');
   if (lanes && !lanes.done) kids.push(askBox(g.lanes.length ? t('lanesAsk', { n: g.lanes.length }) : t('lanesAskNone'), el('div', { className: 'row' }, countField(g), ...(g.lanes.length ? [link(t('lanesRight'), () => change(() => { mark(lanes); settle(g); }), 'act')] : [link(t('noLanesYes'), () => confirmed(lanes), '')]))));
   if (l) {
-    const n = numberOf(g, l), role = roleOf(l), name = el('input', { type: 'text', value: l.name, placeholder: labelOf(g, l) }); name.setAttribute('aria-label', t('laneName', { n })); name.onchange = () => change(() => { l.name = name.value.trim(); });
+    const n = numberOf(g, l), role = roleOf(l), name = el('input', { type: 'text', value: typedName(l), placeholder: labelOf(g, l) }); name.setAttribute('aria-label', t('laneName', { n })); name.onchange = () => change(() => { l.name = name.value.trim(); });
     const group = el('div', {}, ...['ladder', 'sample', 'pos', 'neg', 'empty', ...(['own', 'uncut'].includes(role) ? [role] : [])].map((r) => { const e = el('input', { type: 'radio', name: 'contents', checked: r === role }); e.onchange = () => change(() => setRole(g, l, r)); return el('label', { className: 'check' }, e, el('span', {}, t('role_' + r))); })), head = el('h3', { id: 'contentsName' }, t('contents'));
     group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'contentsName');
     kids.push(el('div', { className: 'laneTitle' }, el('span', {}, t('laneNr', { n })), name), head, group, ...(l.ladder ? ladderPart(g, l, of) : bandPart(g, l)));
@@ -263,7 +265,7 @@ function bandPart(g, l) {
     if (l.expect && l.expect !== g.expect && role === 'sample') out.push(link(t('expectAll'), () => change(() => { g.expect = l.expect; l.expect = ''; })));
   }
   if (bands.length) out.push(el('ul', { className: 'bandList' }, ...bands.map((b, i) => {
-    const hit = want.some((x) => nearTo(b.size, x)), now_ = bandPick !== null && Math.abs(b.y - bandPick) < 0.002, words = b.size ? `${bandWords(g, l, b)}${b.mark?.form ? '' : ` ${g.unit}`}` : `${i + 1}`, status = want.length && sized && role !== 'uncut' ? (hit ? 'isExpected' : 'notExpected') : '';
+    const hit = want.some((x) => nearTo(b.size, x)), now_ = bandPick !== null && Math.abs(b.y - bandPick) < 0.002, words = b.size ? `${bandWords(g, l, b)}${b.mark?.form ? '' : ` ${g.unit}`}` : `${i + 1}`, status = want.length && sized && role !== 'uncut' ? (hit ? 'isExpected' : 'notExpected') : b.size || b.mark?.form ? '' : 'bandNoSize';
     const e = el('button', { type: 'button', onclick: () => { bandPick = now_ ? null : b.y; adding = false; lanePanel(g); markLane(); $('lanePanel').querySelectorAll('.bandList > li')[i]?.firstElementChild.focus(); } }, el('span', {}, words), el('span', { className: status === 'notExpected' && g.kind === 'dna' ? 'warn' : 'dim' }, status ? t(status) : '')); e.setAttribute('aria-expanded', now_);
     return el('li', {}, e, ...(now_ ? [el('div', { className: 'more' }, ...(!hit && b.size && !b.size.limit && !['neg', 'empty', 'uncut'].includes(role) ? [link(t('expectIt'), () => expectBand(g, l, b))] : []), link(t('notBand'), () => dropSeen(g, l, b)))] : []));
   }))); else out.push(el('p', { className: 'dim' }, t('nothingSeen')));
@@ -276,7 +278,8 @@ function ladderPart(g, l, of) {
   if (which?.done) out.push(toldBox(t('noSizes'), which), el('h3', {}, t('ladderPick')), s);
   else if (which) out.push(askBox(g.upside && !laddersOf(g).length ? t('upside') : t(g.others.length ? 'ladderWhich' : 'noSizes'), ...[...new Set([ladderOf(g, l), ...g.others])].filter((k) => g.others.length && Ladders[k]?.kind === ladderKind(g)).map((k) => link(Ladders[k].name, () => pickIt(k), '')), ...(g.upside ? [link(t('turnOver'), () => $('turnOver').onclick(), '')] : []), ...(g.others.length ? [] : [link(t('noSizesYes'), () => confirmed(which), '')])), el('h3', {}, t('ladderPick')), s);
   else out.push(s);
-  if (ask) out.push(ask.done ? toldBox(t('chk_ladder', { gel: t('chk_gel', { letter: letterOf(g) }), name: ladderName(g, l) }) + '.', ask) : askBox(t('ladderAsk', { name: ladderName(g, l) }), link(t('ladderRight'), () => confirmed(ask), 'act')));
+  const sets = ladderSets(g), names = sets.map((k) => (sets.length > 1 ? `${k.mark} ${k.name}` : k.name)).join(', '); // the answer holds for all ladders
+  if (ask) out.push(ask.done ? toldBox(t('chk_ladder', { gel: t('chk_gel', { letter: letterOf(g) }), name: names }) + '.', ask) : askBox(t('ladderAsk', { name: names }), link(t('ladderRight'), () => confirmed(ask), 'act')));
   out.push(link(t('ladderMore'), () => openTool('bands')));
   return out;
 }

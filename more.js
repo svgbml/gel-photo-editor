@@ -80,16 +80,16 @@ function perLanePanel(g) {
     return el('th', {}, el('span', { className: 'rowHead' }, e, button('×', t('rowRemove', { n: i + 1 }), () => change(() => { g.rows.splice(i, 1); for (const l of g.lanes) l.vals?.splice(i, 1); }))));
   })), ...lanes.map((l, r) => el('tr', {}, el('td', {}, String(numberOf(g, l))), cell(0, r, l.expect ?? '', t('expectLane', { n: numberOf(g, l) }), (k, v) => { k.expect = v; }, { disabled: l.ladder, placeholder: l.ladder || l.role === 'neg' || l.role === 'empty' ? '' : g.expect }), ...g.rows.map((name, i) => cell(i + 1, r, l.vals?.[i] ?? '', t('rowCell', { name: name || i + 1, n: numberOf(g, l) }), (k, v) => setVal(k, i, v))))));
   $('addRow').disabled = g.rows.length >= 8;
-  const runs = [], off = offsetOf(g);
+  const runs = [], [low, high] = numbersOf(g), numbers = (r) => ({ ...r, from: numberOf(g, lanes[r.from - 1]), to: numberOf(g, lanes[r.to - 1]) });
   lanes.forEach((l, i) => { if (!l.group) return; if (runs.at(-1)?.name === l.group && runs.at(-1).to === i) runs.at(-1).to = i + 1; else runs.push({ name: l.group, from: i + 1, to: i + 1 }); });
-  $('groupList').replaceChildren(...runs.map((r) => el('li', {}, el('span', {}, t('groupLine', { ...r, from: r.from + off, to: r.to + off })), button('×', t('groupRemove', { ...r, from: r.from + off, to: r.to + off }), () => change(() => { for (let i = r.from; i <= r.to; i++) lanes[i - 1].group = ''; })))));
-  $('groupFrom').min = $('groupTo').min = 1 + off; $('groupFrom').max = $('groupTo').max = lanes.length + off;
+  $('groupList').replaceChildren(...runs.map((r) => el('li', {}, el('span', {}, t('groupLine', numbers(r))), button('×', t('groupRemove', numbers(r)), () => change(() => { for (let i = r.from; i <= r.to; i++) lanes[i - 1].group = ''; })))));
+  $('groupFrom').min = $('groupTo').min = low; $('groupFrom').max = $('groupTo').max = high;
 }
 $('addRow').onclick = () => { change(() => { gel().rows.push(''); }); [...$('perLane').querySelectorAll('th input')].at(-1).focus(); };
 $('addGroup').onclick = () => {
-  const g = gel(), lanes = natural(g), name = $('groupName').value.trim(), off = offsetOf(g), a = Math.round(Number($('groupFrom').value)) - off, b = $('groupTo').value ? Math.round(Number($('groupTo').value)) - off : a, [from, to] = [Math.min(a, b), Math.max(a, b)];
-  if (!name || !(from >= 1) || to > lanes.length) return say('groupNeeds', { n: lanes.length + off });
-  change(() => { for (let i = from; i <= to; i++) lanes[i - 1].group = name; });
+  const g = gel(), name = $('groupName').value.trim(), a = Math.round(Number($('groupFrom').value)), b = $('groupTo').value ? Math.round(Number($('groupTo').value)) : a, lanes = between(g, a, b), [low, high] = numbersOf(g);
+  if (!name || !lanes.length) return say('groupNeeds', { from: low, n: high });
+  change(() => { for (const l of lanes) l.group = name; });
   $('groupName').value = $('groupFrom').value = $('groupTo').value = ''; $('groupName').focus();
 };
 const rowsOf = (g, lanes) => ({ rows: g.rows.map((name, i) => ({ name, i, values: lanes.map((l) => l.vals?.[i] ?? '') })).filter((r) => r.name || r.values.some(Boolean)), groups: lanes.map((l) => l.group ?? '') });

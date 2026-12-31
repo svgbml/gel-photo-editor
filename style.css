@@ -112,7 +112,7 @@ body[data-step=gel] #panel, body[data-step=photo] #panel, body[data-step=paper] 
 .strip .barAt { position:absolute; height:3px; background:var(--ink) }
 .strip .tag { position:absolute; color:var(--dim); text-align:right; width:56px; padding-right:8px; line-height:18px; white-space:nowrap; background:var(--bg) }
 .strip .scale { position:absolute; line-height:16px; text-align:right; width:56px; padding-right:12px; white-space:nowrap } .strip .scale::after { content:''; position:absolute; right:3px; top:8px; width:5px; height:1px; background:currentColor }
-.strip .laneFoot { position:absolute; border:0; background:none; padding:0; min-height:24px; text-align:center; line-height:18px; color:var(--ink); border-radius:0; white-space:nowrap } .strip .laneFoot b { display:block; font-weight:400; color:var(--dim) } .strip .laneFoot.now b { color:var(--ink) } .strip .laneFoot span { display:block } .strip .laneFoot:hover b { text-decoration:underline }
+.strip .laneFoot { position:absolute; display:flex; flex-direction:column; align-items:center; border:0; background:none; padding:0; min-height:24px; text-align:center; line-height:18px; color:var(--ink); border-radius:0; white-space:nowrap } .strip .laneFoot b { display:block; font-weight:400; color:var(--dim) } .strip .laneFoot.now b { color:var(--ink) } .strip .laneFoot span { display:block } .strip .laneFoot:hover b { text-decoration:underline }
 .strip .laneFoot.up span { writing-mode:vertical-rl; transform:rotate(180deg); margin:2px auto; line-height:1 }
 .strip .odd { color:var(--warn) }
 .tick { stroke:var(--lamp); stroke-width:2 } .tick.odd { stroke:var(--see) } .reach { stroke:var(--lamp); stroke-width:1; stroke-dasharray:2 3 }
