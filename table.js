@@ -76,7 +76,9 @@ function relane(g, count) { // in the frame from before the crop; a crop that th
 }
 function ready(g) { // gives the message about it, or null if there was nothing to do
   if (!g || g.done || g.lanes.length) return null;
-  const said = prepare(g); settle(g); g.done = true; return said;
+  const said = prepare(g); settle(g); g.done = true;
+  if (g.two && !g.tone.dark && !g.picked && wellsOf(g).clear) { const was = now; splitRows(g); now = was; settle(g = S.gels.find((k) => k.id === g.id)); return ['rowsFound']; } // a clear second row; one click makes it one row again
+  return said;
 }
 
 // ---------- what does not fit the expectation ----------

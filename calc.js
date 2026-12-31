@@ -841,6 +841,12 @@ const Calc = {
     if (idx.length < 3 || score + bright.length * 1.5 * K.bright <= least) return null;
     const over = bright.over ? sizes.indexOf(bright.over) : -1, rise = (q) => (at.includes(q) ? P[idx[at.indexOf(q)]].rise : 0);
     if (over > 1 && rise(over - 1) > K.over * rise(over - 2) && rise(over) < K.over * rise(over - 1)) return null; // the strong band has the name of its neighbour: one band off
+    if (over > 1 && rise(over) < Math.max(rise(over - 1), rise(over - 2))) return null; // the strong band is weaker than the ones above it: another ladder
+    const main = bright.main ? sizes.indexOf(bright.main) : -1;
+    if (main > 1) { // by far the strongest band; in a bright photo its top can be split, so everything between its neighbours counts
+      const next = at.findIndex((q) => q > main), prev = at.findLastIndex((q) => q < main), mid = Math.max(0, ...P.slice(prev < 0 ? 0 : idx[prev] + 1, next < 0 ? n : idx[next]).map((p) => p.rise));
+      if (Math.max(rise(main - 1), rise(main - 2)) > K.over * mid) return null; // a neighbour is stronger: one band off
+    }
     const hits = at.map((q, i) => ({ y: P[idx[i]].y, size: sizes[q] }));
     // Bright bands stand out from the bands next to them, and the others do not.
     for (let i = 0; i < idx.length; i++) {
@@ -914,7 +920,7 @@ const Calc = {
   },
   // A known ladder tells how far every size ran in this gel, and so where the bands of any other ladder lie. Samples hardly ever fit that.
   // marks: the known ladder, main: its key. Returns { key, hits }, or null if no ladder fits or two fit about as well.
-  beside(marks, peaks, ladders, main) {
+  beside(marks, peaks, ladders, main, strongest = 0) { // strongest: the strongest band of the gel; the bands of a ladder are not much weaker
     const known = marks.filter((m) => m.size), n = known.length, P = [...peaks].sort((a, b) => a.y - b.y), all = [];
     if (n < 5 || P.length < 5) return null;
     const mean = (a) => a.reduce((t, v) => t + v, 0) / a.length, Y = known.map((m) => m.y), my = mean(Y);
@@ -931,6 +937,7 @@ const Calc = {
       }
       return best;
     }), some = Calc.among(ladders, (k) => list.find((q) => q.key === k).score), [a, b] = list.filter((q) => some.includes(q.key)).sort((p, q) => q.score - p.score);
+    if (a.hits.length && Calc.at(Calc.sort(a.hits.map((h) => P.find((p) => p.y === h.y).rise)), 0.5) <= strongest * K.weak) return null;
     return a.score >= 1 && a.hits.length >= 5 && (a.key === main || !b || a.score - b.score >= 1) ? a : null;
   },
   // Which lanes hold a ladder in the row of wells above or below the height cut?

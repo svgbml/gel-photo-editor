@@ -22,7 +22,7 @@ const Wells = {
     const r = Wells.lanes(means), xs = r.xs.map((x) => x / W * (1 + 2 * M) - M).filter((x) => x > 0 && x < 1);
     return Object.assign(xs, { pitch: r.step / W * (1 + 2 * M), clear: r.clear, worth: (some) => Wells.worth(means, some.map((x) => (x + M) / (1 + 2 * M) * W)), sure: xs.length > 2 && r.clear >= Wells.photo.sure });
   } },
-  sure: 3, again: 0.7, // from which mean score per point of a well a row counts, and which part of the score of the first row makes a second one certain
+  sure: 3, again: 0.7, split: 0.8, // from which mean score per point of a well a row counts, and which part of the score of the first row makes a second one certain; split: from which part the program can split the gel by itself
   mean(a, w, h, r, across) { // running mean along one direction
     const out = new Float32Array(a.length), n = across ? w : h, step = across ? 1 : w, lines = across ? h : w, jump = across ? w : 1;
     for (let l = 0; l < lines; l++) {
@@ -150,12 +150,18 @@ const Wells = {
     const right = top(row(1)), left = top(row(-1));
     return right === left ? 0 : right ? 1 : -1;
   },
-  // The middles of the wells, 0 to 1 across the frame (they can lie outside it), and their distance. .sure: the row is clear enough. .two: where the second row of a gel with two rows starts, or 0.
+  // Are these wells, and not bands of equal height in every lane? With light bands an empty well is darker than the gel beside it, and a band is lighter.
+  darker(seen, r) {
+    const { W, H } = Wells, y = Math.round(r.y), at = (x) => { let t = 0, n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = Math.round(x) + i, b = y + j; if (a >= 0 && a < W && b >= 0 && b < H) { t += seen[b * W + a]; n++; } } return n ? t / n : 0; };
+    let sum = 0, n = 0; for (let x = r.from; x + r.p <= r.to + 1; x += r.p) { sum += (at(x) + at(x + r.p)) / 2 - at(x + r.p / 2); n++; }
+    return n > 0 && sum / n < 0;
+  },
+  // The middles of the wells, 0 to 1 across the frame (they can lie outside it), and their distance. .sure: the row is clear enough. .two: where the second row of a gel with two rows starts, or 0. .clear: that row is so clear that the gel can be split without asking.
   find(pic, quad, dark, by = Wells) {
-    const { W, H, M } = Wells, own = (v, size) => v / size * (1 + 2 * M) - M, score = Wells.net(Wells.look(pic, quad, dark && by === Wells), by);
+    const { W, H, M } = Wells, own = (v, size) => v / size * (1 + 2 * M) - M, seen = Wells.look(pic, quad, dark && by === Wells), score = Wells.net(seen, by);
     const search = () => { const r = Wells.row(score), n = r.p ? Math.round((r.to - r.from) / r.p) + 1 : 0; return { ...r, n, score: n ? r.gain / (n * 0.6 * r.p) : 0 }; };
     const r = search(), sure = r.n > 3 && r.score >= by.sure;
-    let two = 0, maybe = 0, top = r.y;
+    let two = 0, maybe = 0, top = r.y, clear = false;
     if (sure) { // the same comb again, well below or above the first row
       score.fill(-5, Math.max(0, r.y - 14) * W, (r.y + 15) * W);
       const q = search();
@@ -164,11 +170,12 @@ const Wells = {
         if (low < 1) maybe = low - 0.035; // below the frame lies the other half of a split gel
         if (q.score >= by.sure && q.n >= 0.7 * r.n && Math.abs(q.p / r.p - 1) < 0.05) {
           top = Math.min(q.y, r.y);
+          clear = q.score >= Wells.split * r.score && own(top, H) <= Wells.HIGH - 0.1 && Math.abs(maybe - 0.53) < 0.09 && Wells.darker(seen, q.y > r.y ? q : r);
           if (q.score >= Wells.again * r.score) two = maybe;
         }
       }
     }
-    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, top: own(top, H) });
+    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, clear, top: own(top, H) });
   },
 };
 globalThis.Wells = Wells;

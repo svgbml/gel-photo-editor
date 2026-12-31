@@ -91,7 +91,7 @@ function findGel(g) {
     g.quad = [[a, 0], [b, 0], [b, 1], [a, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
     setTone(g, true);
     const back = Calc.project(g.quad), mid = 0.1; // the same wells, seen from the new frame
-    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, top: w.top }));
+    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, clear: w.clear, top: w.top }));
   }
   const [p0, p1, , p3] = g.quad, shape = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
   let side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
@@ -188,7 +188,7 @@ async function open(files) {
     step = 'photo'; home = false; zoom = 1; lanePick = null; remembered(old);
     const flat = snapshot(), turned = fresh.map(findGel).at(-1);
     if (first) S.fig = cleanFig(recall('fig-' + fresh[0].kind), S.fig);
-    const found = fresh.map((g) => { now = g.id; const m = ready(g); return m?.[0] === 'lanesTurned' ? m : null; }).find(Boolean);
+    const found = fresh.map((g) => { now = g.id; const m = ready(g); return ['lanesTurned', 'rowsFound'].includes(m?.[0]) ? m : null; }).find(Boolean);
     now = fresh[0].id; remembered(flat);
     if (turned !== null) done.push(Math.abs(turned) < 0.05 ? ['framed'] : ['framedTurned', { deg: num(turned, 1) }]);
     if (found) done.push(found);
@@ -507,10 +507,10 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   r.marks.forEach((m, i) => { if (m && (!strict || r.own[i] >= Math.min(Calc.K.firm.dna, Math.max(...r.own)))) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
   if (near) g.lanes.forEach((l, i) => { if (near[i] && !l.ladder) Object.assign(l, { ladder: true, name: 'M', marks: certain(g) ? Calc.ladder(Calc.fine(profiles[i]), sizesOf(g, l), Ladders[g.ladder]?.bright ?? [], Calc.CURVE[g.kind]) : [] }); });
   // The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between. Dark bands are mostly a protein gel.
-  const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4), dna = laddersFor('dna');
+  const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4), dna = laddersFor('dna'), most = Math.max(0, ...profiles.flatMap((p) => Calc.fine(p, Calc.K.least)).map((p) => p.rise));
   if (r.kind === 'dna' && !g.tone.dark && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
     if (l.ladder) return;
-    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key);
+    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key, most);
     if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest), dna[hit.key].bright, true) });
   });
 }

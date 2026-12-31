@@ -179,7 +179,22 @@ test('NEB 100 bp: a reading that gives the strong 500 band the name 600 is refus
   assert.equal(read(bands(0.6), at).hits.find((h) => h.size === 500).y, at[7]);
   assert.equal(read(bands(0.6), at.map((y) => y + 0.05)), null);
   assert.ok(read(bands(0.6), off)); // the strong band as 400: not what this rule is about
+  assert.equal(read(bands(0.15), at), null); // 500 weaker than its neighbours: another ladder
   assert.ok(read(bands(0.2), at)); // all equally strong, as in a photo that is too bright: says nothing
+});
+test('a 1 kb ladder is not read with the strong 3000 band as 4000 or 5000', () => {
+  const { sizes, bright } = Ladders.neb1k, at = sizes.map((_, i) => 0.1 + i * 0.07), i3 = sizes.indexOf(3000);
+  const read = (strong, extra = []) => { const P = [...at.map((y, i) => ({ y, rise: strong[i] ?? 0.2 })), ...extra].sort((a, b) => a.y - b.y); return Calc.match(P, at, P.map(() => 1), sizes, bright, Calc.K.low); };
+  assert.ok(read({ [i3]: 0.6 }));
+  assert.equal(read({ [i3 - 1]: 0.6 }), null); assert.equal(read({ [i3 - 2]: 0.6 }), null);
+  assert.ok(read({})); // all equally strong: says nothing
+  assert.ok(read({ [i3 - 1]: 0.4 }, [{ y: at[i3] - 0.02, rise: 0.6 }])); // the top of 3000 is split
+});
+test('a second ladder beside a known one is not made of faint stripes', () => {
+  const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), y = (s) => 0.1 + 0.7 / (1 + (s / 1000) ** Calc.K.h);
+  const marks = Ladders.neb100.sizes.map((size) => ({ y: y(size), size })), faint = Ladders.neb1k.sizes.map((s) => ({ y: y(s), rise: Ladders.neb1k.bright.includes(s) ? 0.12 : 0.05 }));
+  assert.equal(Calc.beside(marks, faint, dna, 'neb100', 0.4).key, 'neb1k');
+  assert.equal(Calc.beside(marks, faint, dna, 'neb100', 0.6), null);
 });
 test('finishing a ladder never moves a size from a clear band to a speck', () => {
   const { sizes, bright } = Ladders.neb1k, best = { top: 0.1, k: 0.7, c: 1500, slope: 1, far: 1 }, model = sizes.map((v) => best.top + best.k / (1 + v / best.c));
