@@ -75,7 +75,7 @@ function setKind(g, kind) {
   g.kind = kind; g.type = '';
   g.unit = kind === 'dna' ? 'bp' : 'kDa';
   for (const l of g.lanes) l.key = '';
-  g.ladder = recall('ladder-' + kind, kind === 'dna' ? 'gr1k' : 'prplus');
+  g.ladder = recall('ladder-' + kind, kind === 'dna' ? 'gr1k' : 'pp');
   g.custom = recall('custom-' + kind, ''); g.customName = recall('customName-' + kind, '');
   for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
@@ -413,7 +413,7 @@ let surelyOver = false; // the last gel that was looked at lies upside down, and
 const firm = (kind, r) => r.score >= Calc.K.firm[kind] + (r.speck ? Calc.K.extra : 0); // a good enough fit
 const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse than none: if it is not certain, the user chooses first
 // Many ladders look alike. Those the lab has settle a close call, and if none are ticked the protein ladder that was chosen last does. Not so for DNA: many labs use a 100 bp and a 1 kb ladder in turn.
-const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein')]; };
+const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein', 'pp')]; };
 const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => [k, { ...l, own: ownLadders(kind).includes(k) }]));
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null, half = false) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
