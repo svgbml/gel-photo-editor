@@ -11,7 +11,7 @@ const Wells = {
     const { W, H, M } = Wells, score = Wells.net(Wells.look(pic, quad, dark), Wells.tracks), from = Math.ceil(M / (1 + 2 * M) * H), to = Math.floor((1 + M) / (1 + 2 * M) * H);
     for (let x = 0; x < W; x++) { let t = 0; for (let y = from; y < to; y++) t += Calc.clamp(score[y * W + x], -5, 5); for (let y = 0; y < H; y++) score[y * W + x] = t / (to - from); }
     const r = Wells.row(score), n = r.p ? Math.round((r.to - r.from) / r.p) + 1 : 0, xs = Array.from({ length: n }, (_, i) => (r.from + i * r.p) / W * (1 + 2 * M) - M).filter((x) => x > 0 && x < 1);
-    return Object.assign(xs, { sure: xs.length > 2 && r.gain / (n * 0.6 * r.p) >= Wells.tracks.sure });
+    return Object.assign(xs, { pitch: r.p / W * (1 + 2 * M), sure: xs.length > 2 && r.gain / (n * 0.6 * r.p) >= Wells.tracks.sure });
   } },
   sure: 3, again: 0.7, // from which mean score per point of a well a row counts, and which part of the score of the first row makes a second one certain
   mean(a, w, h, r, across) { // running mean along one direction

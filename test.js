@@ -480,8 +480,13 @@ test('the lanes from their bands: every lane of an invented gel is found, also w
     return { w, h, ch: 1, data };
   };
   const quad = [[120, 60], [730, 60], [730, 600], [120, 600]], found = Wells.tracks.find(draw(true), quad, true);
-  assert.ok(found.sure); assert.equal(found.length, 9); found.forEach((x, i) => close(x, (lanes[i] - 120) / 610, 0.025));
+  assert.ok(found.sure); assert.equal(found.length, 9); close(found.pitch, 64 / 610, 0.005); found.forEach((x, i) => close(x, (lanes[i] - 120) / 610, 0.025));
   assert.ok(!Wells.tracks.find(draw(false), quad, true).sure);
+});
+test('the picture for the networks has only real numbers, also where a photo fades into an empty background', () => {
+  const w = 600, h = 400; let r = 7;
+  const light = Float32Array.from({ length: w * h }, (_, i) => ((r = (r * 16807) % 2147483647), (r % 251) * Math.exp(-Math.max(0, i % w - 150) / 8)));
+  for (const dark of [true, false]) assert.ok(Wells.look({ w, h, ch: 1, data: dark ? light.map((x) => 255 - x) : light }, [[80, 60], [520, 60], [520, 340], [80, 340]], dark).every(Number.isFinite), dark ? 'dark' : 'light');
 });
 test('with a given number the row of wells has exactly that many, inside the frame', () => {
   const { W, H, M } = Wells, score = new Float32Array(W * H).fill(-4), at = (x) => (x + M) / (1 + 2 * M) * W, wells = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
