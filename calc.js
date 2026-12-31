@@ -6,7 +6,7 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
-  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
+  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, brimNear: 0.015, brimStrip: 0.025, brimStep: 3, brimShare: 0.75, clearRow: 1.2, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
@@ -214,6 +214,28 @@ const Calc = {
     const { l, r, t, b } = box, e = (q) => (q.rim ? 0 : K.edge), q = [[l.at + 1 + e(l), t.at + 1 + e(t)], [r.at - e(r), t.at + 1 + e(t)], [r.at - e(r), b.at - e(b)], [l.at + 1 + e(l), b.at - e(b)]];
     const found = Calc.turnPoints(q, deg, mid).map(([x, y]) => [Calc.clamp(x * k, 0, pic.w), Calc.clamp(y * k, 0, pic.h)]);
     return Calc.partly(pic, found) ? null : found;
+  },
+  // A side of the frame on the edge of the photo may mean that the edge of the gel was too faint. Looks further in for a line, at most 2 degrees slanted, where most of the height steps the same way. Gives [left, right] as pairs [top, bottom] across the frame, null where there is none.
+  brim(pic, q) {
+    const c = Calc.cut(pic, q, 420), { w, h } = c, g = Calc.plane(c, 'grey'), k = Math.max(3, Math.round(w * K.brimStrip)), P = 96, step = [];
+    for (let j = 0; j < P; j++) {
+      const a = Math.floor(j * h / P), b = Math.max(a + 1, Math.floor((j + 1) * h / P)), run = new Float64Array(w + 1), d = new Float64Array(w);
+      for (let x = 0; x < w; x++) { let t = 0; for (let y = a; y < b; y++) t += g[Math.min(h - 1, y) * w + x]; run[x + 1] = run[x] + t / (b - a); }
+      for (let x = k; x <= w - k; x++) if (x < w) d[x] = (run[x + k] - 2 * run[x] + run[x - k]) / k;
+      step.push(d);
+    }
+    const usual = Calc.at(Calc.sort(step.map((d) => Calc.at(Calc.sort(d.slice(Math.round(w / 4), Math.round(w * 3 / 4)).map(Math.abs)), 0.5) + 1e-4)), 0.5), least = 4 * K.brimStep * usual, parts = P / 4;
+    return [[q[0][0], q[3][0], 1], [pic.w - q[1][0], pic.w - q[2][0], -1]].map(([a, b, way]) => {
+      if (Math.max(a, b) > K.brimNear * pic.w) return null;
+      let best = null;
+      for (let deg = -2; deg <= 2; deg += 0.5) for (let i = Math.max(k, Math.round(w * 0.02)); i < w * 0.45; i++) {
+        const lean = Math.tan(deg * Math.PI / 180) * h, edge = way > 0 ? i : w - i, part = [];
+        for (let s = 0; s < parts; s++) { let t = 0; for (let j = s * 4; j < s * 4 + 4; j++) t += step[j][Math.round(edge + lean * (j / P - 0.5))] ?? 0; part.push(t); }
+        const up = part.filter((t) => t > least).length, down = part.filter((t) => t < -least).length, n = Math.max(up, down), most = Calc.at(Calc.sort(part.map((t) => (up > down ? t : -t))), 0.5);
+        if (n >= K.brimShare * parts && (!best || n > best.n || n === best.n && most > best.most)) best = { n, most, at: [edge - lean / 2, edge + lean / 2].map((x) => Calc.clamp(x / w, 0, 1)) };
+      }
+      return best?.at ?? null;
+    });
   },
   // A narrow frame with dark bands going on beside it at the same heights holds a few lanes and not the gel. Unless it is very narrow, the shade must go on as well: a gel on a tray has another shade than what lies beside it.
   partly(pic, q) {

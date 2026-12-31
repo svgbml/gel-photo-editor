@@ -79,6 +79,17 @@ function setKind(g, kind) {
   g.custom = recall('custom-' + kind, ''); g.customName = recall('customName-' + kind, '');
   for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
+// The lanes a network sees in the whole photo, across the photo from 0 to 1.
+const photoLanes = (g, v = viewOf(g)) => kept(`photo ${toneKey(g.tone)} ${srcKey(g)} ${g.turn} ${g.flip}`, () => Wells.photo.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], g.tone.dark));
+// Lanes on the tray beside the gel, where the frame runs on to the edge of the photo: the frame gets smaller and the lanes are looked for again. Not if the network sees a lane there or a certain well lies there.
+function tray(g) {
+  if (g.framed !== String(g.quad) || !g.lanes.length) return;
+  const v = viewOf(g), sides = Calc.brim(v, g.quad); if (!sides[0] && !sides[1]) return;
+  const w = wellsOf(g), to = Calc.project(g.quad), seen = photoLanes(g, v), here = [...seen.length > 1 ? seen.map((x) => to.back(x * v.w, to(0.5, 0.5)[1])[0]) : [], ...w.sure ? w : []]; if (!here.length) return;
+  const [l, r] = sides.map((s, i) => (s && here.every((x) => (i ? x < Math.min(...s) : x > Math.max(...s))) ? s : [i, i]));
+  if (g.lanes.every((k) => k.x > Math.max(...l) && k.x < Math.min(...r))) return;
+  g.quad = [to(l[0], 0), to(r[0], 0), to(r[1], 1), to(l[1], 1)]; g.lanes = []; setTone(g, true); findLanes(g, null, true); g.framed = String(g.quad);
+}
 // The gel in the photo, turned along with it. Undo gives the whole photo back.
 function findGel(g) {
   const q = Calc.gel(viewOf(g));
@@ -146,7 +157,7 @@ function stretch(g) {
 // A network reads the whole photo as well. If its lanes explain the photo clearly better than the lanes found so far, they count. The lanes are uncertain unless that row is clear.
 function wholePhoto(g) {
   if (!g.tone.dark || g.framed !== String(g.quad)) return;
-  const v = viewOf(g), to = Calc.project(g.quad), y = to(0.5, 0.5)[1], seen = kept(`photo ${toneKey(g.tone)} ${srcKey(g)} ${g.turn} ${g.flip}`, () => Wells.photo.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true));
+  const v = viewOf(g), to = Calc.project(g.quad), y = to(0.5, 0.5)[1], seen = photoLanes(g, v);
   if (seen.length < 2) return;
   const now = g.lanes.map((l) => to(l.x, 0.5)[0] / v.w), sure = seen.clear >= Calc.K.clearRow;
   if (wellsOf(g).sure || !(g.unsure || sure) || seen.length < now.length / 2 || !(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
@@ -703,7 +714,7 @@ function render() {
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null, true);
-  stretch(g); widen(g); wholePhoto(g); n = g.lanes.length || n;
+  stretch(g); widen(g); wholePhoto(g); tray(g); n = g.lanes.length || n;
   guessLadder(g, waits); g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then
