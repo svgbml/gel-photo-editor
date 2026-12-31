@@ -173,6 +173,24 @@ test('ladder lanes: found by themselves, two kinds in one gel, and none among sa
   for (const own of [['neb100', 'neb1k'], ['neb100'], ['neb1k']]) for (const [l, key] of [[long, 'neb1k'], [short, 'neb100']]) { const r = Calc.which([l, ...samples], has(...own), Calc.CURVE.dna); assert.deepEqual([r.key, r.sure], [key, true]); }
   assert.equal(Calc.which(samples, has('neb100', 'neb1k'), Calc.CURVE.dna).key, null); // a tick never makes a ladder of a sample
 });
+test('NEB 100 bp: a reading that gives the strong 500 band the name 600 is refused', () => {
+  const { sizes, bright } = Ladders.neb100, at = sizes.map((_, i) => 0.1 + 0.05 * i), bands = (strong) => at.map((y, i) => ({ y, rise: sizes[i] === 500 ? strong : 0.2 })), none = at.map(() => 1);
+  const read = (P, place) => Calc.match(P, place, none, sizes, bright, Calc.K.low), off = [0.05, ...at.slice(0, -1)]; // off: every band has the name of the next larger one
+  assert.equal(read(bands(0.6), at).hits.find((h) => h.size === 500).y, at[7]);
+  assert.equal(read(bands(0.6), at.map((y) => y + 0.05)), null);
+  assert.ok(read(bands(0.6), off)); // the strong band as 400: not what this rule is about
+  assert.ok(read(bands(0.2), at)); // all equally strong, as in a photo that is too bright: says nothing
+});
+test('ticked DNA ladders: only those compete, unless another one fits clearly better', () => {
+  const l = (only) => ({ only }), ask = (scores, own) => Calc.among(Object.fromEntries(Object.keys(scores).map((k) => [k, l(own.includes(k))])), (k) => scores[k]);
+  assert.deepEqual(ask({ a: 5, b: 3, c: 6.4 }, ['a', 'b']), ['a', 'b']);
+  assert.deepEqual(ask({ a: 5, b: 3, c: 6.6 }, ['a', 'b']), ['a', 'b', 'c']);
+  assert.deepEqual(ask({ a: 5, b: 3, c: 6 }, []), ['a', 'b', 'c']);
+  // A GeneRuler lane keeps its own name, or stays open, in a lab that ticked the two of NEB.
+  const { sizes, bright } = Ladders.gr50, p = lane(sizes.map((s) => [0.12 + 0.72 / (1 + (s / 800) ** 0.8), bright.includes(s) ? 0.7 : 0.35])), own = ['neb100', 'neb1k'];
+  const r = Calc.which([p, lane([], 4)], Object.fromEntries(Object.entries(Ladders).filter(([, q]) => q.kind === 'dna').map(([k, q]) => [k, { ...q, own: own.includes(k), only: own.includes(k) }])), Calc.CURVE.dna);
+  assert.ok(r.key === 'gr50' || !r.sure);
+});
 test('the example protein gel: the ladder lane is a ladder with all its bands, the extracts with many bands are not', () => {
   const { base, lanes: xs } = protein, profiles = xs.map((x) => Calc.profile(base, true, Calc.borders(xs, x)));
   const [r, dna] = ['protein', 'dna'].map((kind) => Calc.which(profiles, Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind)), Calc.CURVE[kind]));
