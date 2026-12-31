@@ -163,8 +163,17 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     });
     assert.deepEqual(has, ['protein', 0, true, true, 0, 0.5, 0, true]);
   }
+  { // a number of lanes that the user types: the gel's own lanes stay, new ones come in a gap, and too many go away one by one
+    const has = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], raw = Example.protein(), g = await addPhoto('count', raw, null, raw.quad); S.gels = [g]; now = g.id; past = []; future = []; findLanes(g, null);
+      const xs = g.lanes.map((l) => l.x), step1 = xs[1] - xs[0], near = (a, b) => a.every((x) => b.some((y) => Math.abs(x - y) < step1 * 0.1)), gap = xs.filter((_, i) => i !== 3);
+      const out = [xs.length, near(xs, fittedLanes(g, 9, gap) ?? []), near(fittedLanes(g, 7, xs) ?? [0.5], xs), fittedLanes(g, 7, xs).length, fittedLanes(g, 40, xs)];
+      [S.gels, now, past, future] = keep; await go(keep[4]); return out;
+    });
+    assert.deepEqual(has, [9, true, true, 7, null]);
+  }
   await page.evaluate(() => remember('ladder-protein', null));
-  { // the frame that was found ends just inside a lane at the side: it gets wider, but not if the user has moved it or if the wells are certain
+  { // the frame that was found ends just inside a lane at the side: it gets wider, but not if the user has moved it
     const has = await page.evaluate(async () => {
       const keep = [S.gels, now, past, future, step], raw = Example.protein(), out = [], find = Wells.find;
       for (const [found, sure] of [[true, false], [false, false], [true, true]]) {
@@ -176,7 +185,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
       }
       Wells.find = find; [S.gels, now, past, future] = keep; await go(keep[4]); return out;
     });
-    assert.deepEqual(has, [9, 9, 9, 8, 9, 8]);
+    assert.deepEqual(has, [9, 9, 9, 8, 9, 9]); // with certain wells it is the clear row of the whole photo that brings the lane back
   }
   { // two rows of wells: one button makes two gels, each with its own lanes and ladder, and undo makes it one again. An invented gel
     const has = await page.evaluate(async () => {
