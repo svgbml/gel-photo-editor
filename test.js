@@ -91,6 +91,10 @@ test('a known ladder tells where the bands of the other ladders lie', () => {
   for (const m of found.hits) close(m.y, at(m.size), 0.01);
   assert.equal(Calc.beside(marks, [0.2, 0.33, 0.41, 0.55, 0.6, 0.72].map((y) => ({ y, rise: 30 })), dna, 'neb100'), null, 'a sample');
   assert.equal(Calc.beside(marks.slice(0, 3), bands('neb1k'), dna, 'neb100'), null, 'too few known sizes');
+  // In a lane with too much DNA the bands can lie one size off. Then the lowest size has only a faint band, and the real lowest band is just below it.
+  const off = [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500].map((s) => ({ y: at(s), rise: 40 })), faint = { y: at(1000), rise: 8 }, below = { y: 2 * at(1000) - at(1500), rise: 40 }, two = { neb100: dna.neb100, neb1k: dna.neb1k };
+  assert.equal(Calc.beside(marks, [...off, faint], two, 'neb100')?.key, 'neb1k');
+  assert.equal(Calc.beside(marks, [...off, faint, below], two, 'neb100'), null, 'one band off');
 });
 test('no ladder fits well: the lane with several strong bands close together is still the ladder', () => {
   const lane = (bands) => { const v = new Float32Array(900); for (const [y, h] of bands) for (let k = -12; k <= 12; k++) v[Math.round(y * 900) + k] += h * Math.exp(-(k * k) / 18); return v; };
@@ -174,14 +178,15 @@ test('ladder lanes: found by themselves, two kinds in one gel, and none among sa
   assert.equal(Calc.which(samples, has('neb100', 'neb1k'), Calc.CURVE.dna).key, null); // a tick never makes a ladder of a sample
 });
 test('a second lane does not get the name of the clearest lane if another ladder fits it clearly better', () => {
-  const dna = Object.fromEntries(['neb100', 'neb1k'].map((k) => [k, { ...Ladders[k], own: true, only: true }])), P = Array.from({ length: 9 }, (_, i) => [0.15 + i * 0.08, 0.4]), lanes = [lane(P), lane(P, 2)], fit = Calc.fit;
+  const dna = Object.fromEntries(['neb100', 'neb1k'].map((k) => [k, { ...Ladders[k], own: true, only: true }])), P = Array.from({ length: 9 }, (_, i) => [0.15 + i * 0.08, 0.4]), lanes = [lane(P), lane(P, 2)], fit = Calc.fit; let lead = 0;
   const name = (own, other) => { // how well the second lane fits as 100 bp and as 1 kb
     let n = 0;
     Calc.fit = (peaks, sizes) => { const first = n++ < 2, hundred = sizes === Ladders.neb100.sizes; return { score: first ? (hundred ? 5.5 : 1) : hundred ? own : other, hits: sizes.slice(-9).map((size, i) => ({ y: peaks[i].y, size })) }; };
-    try { return Calc.which(lanes, dna, Calc.CURVE.dna).keys; } finally { Calc.fit = fit; }
+    try { const r = Calc.which(lanes, dna, Calc.CURVE.dna); lead = r.ahead; return r.keys; } finally { Calc.fit = fit; }
   };
   assert.deepEqual(name(2.6, 3.8), ['neb100', null]); // left for beside(), which knows how far every size ran
   assert.deepEqual(name(3.2, 3.8), ['neb100', 'neb100']); // about as good: the clearest lane decides
+  close(lead, (5.5 + 3.2 - 1 - 3.8) / 2, 1e-9); // how far the name leads the next one, over these lanes
 });
 test('NEB 100 bp: a reading that gives the strong 500 band the name 600 is refused', () => {
   const { sizes, bright } = Ladders.neb100, at = sizes.map((_, i) => 0.1 + 0.05 * i), bands = (strong) => at.map((y, i) => ({ y, rise: sizes[i] === 500 ? strong : 0.2 })), none = at.map(() => 1);
