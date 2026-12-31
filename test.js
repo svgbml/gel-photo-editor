@@ -91,6 +91,10 @@ test('a known ladder tells where the bands of the other ladders lie', () => {
   for (const m of found.hits) close(m.y, at(m.size), 0.01);
   assert.equal(Calc.beside(marks, [0.2, 0.33, 0.41, 0.55, 0.6, 0.72].map((y) => ({ y, rise: 30 })), dna, 'neb100'), null, 'a sample');
   assert.equal(Calc.beside(marks.slice(0, 3), bands('neb1k'), dna, 'neb100'), null, 'too few known sizes');
+  // The largest size alone, with two or more missing below it, is a guess: that band gets no size.
+  const lone = (from) => { const P = [from, 3000, 2000, 1500, 1000, 500].map((s) => ({ y: at(s), rise: 40 })), hits = P.map((p, i) => ({ y: p.y, size: [from, 3000, 2000, 1500, 1000, 500][i] })); return Calc.finish({ top: 0.02, k: 0.8, c: 1100, slope: 0.8, far: 0.35, hits }, Ladders.neb1k.sizes, P, [3000], true).map((m) => m.size); };
+  assert.deepEqual(lone(8000), [3000, 2000, 1500, 1000, 500]);
+  assert.deepEqual(lone(5000), [5000, 3000, 2000, 1500, 1000, 500], 'one missing is not a problem');
   // In a lane with too much DNA the bands can lie one size off. Then the lowest size has only a faint band, and the real lowest band is just below it.
   const off = [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500].map((s) => ({ y: at(s), rise: 40 })), faint = { y: at(1000), rise: 8 }, below = { y: 2 * at(1000) - at(1500), rise: 40 }, two = { neb100: dna.neb100, neb1k: dna.neb1k };
   assert.equal(Calc.beside(marks, [...off, faint], two, 'neb100')?.key, 'neb1k');

@@ -74,6 +74,16 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3)); const g = await addPhoto('twee rijen.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = []; ready(g); go('photo');
     });
     assert.equal(await look(() => S.gels.length), 2, 'a clear second row is split by itself');
+    // a second row that is less clear: split if both halves have the same ladder, otherwise the program asks and nothing has changed
+    assert.deepEqual(await look(() => {
+      const own = [S.gels, now, past, future], [darker, which] = [Wells.darker, Calc.which], raw = photos.get(S.gels[0].id), out = [];
+      for (const same of [true, false]) {
+        const id = nextId++, g = { ...structuredClone(S.gels[0]), id, quad: null, lanes: [], pair: 0, single: false, done: false, loose: null, others: [], two: 0, auto: '', away: [], seen: [] }; photos.set(id, raw); g.quad = whole(g); g.shot = id; S.gels = [g]; now = id;
+        cache.clear(); Wells.darker = () => false; if (!same) Calc.which = (...a) => ({ ...which(...a), others: ['gr1k'] }); const next = nextId, said = ready(g); Wells.darker = darker; Calc.which = which;
+        out.push([S.gels.length, said[0], !!S.gels[0].two, S.gels[0] === g, nextId - next, photos.has(next), now === id]); for (const k of S.gels) photos.delete(k.id); S.gels = own[0]; now = own[1];
+      }
+      cache.clear(); [S.gels, now, past, future] = own; return out;
+    }), [[2, 'rowsFound', false, false, 1, true, true], [1, 'twoRows', true, true, 0, false, true]]);
     const state = () => look(() => S.gels.map((g) => [g.lanes.length, Math.round(Calc.frameSize(g.quad)[1]), !!g.pair])), two = await state(); assert.equal(two.length, 2); assert.deepEqual(two.map((r) => r[0]), [13, 13]); assert.ok(two.every((r) => r[2]));
     await page.screenshot({ path: dir + 'table-rows-photo.png' }); const line = await page.locator('#overlay [data-h=split]').boundingBox(); await page.mouse.move(line.x + 300, line.y + line.height / 2); await page.mouse.down(); await page.mouse.move(line.x + 300, line.y + 8); await page.mouse.move(line.x + 300, line.y + 15); await page.mouse.up(); const moved = await state(); assert.ok(moved[0][1] > two[0][1] && moved[1][1] < two[1][1], 'the line between the rows moves'); near(moved[0][1] + moved[1][1], two[0][1] + two[1][1], 2, 'together as high'); await page.click('#undo'); assert.deepEqual(await state(), two);
     await go('gel'); assert.equal(await page.locator('#strips .laneFoot').count(), 26); assert.deepEqual([(await page.locator('#strips .laneFoot b').allInnerTexts()).at(0), (await page.locator('#strips .laneFoot b').allInnerTexts()).at(-1)], ['M', '24']); await page.screenshot({ path: dir + 'table-rows-lanes.png' });

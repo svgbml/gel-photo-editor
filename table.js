@@ -74,10 +74,21 @@ function relane(g, count) { // in the frame from before the crop; a crop that th
   if (mine) { rows.forEach((k, i) => { moveFrame(k, rowQuad(quad, split, i)); k.loose = was[i]; k.tightened = k.quad; }); setTone(g); } else settle(g);
   return n;
 }
+// The same ladder in the same lane of both halves, with a size on each of its bright bands: that only happens if there really are two rows.
+const sameLadder = (a, b) => {
+  const of = (g) => (certain(g) ? g.lanes.filter((l) => l.ladder && l.marks.length && Ladders[ladderOf(g, l)].bright.every((s) => l.marks.some((m) => m.size === s))) : []);
+  return of(a).some((l) => of(b).some((k) => ladderOf(a, l) === ladderOf(b, k) && Math.abs(l.x - k.x) < 0.03));
+};
 function ready(g) { // gives the message about it, or null if there was nothing to do
   if (!g || g.done || g.lanes.length) return null;
   const said = prepare(g); settle(g); g.done = true;
-  if (g.two && !g.tone.dark && !g.picked && wellsOf(g).clear) { const was = now; splitRows(g); now = was; settle(g = S.gels.find((k) => k.id === g.id)); return ['rowsFound']; } // a clear second row; one click makes it one row again
+  if (g.two && !g.tone.dark && !g.picked) { // a clear second row; one click makes it one row again
+    const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g);
+    splitRows(g); now = was;
+    const pair = S.gels.filter((k) => k.pair === old.id);
+    if (clear || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); return ['rowsFound']; }
+    S.gels = gels; Object.assign(g, old); photos.delete(id); nextId = id; // not certain: the user decides
+  }
   return said;
 }
 
