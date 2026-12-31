@@ -143,6 +143,18 @@ function stretch(g) {
   if (g.lanes.length < many || g.lanes.length > Math.max(many + gel.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
+// A network reads the whole photo as well. If its lanes explain the photo clearly better than the lanes found so far, they count. The lanes are uncertain unless that row is clear.
+function wholePhoto(g) {
+  if (!g.tone.dark || g.framed !== String(g.quad)) return;
+  const v = viewOf(g), to = Calc.project(g.quad), y = to(0.5, 0.5)[1], seen = kept(`photo ${toneKey(g.tone)} ${srcKey(g)} ${g.turn} ${g.flip}`, () => Wells.photo.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true));
+  if (seen.length < 2) return;
+  const now = g.lanes.map((l) => to(l.x, 0.5)[0] / v.w), sure = seen.clear >= Calc.K.clearRow;
+  if (wellsOf(g).sure || !(g.unsure || sure) || seen.length < now.length / 2 || !(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
+  const old = g.lanes.map((l) => to(l.x, 0.5)), row = seen.map((x) => [x * v.w, y]), us = row.map((p) => to.back(...p)[0]), step = seen.pitch * v.w / Math.hypot(to(1, 0.5)[0] - to(0, 0.5)[0], to(1, 0.5)[1] - to(0, 0.5)[1]), l = Math.min(0, us[0] - 0.6 * step), r = Math.max(1, us.at(-1) + 0.6 * step);
+  g.quad = [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, z]) => to(x, z)).map(([x, z]) => [Calc.clamp(x, 0, v.w), Calc.clamp(z, 0, v.h)]); setTone(g);
+  const here = Calc.project(g.quad), at = (p) => here.back(...p)[0];
+  g.lanes = row.map((p) => ({ x: at(p), name: '', show: true, ladder: false, marks: [] })); waits = old.map(at); g.unsure = !sure; g.framed = String(g.quad);
+}
 async function decode(name, bytes) {
   const head = new Uint8Array(bytes); if (Sources.is1sc(head)) return Sources.read1sc(bytes);
   const deep = await Sources.png16(bytes); if (deep) return deep;
@@ -682,7 +694,7 @@ function render() {
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null, true);
-  stretch(g); widen(g); n = g.lanes.length || n;
+  stretch(g); widen(g); wholePhoto(g); n = g.lanes.length || n;
   guessLadder(g, waits); g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then
