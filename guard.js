@@ -14,12 +14,12 @@ const cutOff = (g) => kept(`cut ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.la
   const loud = 0.25 * Math.max(...lanes.map((l) => Math.max(0, ...Calc.fine(profileOf(g, l)).map((p) => p.rise)))); if (!(loud > 0)) return out;
   const wide = Calc.at(Calc.sort(xs.map((x) => { const [a, z] = Calc.borders(xs, x); return z - a; })), 0.5), beside = (l) => { const [a, z] = Calc.borders(xs, l.x); return [a, z].filter((x) => x > 0.01 && x < 0.99).map((x) => [x - wide * 0.06, x + wide * 0.06]); };
   for (const side of ['top', 'bottom']) { const b = beyond(g, side); if (b) for (const i of Bench.cutBands(lanes.map((l) => Calc.profile(b.base, g.tone.dark, Calc.borders(xs, l.x))), side === 'top' ? b.m / (1 + b.m) : 1 / (1 + b.m), loud, side === 'top' ? 0.7 : 1, lanes.map((l) => beside(l).map((r) => Calc.profile(b.base, g.tone.dark, r))))) out.push({ side, n: numberOf(g, lanes[i]) }); }
-  // The dye front runs on beside the gel too, but it also lies between the lanes, over most of the width. A band does not.
+  // The dye front runs on beside the gel too, but it also lies between the lanes, over most of the width. A band does not, unless the lanes touch each other, and then there are more than two.
   const order = [...xs].sort((a, b) => a - b), between = order.slice(1).map((x, i) => { const m = (x + order[i]) / 2; return Calc.fine(Calc.profile(baseOf(g), g.tone.dark, [m - wide * 0.06, m + wide * 0.06])); }), across = (y) => between.length > 1 && between.filter((ps) => ps.some((p) => p.rise > loud / 2 && Math.abs(p.y - y) < 0.015)).length > between.length / 2;
   for (const side of ['left', 'right']) { // a band that runs on beyond the side: a lane is cut through
     const b = beyond(g, side); if (!b) continue; const w = Math.min(0.02, b.m) / (1 + b.m), e = side === 'left' ? b.m / (1 + b.m) : 1 / (1 + b.m), peaks = (range) => Calc.fine(Calc.profile(b.base, g.tone.dark, range)).filter((p) => p.rise > loud && p.y > 0.04 && p.y < 0.96), last = side === 'left' ? natural(g)[0] : natural(g).at(-1), own = Calc.fine(profileOf(g, last)).filter((p) => p.rise > loud), [out_, in_] = [peaks(side === 'left' ? [e - w, e] : [e, e + w]), peaks(side === 'left' ? [e, e + w] : [e - w, e])];
     // A ruler or the edge of a tray also runs on, but at other heights than the bands of the lane.
-    const on = out_.filter((p) => in_.some((q) => Math.abs(p.y - q.y) < 0.01)), real = on.filter((p) => own.some((q) => Math.abs(p.y - q.y) < 0.01) && !across(p.y));
+    const on = out_.filter((p) => in_.some((q) => Math.abs(p.y - q.y) < 0.01)), fit = on.filter((p) => own.some((q) => Math.abs(p.y - q.y) < 0.01)), real = fit.length > 2 ? fit : fit.filter((p) => !across(p.y));
     if (real.length && real.length * 2 > out_.length) out.push({ side, n: numberOf(g, last) });
   }
   return out;
