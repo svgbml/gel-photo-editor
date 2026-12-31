@@ -243,6 +243,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - Waarschuwing dat een band aan de zijkant buiten de uitsnede doorloopt (versie 1.15.3): een kleurfront of gelrand telt minder snel mee. Op 38 labgels met zo'n waarschuwing gingen de onterechte van 38 naar 19; de 4 terechte bleven. De regel is op deze gels gekozen.
 - Lanen bij donkere banden (versie 1.15.4): het netwerk dat de hele foto leest beslist nu ook mee als er geen gelrand is gevonden, en bij zekere slots als het beeld duidelijk is. Op 276 openbare eiwitgels kloppen alle lanen nu op 208 in plaats van 198. Op 197 gels uit het lab verandert er niets.
 - Aantal lanen intypen bij donkere banden (versie 1.15.4): het programma vult de gevonden lanen aan of haalt de minst duidelijke weg. Met het juiste aantal blijven alle gevulde lanen goed op 145 in plaats van 103 van 194 openbare eiwitgels. Getest op echte resultaten: 103 in plaats van 89 van 115 eiwitgels, en 28 in plaats van 29 van 30 agarosegels.
+- Aantal lanen intypen (versie 1.15.5): de ladder, zijn naam en je eigen lanennamen blijven staan bij lanen die op hun plek blijven. Getest op echte resultaten: op 115 eiwitgels gaat er geen goede laddernaam meer verloren, in versie 1.15.4 waren dat er 7.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
