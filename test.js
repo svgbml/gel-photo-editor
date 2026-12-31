@@ -533,6 +533,17 @@ test('the brightest band of a ladder gets its size, also when a weak band beside
   assert.equal(sorted.find((m) => m.size === 1000)?.y, top, 'and not 900'); assert.ok(!sorted.some((m) => m.size === 900)); assert.ok(sorted.length > 9);
   const dull = peaks.map((p) => ({ ...p, rise: 0.15 })); assert.equal(Calc.finish(best, sizes, dull, bright).find((m) => m.size === 1000)?.y, Calc.finish(best, sizes, dull).find((m) => m.size === 1000)?.y, 'a band that is not bright is left alone');
 });
+test('the lanes in the whole photo: uneven distances and empty lanes in between, and what other lanes are worth beside them', () => {
+  const at = [30, 51, 70, 92, 134, 155], W = 200, means = Array.from({ length: W }, (_, i) => (at.some((x) => Math.abs(x - i - 0.5) < 7) ? 2 : -2)), r = Wells.lanes(means); // one empty lane between 92 and 134
+  assert.equal(r.xs.length, at.length); r.xs.forEach((x, i) => assert.ok(Math.abs(x - at[i]) <= 2, `${r.xs}`)); assert.ok(r.clear > 1);
+  const worth = (xs) => Wells.worth(means, xs), full = worth(at);
+  assert.ok(full > worth(at.slice(1)) && full > worth([...at, 176]) && full > worth(at.map((x) => x + 10)), 'a lane too few, one too many, all of them beside their place'); assert.equal(worth([30]), -Infinity);
+  assert.equal(Wells.lanes(Array(W).fill(-1)).xs.length, 0, 'nothing that looks like a lane');
+});
+test('beyond the edge of the photo the picture goes on as it was at the edge', () => {
+  const { W, H } = Wells, v = new Float32Array(W * H).fill(NaN); for (let y = 5; y < H - 5; y++) for (let x = 10; x < W - 10; x++) v[y * W + x] = x + y;
+  Wells.extend(v); assert.equal(v[20 * W], 30); assert.equal(v[20 * W + W - 1], W - 11 + 20); assert.equal(v[W - 1], W - 11 + 5); assert.ok(!v.some(Number.isNaN));
+});
 test('cropping to the lanes and bands: nothing with a band goes, empty gel does', () => {
   const w = 600, h = 800, xs = [0.3, 0.42, 0.54, 0.66], draw = (low, ...edges) => { const grey = new Float32Array(w * h).fill(0.2); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lane = xs.findIndex((c) => Math.abs(x / w - c) < 0.045); if (lane >= 0 && Math.abs(y - 160 - lane * 40) < 3) grey[y * w + x] = 0.8; if (lane === 2 && Math.abs(y - low) < 3) grey[y * w + x] = 0.3; if (edges.some((e) => Math.abs(y - e) < 3)) grey[y * w + x] = Math.max(0.33, grey[y * w + x]); } return { w, h, grey }; };
   const [l, t, r, b] = Calc.tight(draw(440), false, xs, 0.12);
