@@ -1,6 +1,7 @@
 // node look-photos.js    (needs Playwright, which is not part of the tool)
 // Opening photos in a real browser: photos in documents, pictures in one TIFF, exposures, the camera, a folder and lane layouts. All pictures are invented.
 const { chromium } = require('playwright');
+const help = require('./look-help.js');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -31,12 +32,12 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   // a Word file with two photos: choose one, and the warning
   const zip = Extras.zip([['word/media/image1.png', Buffer.from(made['agarose.png'], 'base64')], ['word/media/image2.jpeg', Buffer.from(made['protein.jpeg'], 'base64')]].map(([name, data]) => ({ name, data })));
   await page.setInputFiles('#files', file('verslag.docx', Buffer.from(zip))); await page.waitForSelector('#pick[open]'); assert.equal(await page.locator('#pickList canvas').count(), 2); await shot('photos-pick.png'); await page.locator('#pickList input').first().check(); await page.click('#pick .act');
-  await page.waitForFunction(() => S.gels.length === 1); assert.equal(await look(() => step), 'check'); assert.match(await text('troubles'), /uit een document/); assert.equal(await look(() => gel().name), 'verslag.docx · image1.png');
-  await page.click('#next'); await page.click('#layoutUse'); await status(/schema met 8 lanen is ingevuld/); assert.deepEqual(await look(() => natural(gel()).map((l) => [l.name, l.expect, roleOf(l)])), [['M', '', 'ladder'], ['WT', '1500', 'sample'], ['K1', '1500', 'sample'], ['K2', '620', 'sample'], ['NTC', '', 'neg'], ['K3', '', 'sample'], ['K4', '', 'sample'], ['M', '', 'ladder']]); assert.ok(await look(() => laddersOf(gel()).length) > 0);
+  await page.waitForFunction(() => S.gels.length === 1); assert.equal(await look(() => step), 'photo'); await look(() => go('remarks')); assert.match(await text('remarks'), /uit een document/); assert.equal(await look(() => gel().name), 'verslag.docx · image1.png');
+  await look(() => go('fill')); await page.click('#layoutUse'); await status(/schema met 8 lanen is ingevuld/); assert.deepEqual(await look(() => natural(gel()).map((l) => [l.name, l.expect, roleOf(l)])), [['M', '', 'ladder'], ['WT', '1500', 'sample'], ['K1', '1500', 'sample'], ['K2', '620', 'sample'], ['NTC', '', 'neg'], ['K3', '', 'sample'], ['K4', '', 'sample'], ['M', '', 'ladder']]); assert.ok(await look(() => laddersOf(gel()).length) > 0);
   await page.setInputFiles('#files', file('leeg.docx', Buffer.from(Extras.zip([{ name: 'word/document.xml', data: Buffer.from('x') }])))); await status(/geen foto/);
   await page.setInputFiles('#files', [file('a.docx', Buffer.from(zip))]); await page.waitForSelector('#pick[open]'); await page.click('#pick button[value=""]'); await page.waitForTimeout(100); assert.equal(await look(() => S.gels.length), 1, 'nothing chosen, nothing opened');
   // a TIFF with three pictures
-  await page.setInputFiles('#files', file('reeks.tif', tiff(0.25, 1, 3))); await page.waitForFunction(() => S.gels.length === 2); await look(() => { remember('guide', false); go('crop'); });
+  await page.setInputFiles('#files', file('reeks.tif', tiff(0.25, 1, 3))); await page.waitForFunction(() => S.gels.length === 2); await look(() => { go('crop'); });
   assert.equal(await page.locator('#page option').count(), 3); const quad = await look(() => JSON.stringify(gel().quad)); await page.selectOption('#page', '1'); await status(/Beeld 2/); assert.equal(await look(() => JSON.stringify(gel().quad)), quad); assert.ok(await look((v) => Math.abs(picOf(gel()).hi - v) < 2, 257 * grey.reduce((a, b) => Math.max(a, b), 0))); await page.selectOption('#page', '2'); await status(/Beeld 3/);
   await page.click('#shotsBox summary'); assert.equal(await page.locator('#exposures tr').count(), 4); assert.match(await page.locator('#exposures .best').innerText(), /reeks\.tif \(2\)|reeks\.tif \(voorstel\)/); assert.match(await page.locator('#exposures tr').last().innerText(), /[1-9]/); await shot('photos-exposures.png');
   await page.locator('#exposures .best button').click(); assert.equal(await look(() => gel().shot), await look(() => exposuresOf(gel()).at(Sources.bestExposure(exposuresOf(gel()), 0.0005)).i));

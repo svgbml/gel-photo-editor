@@ -4,13 +4,13 @@ const { chromium } = require('playwright');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
-const TOOL = require('./tool.js');
+const TOOL = require('./tool.js'), help = require('./look-help.js');
 execFileSync(process.execPath, [`${__dirname}/build.js`]);
 (async () => {
   const browser = await chromium.launch(), context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 900 }, acceptDownloads: true }), problems = [], dir = `${__dirname}/shots/`; fs.mkdirSync(dir, { recursive: true });
   const page = await context.newPage(); page.setDefaultTimeout(20000); page.on('pageerror', (e) => problems.push(e.message)); page.on('dialog', (d) => d.accept());
   await page.goto(`file://${__dirname}/dist/${TOOL.file}`); await page.click('#example'); await page.waitForSelector('#work:not([hidden])');
-  const go = (s) => page.click('#step-' + s), look = (f, a) => page.evaluate(f, a), at = async (x, y) => { const b = await page.locator('#overlay').boundingBox(); return [b.x + x * b.width, b.y + y * b.height]; };
+  const go = help.go(page), seen = () => help.seen(page), look = (f, a) => page.evaluate(f, a), at = async (x, y) => { const b = await page.locator('#overlay').boundingBox(); return [b.x + x * b.width, b.y + y * b.height]; };
   const pull = async (a, b) => { await page.mouse.move(...await at(...a)); await page.mouse.down(); await page.mouse.move(...await at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)); await page.mouse.move(...await at(...b)); await page.mouse.up(); };
   const save = async (id, name) => { const [d] = await Promise.all([page.waitForEvent('download'), page.click('#' + id)]); await d.saveAs(dir + name); return d.suggestedFilename(); };
   const pen = (n) => page.click(`#pens button:nth-child(${n})`), words = () => page.locator('#figure').textContent(), open = (name) => page.locator('summary', { hasText: name }).click(), shot = (name) => page.screenshot({ path: dir + name });
@@ -36,13 +36,14 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   // report in two languages
   await page.selectOption('#reportLang', 'both'); assert.match(await page.locator('#methods').inputValue(), /bewerkt met Geldoka[^]*processed with Gel Darkroom/); await shot('finish-report.png');
   // every kind of file
+  assert.ok(await page.isDisabled('#savePdf'), 'first the checks'); await seen();
   await save('savePdf', 'finish.pdf'); await save('saveDocx', 'finish.docx'); await save('savePptx', 'finish.pptx');
   await page.check('#glass'); await save('savePng', 'finish-glass.png'); await save('savePptx', 'finish-dark.pptx'); await save('saveDocx', 'finish-dark.docx');
   assert.deepEqual(await look(async () => { const c = await drawn(); return [...c.getContext('2d').getImageData(1, 1, 1, 1).data]; }), [0, 0, 0, 0], 'no background'); assert.equal(await look(async () => { const c = await drawn(S.gels, false); return c.getContext('2d').getImageData(1, 1, 1, 1).data[3]; }), 255); await shot('finish-glass-page.png'); await page.uncheck('#glass');
   await save('saveAll', 'finish.zip');
   // strips
   await go('notes'); await pen(6); await page.fill('#noteText', '*lacZ*'); await pull([0.8, 0.33], [0.8, 0.52]); await page.fill('#noteText', 'β-actine'); await pull([0.8, 0.6], [0.8, 0.7]); await shot('finish-strips-notes.png');
-  await go('figure'); assert.match(await page.locator('#caption').inputValue(), /stroken uit dezelfde gel/); assert.match(await page.locator('#report').inputValue(), /Alleen deze stroken/); assert.equal(await page.locator('#figure tspan[font-style=italic], #figure [font-style=italic]').count() > 0, true); await shot('finish-strips.png'); await save('savePptx', 'finish-strips.pptx'); await save('savePng', 'finish-strips-figure.png');
+  await go('figure'); assert.match(await page.locator('#caption').inputValue(), /stroken uit dezelfde gel/); assert.match(await page.locator('#report').inputValue(), /Alleen deze stroken/); assert.equal(await page.locator('#figure tspan[font-style=italic], #figure [font-style=italic]').count() > 0, true); await shot('finish-strips.png'); await seen(); await save('savePptx', 'finish-strips.pptx'); await save('savePng', 'finish-strips-figure.png');
   // the project keeps it all
   const kept = await look(() => JSON.stringify([S.fig, S.gels.map((g) => [g.side, g.hide, g.notes.map((n) => Object.entries(n).sort())])])), text = await look(() => projectText()); await page.setInputFiles('#files', { name: 'x.gelproject', mimeType: 'application/json', buffer: Buffer.from(text) }); await page.waitForTimeout(800); assert.equal(await look(() => JSON.stringify([S.fig, S.gels.map((g) => [g.side, g.hide, g.notes.map((n) => Object.entries(n).sort())])])), kept);
   await page.setViewportSize({ width: 390, height: 800 }); await go('figure'); await page.screenshot({ path: dir + 'finish-phone.png', fullPage: true }); assert.ok(await look(() => document.documentElement.scrollWidth <= innerWidth), 'fits on a phone');

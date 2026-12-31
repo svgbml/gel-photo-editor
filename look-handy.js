@@ -4,13 +4,13 @@ const { chromium } = require('playwright');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
-const TOOL = require('./tool.js');
+const TOOL = require('./tool.js'), help = require('./look-help.js');
 execFileSync(process.execPath, [`${__dirname}/build.js`]);
 (async () => {
   const browser = await chromium.launch(), context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 900 }, acceptDownloads: true }), problems = [], dir = `${__dirname}/shots/`;
   const page = await context.newPage(); page.on('pageerror', (e) => problems.push(e.message));
   await page.goto(`file://${__dirname}/dist/${TOOL.file}`); await page.click('#example'); await page.waitForSelector('#work:not([hidden])');
-  const go = (s) => page.click('#step-' + s), at = async (x, y) => { const b = await page.locator('#overlay').boundingBox(); return [b.x + x * b.width, b.y + y * b.height]; }, look = (f, a) => page.evaluate(f, a);
+  const go = help.go(page), seen = () => help.seen(page), at = async (x, y) => { const b = await page.locator('#overlay').boundingBox(); return [b.x + x * b.width, b.y + y * b.height]; }, look = (f, a) => page.evaluate(f, a);
   const pull = async (from, to, shot) => { await page.mouse.move(...from); await page.mouse.down(); await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2); await page.mouse.move(...to); if (shot) await page.screenshot({ path: dir + shot }); await page.mouse.up(); }, near = (a, b, d = 0.01) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`);
   const middle = async (h) => { const b = await page.locator(`[data-h="${h}"]`).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
   // bands: drag, arrow keys, Delete
@@ -45,11 +45,11 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   await go('bands'); await page.selectOption('#ladder', 'custom'); await page.fill('#custom', '900 600 300'); await page.keyboard.press('Tab'); await page.fill('#customName', 'Labladder'); await page.keyboard.press('Tab'); assert.equal(await page.inputValue('#ladder'), 'own:Labladder');
   await page.selectOption('#ladder', 'gr1k'); await page.selectOption('#ladder', 'own:Labladder'); assert.deepEqual(await look(() => sizesOf(gel())), [900, 600, 300]); await page.screenshot({ path: dir + 'handy-own.png' });
   // order by dragging, each gel separately, Ctrl+S
-  const ids = await look(() => S.gels.map((g) => g.id)); await page.locator('.thumbRow').nth(1).dragTo(page.locator('.thumbRow').nth(0)); assert.deepEqual(await look(() => S.gels.map((g) => g.id)), ids.reverse());
+  const ids = await look(() => S.gels.map((g) => g.id)); await go('gels'); await page.locator('.thumbRow').nth(1).dragTo(page.locator('.thumbRow').nth(0)); assert.deepEqual(await look(() => S.gels.map((g) => g.id)), ids.reverse());
   await go('figure'); await page.fill('#detail', '2% agarose'); await page.keyboard.press('Tab'); await page.fill('#detail', ''); await page.keyboard.press('Tab'); await page.click('#last_detail'); assert.equal(await page.inputValue('#detail'), '2% agarose');
-  let [d] = await Promise.all([page.waitForEvent('download'), page.click('#saveEach')]); await d.saveAs(dir + 'each.zip'); console.log(execFileSync('python3', ['-I', '-m', 'zipfile', '-l', dir + 'each.zip'], { encoding: 'utf8' })); assert.ok(fs.statSync(dir + 'each.zip').size > 50000);
+  let [d] = await Promise.all([page.waitForEvent('download'), seen().then(() => page.click('#saveEach'))]); await d.saveAs(dir + 'each.zip'); console.log(execFileSync('python3', ['-I', '-m', 'zipfile', '-l', dir + 'each.zip'], { encoding: 'utf8' })); assert.ok(fs.statSync(dir + 'each.zip').size > 50000);
   [d] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Control+s')]); assert.match(d.suggestedFilename(), /gelproject$/);
-  await page.click('#help'); await page.screenshot({ path: dir + 'handy-help.png' }); await page.keyboard.press('Escape');
+  await help.tool(page)('tool_help'); await page.screenshot({ path: dir + 'handy-help.png' }); await page.keyboard.press('Escape');
   // two fingers on a phone
   const phone = await browser.newContext({ locale: 'nl-NL', viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await phone.newPage(); p.on('pageerror', (e) => problems.push(e.message));
   await p.goto(`file://${__dirname}/dist/${TOOL.file}`); await p.tap('#example'); await p.waitForSelector('#work:not([hidden])'); await p.evaluate(() => go('bands')); await p.locator('#stage').scrollIntoViewIfNeeded();

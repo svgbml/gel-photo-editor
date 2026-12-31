@@ -11,9 +11,17 @@ const nearTo = (size, want) => !!size && !size.limit && Math.abs(Math.log(size.s
 const sizeWords = (g, s) => (s ? (s.limit || '') + show(g, s.limit ? s.size : Calc.round(s.size)) : '?');
 // The bands of a lane: those the user marked, or else those the program sees.
 function foundIn(g, l) {
-  if (l.marks.length) return [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ mark: m, size: sizeAtOf(g, l.x, m.y) }));
-  const w = wideOf(g);
-  return bandsIn(w, w.lanes[g.lanes.indexOf(l)]);
+  if (l.marks.length) return [...l.marks].sort((a, b) => a.y - b.y).map((m) => ({ mark: m, y: m.y, size: sizeAtOf(g, l.x, m.y) }));
+  const near = (list, y) => (list ?? []).some((k) => Math.abs(k - y) < 0.012), out = seenIn(g, l).filter((b) => !near(l.not, b.y)); // without what the user removed, and with what they added
+  for (const y of l.more ?? []) if (y >= 0 && y <= 1 && !near(out.map((b) => b.y), y)) out.push({ y, size: sizeAtOf(g, l.x, y) });
+  return out.sort((a, b) => a.y - b.y);
+}
+// What the program sees, judged in the frame from before the crop, with the heights in the frame as it is now. What lies outside the crop is left out.
+let seenWas = [];
+function seenIn(g, l) {
+  const key = JSON.stringify([g.id, g.quad, g.loose, g.tone, g.lanes, g.ladder, g.custom, g.method, g.bend, g.top, g.front, g.unit, g.turn, g.flip, g.under, g.type]), i = g.lanes.indexOf(l), had = seenWas.find((k) => k[0] === key) ?? [key, new Map()]; if (!seenWas.includes(had)) seenWas = [had, ...seenWas].slice(0, 6);
+  if (!had[1].has(i)) { const w = wideOf(g), k = w.lanes[i], from = Calc.project(w.quad), to = Calc.project(g.quad); had[1].set(i, bandsIn(w, k).map((b) => (w === g ? b : { ...b, y: to.back(...from(k.x, b.y))[1] })).filter((b) => b.y >= 0 && b.y <= 1)); }
+  return had[1].get(i).map((b) => ({ ...b }));
 }
 function verdictOf(g, l, bands = foundIn(g, l)) {
   const want = wantsOf(g, l), extra = bands.filter((b) => !want.some((x) => nearTo(b.size, x))).length;
@@ -45,7 +53,7 @@ function saveResults() {
 function measureAll(g) {
   const w = wideOf(g), from = Calc.project(w.quad), to = Calc.project(g.quad), list = w.lanes.map((l) => (l.ladder || !l.show || l.role === 'empty' ? [] : bandsIn(w, l, true).map((b) => (w === g ? b.y : to.back(...from(l.x, b.y))[1]))));
   let n = 0;
-  g.lanes.forEach((l, i) => { for (const y of list[i]) if (y > 0 && y < 1 && !l.marks.some((m) => Math.abs(m.y - y) < 0.012)) { l.marks.push({ y }); n++; } });
+  g.lanes.forEach((l, i) => { for (const y of list[i]) if (y > 0 && y < 1 && !l.marks.some((m) => Math.abs(m.y - y) < 0.012) && !l.not?.some((k) => Math.abs(k - y) < 0.012)) { l.marks.push({ y }); n++; } });
   return n;
 }
 
@@ -70,17 +78,17 @@ function perLanePanel(g) {
     const e = el('input', { type: 'text', value: name, placeholder: t('rowName', { n: i + 1 }) }); e.setAttribute('aria-label', t('rowName', { n: i + 1 }));
     e.onchange = () => change(() => { g.rows[i] = e.value.trim(); });
     return el('th', {}, el('span', { className: 'rowHead' }, e, button('×', t('rowRemove', { n: i + 1 }), () => change(() => { g.rows.splice(i, 1); for (const l of g.lanes) l.vals?.splice(i, 1); }))));
-  })), ...lanes.map((l, r) => el('tr', {}, el('td', {}, String(r + 1)), cell(0, r, l.expect ?? '', t('expectLane', { n: r + 1 }), (k, v) => { k.expect = v; }, { disabled: l.ladder, placeholder: l.ladder || l.role === 'neg' || l.role === 'empty' ? '' : g.expect }), ...g.rows.map((name, i) => cell(i + 1, r, l.vals?.[i] ?? '', t('rowCell', { name: name || i + 1, n: r + 1 }), (k, v) => setVal(k, i, v))))));
+  })), ...lanes.map((l, r) => el('tr', {}, el('td', {}, String(numberOf(g, l))), cell(0, r, l.expect ?? '', t('expectLane', { n: numberOf(g, l) }), (k, v) => { k.expect = v; }, { disabled: l.ladder, placeholder: l.ladder || l.role === 'neg' || l.role === 'empty' ? '' : g.expect }), ...g.rows.map((name, i) => cell(i + 1, r, l.vals?.[i] ?? '', t('rowCell', { name: name || i + 1, n: numberOf(g, l) }), (k, v) => setVal(k, i, v))))));
   $('addRow').disabled = g.rows.length >= 8;
-  const runs = [];
+  const runs = [], off = offsetOf(g);
   lanes.forEach((l, i) => { if (!l.group) return; if (runs.at(-1)?.name === l.group && runs.at(-1).to === i) runs.at(-1).to = i + 1; else runs.push({ name: l.group, from: i + 1, to: i + 1 }); });
-  $('groupList').replaceChildren(...runs.map((r) => el('li', {}, el('span', {}, t('groupLine', r)), button('×', t('groupRemove', r), () => change(() => { for (let i = r.from; i <= r.to; i++) lanes[i - 1].group = ''; })))));
-  $('groupFrom').max = $('groupTo').max = lanes.length;
+  $('groupList').replaceChildren(...runs.map((r) => el('li', {}, el('span', {}, t('groupLine', { ...r, from: r.from + off, to: r.to + off })), button('×', t('groupRemove', { ...r, from: r.from + off, to: r.to + off }), () => change(() => { for (let i = r.from; i <= r.to; i++) lanes[i - 1].group = ''; })))));
+  $('groupFrom').min = $('groupTo').min = 1 + off; $('groupFrom').max = $('groupTo').max = lanes.length + off;
 }
 $('addRow').onclick = () => { change(() => { gel().rows.push(''); }); [...$('perLane').querySelectorAll('th input')].at(-1).focus(); };
 $('addGroup').onclick = () => {
-  const g = gel(), lanes = natural(g), name = $('groupName').value.trim(), a = Math.round(Number($('groupFrom').value)), b = Math.round(Number($('groupTo').value) || a), [from, to] = [Math.min(a, b), Math.max(a, b)];
-  if (!name || !(from >= 1) || to > lanes.length) return say('groupNeeds', { n: lanes.length });
+  const g = gel(), lanes = natural(g), name = $('groupName').value.trim(), off = offsetOf(g), a = Math.round(Number($('groupFrom').value)) - off, b = $('groupTo').value ? Math.round(Number($('groupTo').value)) - off : a, [from, to] = [Math.min(a, b), Math.max(a, b)];
+  if (!name || !(from >= 1) || to > lanes.length) return say('groupNeeds', { n: lanes.length + off });
   change(() => { for (let i = from; i <= to; i++) lanes[i - 1].group = name; });
   $('groupName').value = $('groupFrom').value = $('groupTo').value = ''; $('groupName').focus();
 };
@@ -155,7 +163,7 @@ async function sheetPage(g, i) {
   const p = srcOf(g), v = viewOf(g), to = Calc.project(g.quad), lanes = natural(g), used = new Set(Calc.pieces(g.lanes).flatMap((q) => q.lanes)), many = S.gels.length > 1 && S.fig.letters, f = 8 * 0.3528, M = 15, W = 180;
   const deep = p.pic.bits > 8 || p.pic.top === null, tone = deep ? { ...PLAIN, ...Calc.autoLevels(planesOf(Calc.cut(v, whole(g), PREVIEW)), g.tone.dark) } : PLAIN;
   const panel = { id: 'none', ratio: v.h / v.w, pieces: [{ a: 0, b: 1, lanes: lanes.map((l) => ({ x: Extras.laneTop(to, l.x, v.w), text: used.has(l) ? labelOf(g, l) : `X${l.name ? ` ${l.name}` : ''}`, sizes: [] })) }], unit: g.unit, title: '', notes: [], light: false, colour: '#000', ...rowsOf(g, lanes), ladders: columnsOf(g, lanes, laddersOf(g), true).map((c) => ({ ...c, marks: c.marks.map((m) => ({ ...m, y: Extras.bandSide(to, m.y, c.side === 'right', v.w, v.h) })) })) };
-  const head = [t('sheetTitle') + (many ? ` ${String.fromCharCode(65 + i)}` : ''), ...(g.title ? [Figure.plain(g.title)] : [])], words = [
+  const head = [t('sheetTitle') + (many ? ` ${nameOf(g)}` : ''), ...(g.title ? [Figure.plain(g.title)] : [])], words = [
     t('rep_file', { name: p.name, w: p.pic.w, h: p.pic.h, bits: p.pic.bits }), ...(p.sha ? [t('rep_hash', { hash: p.sha })] : []), ...(underOf(g) ? [t('rep_merge', { name: underOf(g).name })] : []), ...(g.capture ? [t('sheetCapture', { text: g.capture })] : []), ...(g.detail ? [Figure.plain(g.detail)] : []),
     ...(laddersOf(g).length ? [`${t('ladder')}: ${ladderSets(g).map((s) => (s.mark === 'M' ? '' : `${s.mark} `) + s.name).join(', ')}`] : []), t('sheetMarks'),
     ...(g.turn ? [t('rep_turn', { n: g.turn })] : []), ...(g.flip ? [t('rep_flip')] : []), t(deep ? 'sheetDeep' : 'sheetSame', { bits: p.pic.bits }), t('rep_program', { v: TOOL.version, date: new Date().toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-GB') }),

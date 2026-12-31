@@ -138,13 +138,13 @@ test('Dutch and English have the same texts, and every text that is used exists'
       assert.equal(Array.isArray(T.nl[k]) && T.nl[k].length, Array.isArray(T.en[k]) && T.en[k].length, k);
     }
   }
-  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('assays.js') + read('guard.js') + read('shelf.js') + read('kit.js');
+  const source = read('index.html') + read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('assays.js') + read('guard.js') + read('shelf.js') + read('table.js') + read('kit.js');
   for (const [, k] of source.matchAll(/(?:data-t="|\bt\(')(\w+)["']/g)) if (!k.endsWith('_')) assert.ok(k in TEXT.nl || k in KIT_TEXT.nl, k);
 });
 
 test('every element that the code asks for is on the page', () => {
   const html = read('index.html');
-  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('assays.js') + read('guard.js') + read('shelf.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of (read('app.js') + read('more.js') + read('handy.js') + read('finish.js') + read('study.js') + read('photos.js') + read('lessons.js') + read('assays.js') + read('guard.js') + read('shelf.js') + read('table.js') + read('kit.js')).matchAll(/\$\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('every field has a name for a screen reader', () => {
@@ -762,7 +762,7 @@ test('practice gels have answers that can be found, and the judging is right', (
   assert.deepEqual(Learn.puzzle(5), Learn.puzzle(5)); const at = [0, 1, 2, 3, 4, 5].map((i) => Learn.laneX(i, 6)); assert.deepEqual(Learn.judgeLanes(at, 6), { right: 6, wrong: 0, missed: 0 }); assert.deepEqual(Learn.judgeLanes([at[0], at[0] + 0.01, at[1] + 0.07], 6), { right: 1, wrong: 2, missed: 5 });
   assert.deepEqual([540, 551, 0, null].map((v) => Learn.judgeSize(v, 500)), [true, false, false, false]);
 });
-test('every step says why it is there', () => { for (const T of [TEXT.nl, TEXT.en]) assert.deepEqual(Object.keys(T.why).sort(), ['bands', 'check', 'compare', 'crop', 'figure', 'fill', 'lanes', 'light', 'notes', 'verify']); });
+test('every step says why it is there', () => { for (const T of [TEXT.nl, TEXT.en]) assert.deepEqual(Object.keys(T.why).sort(), ['bands', 'compare', 'crop', 'figure', 'fill', 'gels', 'lanes', 'light', 'notes', 'remarks']); });
 
 test('saved tests: names and sizes, which band is which, and a band just above', () => {
   assert.deepEqual(Bench.targets('stx1; 655\nstx2 477\n890').map((k) => k.size), [655, 477, 890]); assert.equal(Bench.targets('stx1; 655')[0].name, 'stx1');
