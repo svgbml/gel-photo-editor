@@ -129,11 +129,14 @@ function stretch(g) {
   const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, true, [here(x - p / 2), here(x + p / 2)])).map((q) => q.rise));
   const xs = g.lanes.map((l) => l.x), high = xs.map(rise), rises = row.map(rise), top = Calc.K.loud * Math.max(...high, ...rises), strong = xs.filter((_, i) => high[i] > top);
   const clear = row.filter((_, i) => rises[i] > top), beside = clear.filter((x) => x - 0.3 * p < 0 || x + 0.3 * p > 1); if (!beside.length) return;
+  // A light table beside the gel is brighter than the gel.
+  const grey = Calc.plane(v, 'grey'), all = Calc.sample(grey), scale = Calc.at(all, 0.98) - Calc.at(all, 0.02), shade = (x) => Calc.at(Float64Array.from({ length: 81 }, (_, i) => { const [X, Y] = to(x, 0.1 + i / 100); return grey[Calc.clamp(Math.round(Y), 0, v.h - 1) * v.w + Calc.clamp(Math.round(X), 0, v.w - 1)]; }).sort(), 0.5);
+  const own = Math.max(...xs.map(shade)) + Calc.K.sameShade * scale, gel = beside.filter((x) => shade(x) <= own); if (!gel.length) return;
   // The lanes found so far must fit the row, unless the frame leaves out at least half of the clear lanes: then it lies around something else.
   if (beside.length < clear.length / 2 && strong.filter((x) => row.some((r) => Math.abs(r - x) < p * 0.2)).length < Math.max(1, strong.length / 2)) return;
   const was = JSON.stringify(g), many = g.lanes.length, over = surelyOver;
-  g.quad = inside(across(Math.max(a, Math.min(0, beside[0] - 0.6 * p)), Math.min(b, Math.max(1, beside.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null);
-  if (g.lanes.length < many) { Object.assign(g, JSON.parse(was)); surelyOver = over; }
+  g.quad = inside(across(Math.max(a, Math.min(0, gel[0] - 0.6 * p)), Math.min(b, Math.max(1, gel.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null);
+  if (g.lanes.length < many || g.lanes.length > many + gel.length) { Object.assign(g, JSON.parse(was)); surelyOver = over; }
   g.framed = String(g.quad);
 }
 async function decode(name, bytes) {
