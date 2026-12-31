@@ -904,7 +904,7 @@ const Calc = {
     const chosen = lanes.map((l) => { if (!use.includes(l)) return null; const k = apart(l) ? rank([l])[0].k : key; if (l !== lead && k === key && keys.some((q) => value(l, q) - value(l, key) >= 1)) return null; /* another ladder fits this lane clearly better: beside() looks at it */ return (l === lead ? value(l, k) : l.fits[k].score) >= l.top - 1.5 && l.fits[k].hits.length >= 5 ? k : null; });
     // Without a clear lowest band all sizes can be one band off.
     const last = lead.fits[key].hits.at(-1), speck = !!last && lead.P.find((p) => p.y === last.y).rise < K.dust * lead.usual;
-    return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, keys: chosen, own: lanes.map((l, i) => (chosen[i] ? l.fits[chosen[i]].score : 0)), marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest), ladders[chosen[i]].bright, curve === Calc.CURVE.dna)) };
+    return { key, score: best, speck, sure: !others.length, others, next: list.find((q) => q.k !== key)?.k, ahead: list.find((q) => q.k === key).v - (list.find((q) => q.k !== key)?.v ?? 0), keys: chosen, own: lanes.map((l, i) => (chosen[i] ? l.fits[chosen[i]].score : 0)), marks: lanes.map((l, i) => chosen[i] && Calc.finish(l.fits[chosen[i]], ladders[chosen[i]].sizes, Calc.fine(profiles[i], K.faintest), ladders[chosen[i]].bright, curve === Calc.CURVE.dna)) };
   },
   // No ladder fits: a lane with several strong bands close together is still most likely the ladder. Ripples run over the whole length, and a sample has few strong bands.
   // Returns { i, key, next }: the lane and the two ladders that fit it best, or null.
@@ -929,13 +929,15 @@ const Calc = {
       all.push({ c, k, top, slope: K.h, far: K.far, off: Math.sqrt(mean(X.map((x, i) => (Y[i] - top - k * x) ** 2))) });
     }
     const near = Math.max(0.004, 1.5 * Math.min(...all.map((q) => q.off))), curves = all.filter((q) => q.off <= near && q.k > K.kmin && q.k < K.kmax); // a short ladder leaves room for more than one curve
+    // The lowest size on a faint band, with a much stronger band without a size just below it: one band off.
+    const short = (hits) => { const [a, b] = hits.slice(-2).map((h) => P.find((p) => p.y === h.y)); return P.some((p) => p.y > b.y && p.y - b.y < 1.5 * (b.y - a.y) && p.rise > 3 * b.rise); };
     const usual = Calc.at(Calc.sort(P.map((p) => p.rise)), 0.6), weight = P.map((p) => Math.min(1, p.rise / usual)), list = Object.entries(ladders).map(([key, l]) => {
       let best = { key, score: -Infinity, hits: [] };
       for (const q of curves) for (let d = -3; d <= 3; d++) {
         const top = q.top + d * 0.004, r = Calc.match(P, l.sizes.map((s) => top + q.k / (1 + (s / q.c) ** q.slope)), weight, l.sizes, l.bright, K.low);
         if (r && r.score > best.score) best = { ...q, ...r, top, key };
       }
-      return best;
+      return best.hits.length > 1 && short(best.hits) ? { key, score: -Infinity, hits: [] } : best;
     }), some = Calc.among(ladders, (k) => list.find((q) => q.key === k).score), [a, b] = list.filter((q) => some.includes(q.key)).sort((p, q) => q.score - p.score);
     if (a.hits.length && Calc.at(Calc.sort(a.hits.map((h) => P.find((p) => p.y === h.y).rise)), 0.5) <= strongest * K.weak) return null;
     return a.score >= 1 && a.hits.length >= 5 && (a.key === main || !b || a.score - b.score >= 1) ? a : null;

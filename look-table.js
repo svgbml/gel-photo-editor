@@ -119,7 +119,18 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       await line.click(); assert.ok(await page.isVisible('#myLadders')); assert.equal(await page.evaluate(() => step), 'bands'); await page.locator('#myLadders input[value=neb1k]').check(); await go('gel'); await unsure(); assert.equal(await line.count(), 0, 'gone once a ladder is ticked'); await page.context().close();
     }
   };
-  const parts = { sizes, finder, lab, crop, rows, tall, paper }, only = process.argv.slice(2);
+  // the ladder is looked at once more in the cropped frame, and only a sure answer that is the same as the suggestion counts
+  const again = async () => {
+    const page = await open(); await page.click('#example'); await page.waitForSelector('#work:not([hidden])');
+    const got = await page.evaluate(() => {
+      const g = gel(), real = guessLadder, was = JSON.stringify(g), out = [], back = () => { Object.assign(g, JSON.parse(was)); g.picked = false; g.others = ['neb100']; for (const l of g.lanes) l.marks = []; g.auto = JSON.stringify(g.lanes); };
+      const tell = (f) => { back(); window.guessLadder = (k) => { real(k); f(k); }; lookAgain(g); out.push([g.others.length, g.lanes.filter((l) => l.ladder).length, g.lanes.some((l) => l.marks.length > 5)]); };
+      tell(() => {}); tell((k) => { k.ladder = 'neb1k'; }); tell((k) => { for (const l of k.lanes) l.ladder = false; }); tell((k) => { k.others = ['neb1k']; });
+      window.guessLadder = real; back(); g.lanes[1].name = 'x'; lookAgain(g); out.push([g.others.length, g.lanes[1].name]); return out;
+    });
+    const n = got[0][1]; assert.ok(n > 0); assert.deepEqual(got, [[0, n, true], [1, n, false], [1, n, false], [1, n, false], [1, 'x']]); await page.context().close();
+  };
+  const parts = { sizes, finder, lab, again, crop, rows, tall, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });

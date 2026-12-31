@@ -47,7 +47,7 @@ function settle(g) {
   if (rows.some((k) => !k.lanes.length || k.two || (k.unsure && !k.seen.includes(`lanes ${k.lanes.length}`)))) return;
   if (rows.some((k) => k.loose)) return;
   const loose = rows.map((k) => k.quad);
-  if (tighten(g)) rows.forEach((k, i) => { k.loose = loose[i]; k.tightened = k.quad; k.mine = false; });
+  if (tighten(g)) { rows.forEach((k, i) => { k.loose = loose[i]; k.tightened = k.quad; k.mine = false; }); if (rows.length < 2) lookAgain(g); }
 }
 function crops(g) { // the button for it, also when the user has changed the crop
   const { rows } = unitOf(g), had = rows.every(hasLoose), was = rows.map((k) => k.quad); if (!tighten(g)) return false;
