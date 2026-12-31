@@ -828,3 +828,26 @@ test('practising: every problem comes up, and the simulated gel does what a gel 
   const seen = new Set(); let last = ''; for (let s = 1; s < 200; s++) { const r = Learn.riddle(s * 7919, last); assert.notEqual(r.name, last); seen.add(last = r.name); } assert.equal(seen.size, Learn.PROBLEMS.length);
   const at = (o) => Learn.simulate({ sizes: [[1000, 500], [1000]], percent: 1, field: 5, minutes: 60, ...o }).places[0].map((p) => p.y), [big, small] = at({}); assert.ok(small > big); assert.ok(at({ minutes: 90 })[0] > big); assert.ok(at({ percent: 2 })[0] < big); assert.ok(at({ field: 8 })[0] > big); assert.deepEqual(Learn.simulate({ sizes: [[100], [100]], percent: 1, field: 5, minutes: 240 }).lost, [100]); assert.deepEqual(Learn.range(1), [500, 10000]);
 });
+test('a TIFF in CMYK opens as RGB, as journals often ask for that kind', async () => {
+  const inks = [[0, 0, 0, 0], [255, 0, 0, 0], [0, 0, 0, 255], [51, 0, 102, 51]], tags = [[256, 4, 1, 2], [257, 4, 1, 2], [258, 3, 4, 122], [259, 3, 1, 1], [262, 3, 1, 5], [273, 4, 1, 130], [277, 3, 1, 4], [278, 4, 1, 2], [279, 4, 1, 16]];
+  const b = new ArrayBuffer(146), v = new DataView(b); v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, tags.length, true);
+  tags.forEach(([id, type, count, value], i) => { const p = 10 + i * 12; v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true); v.setUint32(p + 8, value, true); });
+  for (let i = 0; i < 4; i++) v.setUint16(122 + i * 2, 8, true);
+  inks.flat().forEach((x, i) => v.setUint8(130 + i, x));
+  const r = await Tiff.read(Tiff.open(b), 0);
+  assert.equal(r.channels, 3); assert.deepEqual([...r.data], [255, 255, 255, 0, 255, 255, 0, 0, 0, 163, 204, 122]);
+});
+
+test('a filter over the whole picture gives what adding its points one by one gives', () => {
+  const { W, H } = Wells, value = (i) => ((i * 7919) % 1009) / 500 - 1, from = Float32Array.from({ length: W * H }, (_, i) => value(i)), k = Array.from({ length: 15 }, (_, i) => value(i * 31 + 5));
+  const rim = new Float32Array((W + 16) * (H + 8));
+  for (let y = 0; y < H; y++) rim.set(from.subarray(y * W, (y + 1) * W), (y + 4) * (W + 16) + 8);
+  for (const gap of [1, 2, 4]) {
+    const out = new Float32Array(W * H); Wells.add(out, rim, k, gap);
+    for (const [x, y] of [[0, 0], [W - 1, 0], [0, H - 1], [W - 1, H - 1], [3, 2], [150, 100]]) {
+      let sum = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) { const a = x + i * gap, b = y + j * gap; if (a >= 0 && a < W && b >= 0 && b < H) sum += k[(j + 1) * 5 + i + 2] * from[b * W + a]; }
+      assert.ok(Math.abs(out[y * W + x] - sum) < 1e-5, `${gap} ${x} ${y}`);
+    }
+  }
+});
