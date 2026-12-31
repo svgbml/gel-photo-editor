@@ -10,7 +10,7 @@ const K = {
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, lane: 2.5, half: 0.65, close: 0.5, second: 5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -437,8 +437,13 @@ const Calc = {
     });
     const wide = (x, y) => [-0.2, 0, 0.2].filter((d) => beam(x + d * gap)?.some((q) => Math.abs(q.y - y) < 0.012 && q.rise > weak * most * 0.5)).length;
     const faint = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(all, x)), K.faintest).filter((p) => p.y < K.foot && p.rise > weak * most && wide(x, p.y) > 1).map((p) => p.y);
-    const ys = [...all.flatMap((x, i) => bands(all, x, weak).filter((y) => wide(x, y) >= need[i] && !ticks[i](y))), ...ladders.flatMap(faint)];
-    return [Math.max(0, all[0] - gap * 0.6), wells === null ? 0 : Calc.clamp(Math.min(wells, ...all.flatMap((x) => bands(all, x, strong))) - 1.4 * K.spare, 0, 1), Math.min(1, all.at(-1) + gap * 0.6), ys.length ? Math.min(1, Math.max(...ys) + K.spare) : 1];
+    const kept = all.map((x, i) => bands(all, x, weak).filter((y) => wide(x, y) >= need[i] && !ticks[i](y)));
+    // Beside a very bright ladder the bands of the samples are faint. A peak far above the noise of its own lane, as thick as a band, counts if another lane has one at nearly the same height.
+    const [clear, thin, thick, level] = K.pale, pale = all.map((x, i) => Calc.fine(Calc.profile(base, dark, Calc.borders(all, x)), 0).filter((p) => p.y < K.foot && p.clear > clear && p.thick > thin && p.thick < thick && wide(x, p.y) >= need[i] && !ticks[i](p.y)).map((p) => p.y));
+    const ys = [...kept.flat(), ...ladders.flatMap(faint), ...pale.flatMap((own, i) => own.filter((y) => pale.some((other, j) => j !== i && other.some((z) => Math.abs(z - y) < level))))];
+    // The top: the first strong band. If the known wells do not lie above it, also the weaker bands that go on above it in the same lane.
+    const first = Math.min(1, ...all.map((x, i) => { let y = Math.min(1, ...bands(all, x, strong)); if (wells === null || wells > y) for (let up; (up = kept[i].filter((z) => z < y && y - z < K.climb)).length;) y = Math.min(...up); return y; }));
+    return [Math.max(0, all[0] - gap * 0.6), wells === null ? 0 : Calc.clamp(Math.min(wells, first) - 1.4 * K.spare, 0, 1), Math.min(1, all.at(-1) + gap * 0.6), ys.length ? Math.min(1, Math.max(...ys) + K.spare) : 1];
   },
   // Which part of two rows of lanes has the same places, from 0 to 1: the lower of the two ways round.
   alike(a, b) {
@@ -703,7 +708,8 @@ const Calc = {
     for (let y = edge; y < h - edge; y++) if (d[y] >= d[y - 1] && d[y] > d[y + 1]) found.push({ y: (y + 0.5) / h, rise: Calc.rise(d, y) });
     // Above the noise. In a lane full of clear bands the bands count as noise too, so there a part of the strongest bands is enough.
     const strong = found.map((p) => p.rise).sort((p, q) => q - p)[4] || 0, floor = Math.max(0.001, Math.min(Calc.at(Calc.sort(d.map(Math.abs)), 0.5) * least, strong * K.cap * least));
-    return found.filter((p) => p.rise > floor);
+    const noise = Calc.at(Calc.sort(d.map(Math.abs)), 0.5) || 1e-9, half = (p, way) => { const y = Math.floor(p.y * h); let i = y; while (i > 0 && i < h - 1 && d[i] > d[y] - p.rise / 2) i += way; return Math.abs(i - y); };
+    return found.filter((p) => p.rise > floor).map((p) => ({ ...p, clear: p.rise / noise, get thick() { return (half(p, -1) + half(p, 1)) / h; } })); // clear: times the noise of this lane, thick: height of the band at half its rise
   },
   rise(s, y) { // how deep it goes down on both sides before something higher comes
     let l = s[y], r = s[y];
