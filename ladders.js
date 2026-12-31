@@ -16,3 +16,5 @@ globalThis.Ladders = {
   nebc: { kind: 'protein', name: 'NEB Color Prestained (P7719)', sizes: [250, 180, 130, 95, 72, 55, 43, 34, 26, 17, 10], bright: [72, 26] },
   nebu: { kind: 'protein', name: 'NEB Unstained (P7717)', sizes: [200, 150, 100, 85, 70, 60, 50, 40, 30, 25, 20, 15, 10], bright: [] },
 };
+// This band is clearly stronger than the next larger one. A reading in which it is not lies one band off.
+for (const k of ['neb100', 'gr100', 'gr100p']) Ladders[k].bright.over = 500;
