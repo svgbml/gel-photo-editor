@@ -40,16 +40,21 @@ const Wells = {
     const wide = Wells.mean(Wells.mean(v, W, H, 9, false), W, H, 14, true), d = v.map((a, i) => a - wide[i]), size = Wells.mean(Wells.mean(d.map((a) => a * a), W, H, 9, false), W, H, 40, true);
     return d.map((a, i) => Calc.clamp(a / (Math.sqrt(Math.max(size[i], 0)) + 1e-3), -3, 3));
   },
+  add(out, from, k, gap) { // one filter of 3 by 5 points over a picture with a rim of 4 by 8, all fifteen at once: that is much faster
+    const { W, H } = Wells, wide = W + 16, s = gap * wide, t = 2 * gap, [a, b, c, d, e, f, g, h, i, j, l, m, n, o, p] = k;
+    for (let y = 0, q = 0; y < H; y++) for (let x = 0, z = (y + 4) * wide + 8; x < W; x++, z++, q++) {
+      const u = z - s, v = z + s;
+      out[q] += a * from[u - t] + b * from[u - gap] + c * from[u] + d * from[u + gap] + e * from[u + t] + f * from[z - t] + g * from[z - gap] + h * from[z] + i * from[z + gap] + j * from[z + t] + l * from[v - t] + m * from[v - gap] + n * from[v] + o * from[v + gap] + p * from[v + t];
+    }
+  },
   net(image, { weights, scale } = Wells) {
     const { W, H, C, dilate } = Wells, raw = atob(weights);
-    let at = 0, input = [image];
+    let at = 0, input = [Float32Array.from(image)];
     const next = (k) => ((raw.charCodeAt(at++) << 24 >> 24) * k);
     dilate.forEach((gap, layer) => {
       const last = layer === dilate.length - 1, outs = Array.from({ length: last ? 1 : C }, () => new Float32Array(W * H));
-      for (const out of outs) for (const from of input) for (let j = -1; j <= 1; j++) for (let i = -2; i <= 2; i++) {
-        const k = next(scale[layer][0]), dy = j * gap, dx = i * gap, a = Math.max(0, -dx), b = Math.min(W, W - dx);
-        for (let y = Math.max(0, -dy); y < Math.min(H, H - dy); y++) for (let x = a, p = y * W, q = (y + dy) * W + dx; x < b; x++) out[p + x] += k * from[q + x];
-      }
+      const rim = input.map((a) => { const r = new Float32Array((W + 16) * (H + 8)); for (let y = 0; y < H; y++) r.set(a.subarray(y * W, (y + 1) * W), (y + 4) * (W + 16) + 8); return r; });
+      for (const out of outs) for (const from of rim) Wells.add(out, from, Array.from({ length: 15 }, () => next(scale[layer][0])), gap);
       for (const out of outs) { const k = next(scale[layer][1]); for (let i = 0; i < out.length; i++) { out[i] += k; if (!last && out[i] < 0) out[i] = 0; } }
       input = outs;
     });

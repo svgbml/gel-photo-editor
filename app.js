@@ -93,7 +93,8 @@ function findGel(g) {
     kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, top: w.top }));
   }
   const [p0, p1, , p3] = g.quad, shape = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
-  const side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
+  let side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
+  if (side && g.tone.dark) { const v = viewOf(g); if (Wells.tracks.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true, Wells.wide).sure) side = 0; } // clear lanes in the photo as it is: a line drawn on it can look like wells
   if (side) { quarter(g, side); setTone(g, true); }
   setKind(g, g.tone.dark ? 'protein' : 'dna');
   g.framed = String(g.quad); // as long as the user has not moved it
@@ -109,13 +110,13 @@ function widen(g) {
     const quad = [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y));
     if (![to(far, 0.5), to(end ? far + p * 0.35 : far - p * 0.35, 0.5)].every(inside)) break;
     const t = structuredClone(g); t.lanes = []; t.quad = quad.map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]); setTone(t);
-    const back = Calc.project(t.quad), seen = Calc.steady(baseOf(t), true), here = (x) => back.back(...to(x, 0.5))[0], step = Math.abs(here(far) - here(own)), x = seen.find((q) => Math.abs(q - here(far)) < step * 0.3);
+    const back = Calc.project(t.quad), seen = kept(`steady ${toneKey(t.tone)} ${flatKey(t, PREVIEW)}`, () => Calc.steady(baseOf(t), true)), here = (x) => back.back(...to(x, 0.5))[0], step = Math.abs(here(far) - here(own)), x = seen.find((q) => Math.abs(q - here(far)) < step * 0.3);
     if (x === undefined) break;
     const bands = (q) => Calc.fine(Calc.profile(baseOf(t), true, [q - step / 2, q + step / 2])).map((b) => b.rise), all = bands(x), top = Math.max(0, ...all), most = Math.max(...xs.map((q) => Math.max(0, ...bands(here(q))))), clear = all.filter((q) => q > top / 3).length;
     if (top < Calc.K.loud * most || clear < 3 || clear > 15) break;
-    const was = JSON.stringify(g), many = g.lanes.length, over = surelyOver;
-    g.quad = t.quad; g.lanes = []; setTone(g); findLanes(g, null);
-    if (g.lanes.length <= many) { Object.assign(g, JSON.parse(was)); surelyOver = over; break; } // no lane more: all as it was
+    const was = JSON.stringify(g), many = g.lanes.length, rest = waits;
+    g.quad = t.quad; g.lanes = []; setTone(g); findLanes(g, null, true);
+    if (g.lanes.length <= many) { Object.assign(g, JSON.parse(was)); waits = rest; break; } // no lane more: all as it was
   }
   g.framed = String(g.quad);
 }
@@ -134,9 +135,9 @@ function stretch(g) {
   const own = Math.max(...xs.map(shade)) + Calc.K.sameShade * scale, gel = beside.filter((x) => shade(x) <= own); if (!gel.length) return;
   // The lanes found so far must fit the row, unless the frame leaves out at least half of the clear lanes: then it lies around something else.
   if (beside.length < clear.length / 2 && strong.filter((x) => row.some((r) => Math.abs(r - x) < p * 0.2)).length < Math.max(1, strong.length / 2)) return;
-  const was = JSON.stringify(g), many = g.lanes.length, over = surelyOver;
-  g.quad = inside(across(Math.max(a, Math.min(0, gel[0] - 0.6 * p)), Math.min(b, Math.max(1, gel.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null);
-  if (g.lanes.length < many || g.lanes.length > many + gel.length) { Object.assign(g, JSON.parse(was)); surelyOver = over; }
+  const was = JSON.stringify(g), many = g.lanes.length, rest = waits;
+  g.quad = inside(across(Math.max(a, Math.min(0, gel[0] - 0.6 * p)), Math.min(b, Math.max(1, gel.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null, true);
+  if (g.lanes.length < many || g.lanes.length > many + gel.length) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
 async function decode(name, bytes) {
@@ -307,10 +308,11 @@ function countedLanes(g, count) {
   const xs = Calc.lanes(base, dark, count), list = clear(xs);
   return row.length && on(list) >= list.length * 0.5 ? [...row] : xs;
 }
-function findLanes(g, count) {
+let waits = null; // lanes that were possible too, for a ladder that is still to be looked for
+function findLanes(g, count, later = false) { // later: without the ladder, because the frame can still change
   if (count) { const lanes = g.lanes; findLanes(g); if (g.lanes.length === count) return count; g.lanes = lanes; } // found that many by itself: those lie best
   const base = baseOf(g), { dark } = g.tone, wells = count ? [] : wellsOf(g), inside = wells.sure ? wells.filter((x) => x > 0 && x < 1) : [], old = natural(g);
-  const found = count ? countedLanes(g, count) : Calc.steady(base, dark), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
+  const found = count ? countedLanes(g, count) : kept(`steady ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.steady(base, dark)), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
@@ -332,7 +334,8 @@ function findLanes(g, count) {
     if (seen.sure && agree(seen, 0.2, 0.5)) xs = Object.assign([...seen], { other: xs.other ?? [...xs] });
   }
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
-  if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
+  if (later) waits = xs.other ?? null;
+  else if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
   g.auto = JSON.stringify(g.lanes); g.unsure = unsure; // only a warning, the lanes stay
   return xs.length;
@@ -639,8 +642,9 @@ function render() {
 }
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
-  let n = findLanes(g, null);
-  widen(g); stretch(g); n = g.lanes.length || n;
+  let n = findLanes(g, null, true);
+  stretch(g); widen(g); n = g.lanes.length || n;
+  guessLadder(g, waits); g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then
     const asItWas = JSON.stringify(g), before = n;
