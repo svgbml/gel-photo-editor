@@ -846,6 +846,26 @@ const Calc = {
     for (let e = 0, h = 0; e < n; e++) { if (idx[h] === e) { h++; continue; } score -= weight[e] * (h && h < idx.length ? K.odd : K.out); }
     return { score, hits };
   },
+  // What tells a ladder lane from a sample, per lane: at the side or not, how strong its strongest band is, how even the distances between its clear bands are and how large, where they start and end, how much there is in the lane, how much it looks like a lane beside it and like the lanes in general, and how much worse than the best lane it fits a ladder. After that the same numbers against the usual lane of this gel.
+  signs(profiles, ladders, curve) {
+    const mid = (a) => Calc.at(Calc.sort(a), 0.5) || 0, least = (p) => Calc.at(Calc.sort(p), 0.05), avg = (a) => a.reduce((t, v) => t + v, 0) / (a.length || 1), P = profiles.map((p) => Calc.fine(p));
+    const lines = profiles.map((p) => { const h = p.length, s = Calc.smooth(p, h / 400), w = Calc.smooth(Calc.smooth(s, h / 40), h / 40), d = Float64Array.from(s, (v, i) => v - w[i]); return { d, size: Math.hypot(...d.subarray(20, h - 20)) }; });
+    const like = (a, b) => { let best = -1; for (let by = -6; by <= 6; by += 2) { let t = 0; for (let y = 20; y < a.d.length - 20; y++) t += a.d[y] * b.d[y + by]; best = Math.max(best, t / (a.size * b.size + 1e-12)); } return best; };
+    const alike = lines.map((a) => lines.map((b) => (a === b ? 1 : like(a, b)))), high = P.map((list) => Math.max(1e-6, ...list.map((p) => p.rise))), full = profiles.map((p) => { const l = least(p); return avg(Array.from(p, (v) => v - l)); });
+    const fits = P.map((list) => (list.length < 5 ? 0 : Math.max(...Object.values(ladders).map((l) => Calc.fit(list, l.sizes, l.bright, curve).score)))), top = Math.max(...high), most = Math.max(1e-6, ...full), best = Math.max(...fits), n = P.length;
+    const rows = P.map((list, i) => {
+      const ys = list.filter((p) => p.rise > 0.2 * high[i]).map((p) => p.y), gaps = ys.slice(1).map((y, k) => y - ys[k]), gap = avg(gaps), next = [alike[i][i - 1], alike[i][i + 1]].filter((v) => v !== undefined);
+      return [+(!i || i === n - 1), high[i] / top, gap ? Math.sqrt(avg(gaps.map((v) => (v - gap) ** 2))) / gap : 0, gap, ys[0] ?? 1, ys.at(-1) ?? 0, full[i] / most, next.length ? Math.max(...next) : 0, mid(alike[i].filter((_, j) => j !== i)), fits[i] - best];
+    });
+    const usual = rows[0].map((_, k) => mid(rows.map((r) => r[k]))); return rows.map((r) => [...r, ...r.map((v, k) => v - usual[k])]);
+  },
+  // Which lanes of a gel with dark bands look like a ladder: the likeliest one, if it is likely enough, and every other lane that clearly does. Learned (logistic regression) from the lanes of 274 public protein gels.
+  LADDERISH: { start: -4.084, mean: [0.1783, 0.6776, 0.5088, 0.1677, 0.2262, 0.8053, 0.5906, 0.6925, 0.4476, -2, 0.1669, -0.02538, -0.001499, 0.01301, 0.004055, -0.0189, 0.01426, -0.07516, -0.05549, 0.1654], size: [0.3828, 0.2743, 0.3705, 0.1602, 0.2199, 0.2133, 0.2728, 0.3089, 0.2911, 1.326, 0.3875, 0.2464, 0.3079, 0.1379, 0.1617, 0.1539, 0.2258, 0.2662, 0.1927, 1.024], weight: [0.312, 0.6214, -0.2193, -0.6525, -0.7209, 0.5929, 0.5728, -0.5524, -0.5223, 0.7704, 0.1898, 0.1714, -0.2096, -0.1548, -0.4071, 0.2426, -0.06966, -0.5452, -0.1394, 0.2913], one: 0.35, more: 0.6 },
+  ladderLanes(profiles, ladders, curve) { // one true or false per lane, or null if there is none
+    if (profiles.length < 3) return null;
+    const { start, mean, size, weight, one, more } = Calc.LADDERISH, p = Calc.signs(profiles, ladders, curve).map((r) => 1 / (1 + Math.exp(-r.reduce((t, v, k) => t + weight[k] * Calc.clamp((v - mean[k]) / size[k], -3, 3), start)))), best = Math.max(...p);
+    return best < one ? null : p.map((v) => v === best || v >= more);
+  },
   // Which lanes hold a ladder, and which one of the ladders is it? profiles: one per lane, ladders: { key: { sizes, bright } }.
   // Returns { key, sure, others, marks: per lane the bands or null }, or key null if no lane looks like a ladder. All ladder lanes of a gel are taken to be the same.
   // sure is false if another ladder fits nearly as well; others are those ladders, the likeliest first.
