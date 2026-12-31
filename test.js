@@ -470,6 +470,24 @@ test('the row of wells: every well of an invented gel is found, also the empty o
   const raw = Example.agarose(), pic = Calc.picture(raw), frame = Calc.gel(pic) ?? [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]];
   for (const size of [0.96, 0.98, 1, 1.02, 1.04]) { const g = Wells.find(pic, Calc.grow(frame, size), false); assert.ok(g.sure); assert.equal(g.two, 0, `bands at the same height in many lanes are not a second row (${size})`); }
 });
+test('the lanes from their bands: every lane of an invented gel is found, also without wells, and noise gives none', () => {
+  const w = 900, h = 640, lanes = Array.from({ length: 9 }, (_, i) => 170 + i * 64), draw = (bands) => {
+    let r = 11; const noise = () => (r = (r * 16807) % 2147483647) / 2147483647 - 0.5, data = new Float32Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const gel = x > 120 && x < 730 && y > 60 && y < 600, i = lanes.findIndex((c) => Math.abs(x - c) < 22), band = bands && i >= 0 && [130, 170, 230, 300, 380, 470].some((at, k) => (i + k) % 3 && Math.abs(y - at - i * 3) < 5);
+      data[y * w + x] = (gel ? band ? 90 : 190 : 240) + 6 * noise();
+    }
+    return { w, h, ch: 1, data };
+  };
+  const quad = [[120, 60], [730, 60], [730, 600], [120, 600]], found = Wells.tracks.find(draw(true), quad, true);
+  assert.ok(found.sure); assert.equal(found.length, 9); close(found.pitch, 64 / 610, 0.005); found.forEach((x, i) => close(x, (lanes[i] - 120) / 610, 0.025));
+  assert.ok(!Wells.tracks.find(draw(false), quad, true).sure);
+});
+test('the picture for the networks has only real numbers, also where a photo fades into an empty background', () => {
+  const w = 600, h = 400; let r = 7;
+  const light = Float32Array.from({ length: w * h }, (_, i) => ((r = (r * 16807) % 2147483647), (r % 251) * Math.exp(-Math.max(0, i % w - 150) / 8)));
+  for (const dark of [true, false]) assert.ok(Wells.look({ w, h, ch: 1, data: dark ? light.map((x) => 255 - x) : light }, [[80, 60], [520, 60], [520, 340], [80, 340]], dark).every(Number.isFinite), dark ? 'dark' : 'light');
+});
 test('with a given number the row of wells has exactly that many, inside the frame', () => {
   const { W, H, M } = Wells, score = new Float32Array(W * H).fill(-4), at = (x) => (x + M) / (1 + 2 * M) * W, wells = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
   for (const x of wells) for (let y = 40; y < 44; y++) for (let i = Math.round(at(x) - 7); i < at(x) + 7; i++) score[y * W + i] = x === 0.4 ? -1 : 3; // one well can hardly be seen

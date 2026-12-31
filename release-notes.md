@@ -1,3 +1,3 @@
-- Eindigt het gevonden kader net binnen de buitenste laan van een eiwitgel, vaak de ladder, dan wordt het nu vanzelf breder. Een kader dat je zelf hebt verschoven, blijft staan.
-- Een laan met duidelijke banden naast de rij slots wordt bij eiwitgels niet meer overgeslagen.
-- Op 99 openbare SDS-PAGE-gels kloppen alle lanen nu bij 72 (was 69); geen gel die goed was werd slechter.
+- Is het programma bij een eiwitgel niet zeker van de lanen, dan zoekt een klein getraind netwerk de rij lanen. De lanen blijven als onzeker gemarkeerd, zodat je ze nakijkt.
+- Op 127 SDS-PAGE-gels uit het lab kloppen alle lanen nu bij 105 (was 101) en op 99 openbare gels bij 76 (was 72). Op beide sets werd 1 gel slechter.
+- Foto's die uitlopen in een lege achtergrond storen het zoeken naar slots en lanen niet meer.
