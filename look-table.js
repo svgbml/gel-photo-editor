@@ -110,7 +110,16 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     const notes = await look(() => S.gels[0].notes.length); await page.mouse.click(x, y); assert.equal(await look(() => S.gels[0].notes.length), notes + 1); const n = await look(() => S.gels[0].notes.at(-1)); assert.equal(n.kind, 'mark'); near(n.x, 0.4, 0.03, 'where it was clicked'); near(n.y, 0.5, 0.03, 'where it was clicked'); await page.screenshot({ path: dir + 'table-pen.png' }); await page.click('#undo'); assert.equal(await look(() => S.gels[0].notes.length), notes);
     await help.seen(page); assert.equal(await look(() => leftChecks().length), 0); await look(() => { change(() => { gel().lanes[1].expect = '99999'; }); }); assert.ok(await look(() => leftChecks().length) > 0, 'a new result asks again'); await page.context().close();
   };
-  const parts = { sizes, finder, crop, rows, tall, paper }, only = process.argv.slice(2);
+  // a ladder that stays open points to the list of the lab's ladders, until one is ticked
+  const lab = async () => {
+    for (const [width, height, locale] of [[390, 844, 'nl-NL'], [1366, 768, 'en-GB']]) {
+      const page = await open({ viewport: { width, height }, locale }), go = help.go(page), line = page.locator('#lanePanel button', { hasText: locale === 'nl-NL' ? 'Aanvinken welke ladders' : 'Tick the ladders' }); await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); await go('gel');
+      const unsure = () => page.evaluate(() => { const g = gel(), i = g.lanes.findIndex((l) => l.ladder); g.others = ['neb1k']; g.lanes[i].marks = []; render(); document.querySelectorAll('#strips .laneFoot')[i].click(); });
+      assert.equal(await line.count(), 0, 'not beside a ladder with sizes'); await unsure(); assert.equal(await line.count(), 1, `the link at ${width}`); assert.deepEqual(await page.evaluate(faults), []); await page.screenshot({ path: `${dir}table-lab-${width}.png` });
+      await line.click(); assert.ok(await page.isVisible('#myLadders')); assert.equal(await page.evaluate(() => step), 'bands'); await page.locator('#myLadders input[value=neb1k]').check(); await go('gel'); await unsure(); assert.equal(await line.count(), 0, 'gone once a ladder is ticked'); await page.context().close();
+    }
+  };
+  const parts = { sizes, finder, lab, crop, rows, tall, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });
