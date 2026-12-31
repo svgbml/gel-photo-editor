@@ -408,8 +408,8 @@ function bothRows(pair) {
     const marked = k.lanes.filter((l) => l.ladder), peaks = (marked.length ? marked : k.lanes).map((l) => [l, Calc.fine(profileOf(k, l), Calc.K.least)]).filter(([, P]) => P.length > 4);
     return Object.fromEntries(Object.keys(of).map((key) => [key, peaks.map(([l, P]) => ({ l, score: Calc.fit(P, of[key].sizes, of[key].bright, Calc.CURVE.dna).score })).sort((p, q) => q.score - p.score)[0] ?? { score: 0 }]));
   });
-  const all = Object.keys(of).map((key) => ({ key, v: best[0][key].score + best[1][key].score })).sort((p, q) => q.v - p.v), [first, next] = all;
-  if (!mine.includes(first.key) || first.v < Calc.K.bothRows || first.v - next.v < Calc.K.close || best.some((b) => !b[first.key].l)) return;
+  const all = Object.keys(of).map((key) => { const sum = best[0][key].score + best[1][key].score; return { key, sum, v: sum + (mine.includes(key) ? Calc.K.own : 0) }; }).sort((p, q) => q.v - p.v), [first, next] = all;
+  if (!mine.includes(first.key) || first.sum < Calc.K.bothRows || first.v - next.v < Calc.K.close || best.some((b) => !b[first.key].l)) return;
   if (pair.some((k) => certain(k) && laddersOf(k).length && k.ladder !== first.key)) return; // a row that is certain of another one
   pair.forEach((k, i) => {
     if (certain(k) && laddersOf(k).length) return;
