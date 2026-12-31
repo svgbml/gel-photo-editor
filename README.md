@@ -19,6 +19,8 @@ Maakt van een gelfoto een figuur voor je labjournaal of verslag, voor agarosegel
 
 De uitsnede geldt ook bij *Lanen* en in het figuur, met dezelfde verhouding tussen breedte en hoogte. Staan er twee rijen slotjes onder elkaar op de foto, dan krijgt elke rij eigen lanen en een eigen ladder, en staan ze in het figuur ook onder elkaar.
 
+De lanen hebben overal hetzelfde nummer als in het figuur. Een ladder heet M, of M1 en M2 bij twee soorten, en telt niet mee. Een laan die je weglaat of verplaatst, houdt zijn nummer.
+
 Alle andere onderdelen vind je met *Gereedschap zoeken* of Ctrl+K.
 
 Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met een rondleiding.

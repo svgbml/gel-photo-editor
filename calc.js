@@ -441,8 +441,8 @@ const Calc = {
     // Beside a very bright ladder the bands of the samples are faint. A peak far above the noise of its own lane, as thick as a band, counts if another lane has one at nearly the same height.
     const [clear, thin, thick, level] = K.pale, pale = all.map((x, i) => Calc.fine(Calc.profile(base, dark, Calc.borders(all, x)), 0).filter((p) => p.y < K.foot && p.clear > clear && p.thick > thin && p.thick < thick && wide(x, p.y) >= need[i] && !ticks[i](p.y)).map((p) => p.y));
     const ys = [...kept.flat(), ...ladders.flatMap(faint), ...pale.flatMap((own, i) => own.filter((y) => pale.some((other, j) => j !== i && other.some((z) => Math.abs(z - y) < level))))];
-    // The top: the first strong band, and the weaker ones that go on above it in the same lane.
-    const first = Math.min(1, ...all.map((x, i) => { let y = Math.min(1, ...bands(all, x, strong)); for (let up; (up = kept[i].filter((z) => z < y && y - z < K.climb)).length;) y = Math.min(...up); return y; }));
+    // The top: the first strong band. If the known wells do not lie above it, also the weaker bands that go on above it in the same lane.
+    const first = Math.min(1, ...all.map((x, i) => { let y = Math.min(1, ...bands(all, x, strong)); if (wells === null || wells > y) for (let up; (up = kept[i].filter((z) => z < y && y - z < K.climb)).length;) y = Math.min(...up); return y; }));
     return [Math.max(0, all[0] - gap * 0.6), wells === null ? 0 : Calc.clamp(Math.min(wells, first) - 1.4 * K.spare, 0, 1), Math.min(1, all.at(-1) + gap * 0.6), ys.length ? Math.min(1, Math.max(...ys) + K.spare) : 1];
   },
   // Which part of two rows of lanes has the same places, from 0 to 1: the lower of the two ways round.

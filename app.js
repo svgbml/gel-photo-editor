@@ -145,7 +145,7 @@ function wholePhoto(g) {
   const v = viewOf(g), to = Calc.project(g.quad), y = to(0.5, 0.5)[1], seen = kept(`photo ${toneKey(g.tone)} ${srcKey(g)} ${g.turn} ${g.flip}`, () => Wells.tracks.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true));
   if (seen.length < 2) return;
   const now = g.lanes.map((l) => to(l.x, 0.5)[0] / v.w), sure = seen.clear >= Calc.K.clearRow;
-  if (!(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
+  if (wellsOf(g).sure || !(g.unsure || sure) || seen.length < now.length / 2 || !(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
   const old = g.lanes.map((l) => to(l.x, 0.5)), row = seen.map((x) => [x * v.w, y]), us = row.map((p) => to.back(...p)[0]), step = seen.pitch * v.w / Math.hypot(to(1, 0.5)[0] - to(0, 0.5)[0], to(1, 0.5)[1] - to(0, 0.5)[1]), l = Math.min(0, us[0] - 0.6 * step), r = Math.max(1, us.at(-1) + 0.6 * step);
   g.quad = [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, z]) => to(x, z)).map(([x, z]) => [Calc.clamp(x, 0, v.w), Calc.clamp(z, 0, v.h)]); setTone(g);
   const here = Calc.project(g.quad), at = (p) => here.back(...p)[0];
@@ -321,7 +321,11 @@ function quarter(g, n, flip = false) {
 
 // ---------- lanes, ladder, bands ----------
 const natural = (g) => [...g.lanes].sort((a, b) => a.x - b.x);
-const numberOf = (g, l) => offsetOf(g) + natural(g).indexOf(l) + 1; // the lanes of a second row count on
+const counted = (g) => natural(g).filter((l) => !l.ladder), numbersOf = (g) => { const n = counted(g).map((l) => numberOf(g, l)); return [n[0] ?? 1, n.at(-1) ?? 0]; }; // the lanes with a number, and the first and last of those
+const between = (g, a, b) => { const all = natural(g), at = [a, b].map((n) => all.findIndex((l) => !l.ladder && numberOf(g, l) === n)); return at.includes(-1) ? [] : all.slice(Math.min(...at), Math.max(...at) + 1); }; // from number a to b, with a ladder that lies between
+const spotOf = (g, l) => offsetOf(g) + natural(g).indexOf(l) + 1; // from left to right with the ladders; the lanes of a second row count on
+// The number of a lane, the same on every screen and in the figure: ladders have none and are called M, all other lanes count from left to right on the gel, also those that are left out of the figure. A lane that is moved keeps its number.
+const numberOf = (g, l) => (l.ladder ? ladderSets(g).find((s) => s.lanes.includes(l)).mark : rowsOfGel(g).flatMap(natural).filter((k) => !k.ladder).indexOf(l) + 1);
 const ladderOf = (g, l) => l?.key || g.ladder; // a lane can have another ladder than the rest of the gel
 const sizesOf = (g, l) => (ladderOf(g, l) === 'custom' ? [...new Set(sizeList(g.custom))].sort((a, b) => b - a) : Ladders[ladderOf(g, l)]?.sizes ?? []);
 const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? g.customName || t('customLadder') : Ladders[ladderOf(g, l)]?.name ?? '');
@@ -462,9 +466,9 @@ const show = (g, size) => (g.unit === 'kb' ? num(size / 1000, size < 10000 ? 2 :
 // ---------- what is in each lane ----------
 // The name the user typed, else what the lane holds. Samples without a name are counted from left to right.
 function labelOf(g, l) {
-  const role = roleOf(l), count = rowsOfGel(g).flatMap((k) => k.lanes).filter((k) => k.show && roleOf(k) === 'sample');
+  const role = roleOf(l);
   if (role === 'ladder' && (!l.name || l.name === 'M')) return ladderSets(g).find((s) => s.lanes.includes(l)).mark;
-  return l.name || (['neg', 'pos', 'uncut', 'empty'].includes(role) ? t('short_' + role) : String(role === 'sample' && l.show ? count.indexOf(l) + 1 : numberOf(g, l)));
+  return l.name || (['neg', 'pos', 'uncut', 'empty'].includes(role) ? t('short_' + role) : String(numberOf(g, l)));
 }
 function setRole(g, l, role) {
   const was = l.ladder;
@@ -626,7 +630,7 @@ const percent = (x) => num(x * 100, x < 0.01 ? 2 : 1);
 function reportText(l = lang) {
   const t = (key, vars) => textIn(l, key, vars), num = (v, d) => numIn(l, v, d), percent = (x) => num(x * 100, x < 0.01 ? 2 : 1), out = [];
   for (const g of S.gels) {
-    const p = srcOf(g), { pic } = p, under = underOf(g), tone = g.tone, lost = Calc.lost(baseOf(g), tone), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), list = (l) => numberOf(g, l) + (l.name || l.role && l.role !== 'sample' ? ` (${[Figure.plain(l.name), ['neg', 'pos', 'empty'].includes(l.role) && !l.ladder ? t('role_' + l.role).toLowerCase() : ''].filter(Boolean).join(', ')})` : '').replace(' ()', '');
+    const p = srcOf(g), { pic } = p, under = underOf(g), tone = g.tone, lost = Calc.lost(baseOf(g), tone), raw = (v) => num(pic.lo + v * (pic.hi - pic.lo), pic.hi > 10 ? 0 : 3), list = (l) => numberOf(g, l) + (l.name || l.role && l.role !== 'sample' ? ` (${[Figure.plain(typedName(l)), ['neg', 'pos', 'empty'].includes(l.role) && !l.ladder ? t('role_' + l.role).toLowerCase() : ''].filter(Boolean).join(', ')})` : '').replace(' ()', '');
     out.push(t('rep_file', { name: p.name, w: pic.w, h: pic.h, bits: pic.bits }));
     if (p.sha) out.push(t('rep_hash', { hash: p.sha }));
     if (under) out.push(t('rep_merge', { name: under.name }) + (under.sha ? ' ' + t('rep_hash', { hash: under.sha }) : ''));

@@ -76,12 +76,31 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     if (await page.locator('#photoAsk button.act').count() && await look(() => !!gel().two)) await page.locator('#photoAsk button.act').first().click(); else await look(() => makeRows());
     const state = () => look(() => S.gels.map((g) => [g.lanes.length, Math.round(Calc.frameSize(g.quad)[1]), !!g.pair])), two = await state(); assert.equal(two.length, 2); assert.deepEqual(two.map((r) => r[0]), [13, 13]); assert.ok(two.every((r) => r[2]));
     await page.screenshot({ path: dir + 'table-rows-photo.png' }); const line = await page.locator('#overlay [data-h=split]').boundingBox(); await page.mouse.move(line.x + 300, line.y + line.height / 2); await page.mouse.down(); await page.mouse.move(line.x + 300, line.y + 8); await page.mouse.move(line.x + 300, line.y + 15); await page.mouse.up(); const moved = await state(); assert.ok(moved[0][1] > two[0][1] && moved[1][1] < two[1][1], 'the line between the rows moves'); near(moved[0][1] + moved[1][1], two[0][1] + two[1][1], 2, 'together as high'); await page.click('#undo'); assert.deepEqual(await state(), two);
-    await go('gel'); assert.equal(await page.locator('#strips .laneFoot').count(), 26); assert.deepEqual([(await page.locator('#strips .laneFoot b').allInnerTexts()).at(0), (await page.locator('#strips .laneFoot b').allInnerTexts()).at(-1)], ['1', '26']); await page.screenshot({ path: dir + 'table-rows-lanes.png' });
+    await go('gel'); assert.equal(await page.locator('#strips .laneFoot').count(), 26); assert.deepEqual([(await page.locator('#strips .laneFoot b').allInnerTexts()).at(0), (await page.locator('#strips .laneFoot b').allInnerTexts()).at(-1)], ['M', '24']); await page.screenshot({ path: dir + 'table-rows-lanes.png' });
     assert.equal(await look(() => S.gels.flatMap((g) => g.lanes.filter((l) => !l.ladder && foundIn(g, l).length === 1)).length), 24, 'one band in every sample lane');
     const wide = await look(() => [...document.querySelectorAll('#strips .laneFoot')].map((e) => e.getBoundingClientRect().width)); assert.ok(Math.min(...wide) >= 24, 'every lane can be hit');
     await go('paper'); const pics = await look(() => paperInfo.info.map((k) => k.pic)); near(pics[0][0], pics[1][0], 0.1, 'under each other'); assert.ok(pics[1][1] > pics[0][1] + pics[0][3]); near(pics[0][2] / pics[1][2], 1, 0.01, 'as wide'); assert.match(await page.inputValue('#paperCaption'), /[Bb]eide rijen/); await page.screenshot({ path: dir + 'table-rows-figure.png' });
     const text = await look(() => projectText()), was = await state(); await page.setInputFiles('#files', { name: 'x.gelproject', mimeType: 'application/json', buffer: Buffer.from(text) }); await page.waitForTimeout(800); assert.deepEqual(await state(), was, 'the project keeps the rows'); assert.equal(await look(() => units().length), 1);
     await go('photo'); await page.locator('#photoAsk button', { hasText: 'één' }).click(); assert.equal((await state()).length, 1, 'and one gel again'); await page.click('#undo'); assert.equal((await state()).length, 2); await page.context().close();
+  };
+  // a tall gel with two kinds of ladder: it fits in the window, the numbers are those of the figure, and a ruler beside the last lane is not a band
+  const tall = async () => {
+    const page = await open({ viewport: { width: 1360, height: 860 } }), look = (f, a) => page.evaluate(f, a), go = help.go(page);
+    const make = (cut) => look(async (cut) => {
+      const w = 1000, h = 1500, n = 10, data = new Uint8Array(w * h * 3), [mid, slope] = Calc.CURVE.dna, grey = new Float32Array(w * h).fill(40), X = (k) => 95 + 90 * k, at = (s) => 200 + 1200 / (1 + (s / mid) ** slope), own = { 0: 'neb100', 9: 'neb1k' };
+      const box = (x, y, high, a, half = 28) => { for (let j = -18; j <= 18; j++) for (let i = -half - 8; i <= half + 8; i++) if (x + i >= 0 && x + i < w) grey[(Math.round(y) + j) * w + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.2)) / (1 + Math.exp((Math.abs(i) - half) / 1.5)); };
+      for (let k = 0; k < n; k++) if (own[k]) for (const s of Ladders[own[k]].sizes) box(X(k), at(s), 2, 110); else box(X(k), 700 + 30 * (k % 4), 6, 150);
+      if (!cut) for (let y = 215; y < 1400; y += 61) box(960, y, 2, 150, 25); // a ruler that lies on the crop line
+      grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3)); const g = await addPhoto('hoog.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = [];
+      const right = cut ? X(8) + 5 : 960; g.quad = [[50, 90], [right, 90], [right, 1450], [50, 1450]]; g.lanes = Array.from({ length: cut ? 9 : 10 }, (_, k) => ({ x: Math.min(0.995, (X(k) - 50) / (right - 50)), name: '', show: true, ladder: false, marks: [] }));
+      if (!cut) for (const [k, key] of Object.entries(own)) Object.assign(g.lanes[k], { ladder: true, key, name: 'M', marks: Ladders[key].sizes.map((size) => ({ y: (at(size) - 90) / 1360, size })) });
+      g.done = true; go('gel'); return cutOff(g).filter((c) => c.side === 'right');
+    }, cut);
+    assert.deepEqual((await make(true)).map((c) => c.n), [9], 'a lane that is cut through'); await go('gel'); await page.locator('#strips .laneFoot').nth(1).click(); assert.match(await page.locator('.bandList li').first().innerText(), /geen grootte/);
+    assert.deepEqual(await make(false), [], 'a ruler is not a band'); await go('gel'); const under = await look(() => Math.max(...[...document.querySelectorAll('#strips .laneFoot')].map((e) => e.getBoundingClientRect().bottom))); assert.ok(under <= 860, `everything is in the window: ${under}`);
+    assert.deepEqual(await page.locator('#strips .laneFoot b').allInnerTexts(), ['M1', '1', '2', '3', '4', '5', '6', '7', '8', 'M2']); assert.deepEqual(await look(() => [...document.querySelectorAll('.laneName')].map((e) => e.value || e.placeholder)), ['M1', '1', '2', '3', '4', '5', '6', '7', '8', 'M2']);
+    const scale = () => page.locator('#strips .scale').allInnerTexts(); await page.locator('#strips .laneFoot').first().click(); const first = await scale(); await page.locator('#strips .laneFoot').last().click(); const last = await scale(); assert.notDeepEqual(first, last, 'the scale of the chosen ladder'); await page.screenshot({ path: dir + 'table-tall.png' });
+    await look(() => change(() => { gel().lanes[4].show = false; })); assert.match(await look(() => captionNow()), /laan 4/); await go('paper'); assert.deepEqual(await look(() => gel().lanes.filter((l) => l.show).map((l) => labelOf(gel(), l))), ['M1', '1', '2', '3', '5', '6', '7', '8', 'M2'], 'a lane that is left out keeps its number'); await page.screenshot({ path: dir + 'table-tall-figure.png' }); await page.context().close();
   };
   // the caption, sketching on the figure, and a check that comes back
   const paper = async () => {
@@ -91,7 +110,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     const notes = await look(() => S.gels[0].notes.length); await page.mouse.click(x, y); assert.equal(await look(() => S.gels[0].notes.length), notes + 1); const n = await look(() => S.gels[0].notes.at(-1)); assert.equal(n.kind, 'mark'); near(n.x, 0.4, 0.03, 'where it was clicked'); near(n.y, 0.5, 0.03, 'where it was clicked'); await page.screenshot({ path: dir + 'table-pen.png' }); await page.click('#undo'); assert.equal(await look(() => S.gels[0].notes.length), notes);
     await help.seen(page); assert.equal(await look(() => leftChecks().length), 0); await look(() => { change(() => { gel().lanes[1].expect = '99999'; }); }); assert.ok(await look(() => leftChecks().length) > 0, 'a new result asks again'); await page.context().close();
   };
-  const parts = { sizes, finder, crop, rows, paper }, only = process.argv.slice(2);
+  const parts = { sizes, finder, crop, rows, tall, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });

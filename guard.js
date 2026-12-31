@@ -15,8 +15,10 @@ const cutOff = (g) => kept(`cut ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.la
   const wide = Calc.at(Calc.sort(xs.map((x) => { const [a, z] = Calc.borders(xs, x); return z - a; })), 0.5), beside = (l) => { const [a, z] = Calc.borders(xs, l.x); return [a, z].filter((x) => x > 0.01 && x < 0.99).map((x) => [x - wide * 0.06, x + wide * 0.06]); };
   for (const side of ['top', 'bottom']) { const b = beyond(g, side); if (b) for (const i of Bench.cutBands(lanes.map((l) => Calc.profile(b.base, g.tone.dark, Calc.borders(xs, l.x))), side === 'top' ? b.m / (1 + b.m) : 1 / (1 + b.m), loud, side === 'top' ? 0.7 : 1, lanes.map((l) => beside(l).map((r) => Calc.profile(b.base, g.tone.dark, r))))) out.push({ side, n: numberOf(g, lanes[i]) }); }
   for (const side of ['left', 'right']) { // a band that runs on beyond the side: a lane is cut through
-    const b = beyond(g, side); if (!b) continue; const w = Math.min(0.02, b.m) / (1 + b.m), e = side === 'left' ? b.m / (1 + b.m) : 1 / (1 + b.m), peaks = (range) => Calc.fine(Calc.profile(b.base, g.tone.dark, range)).filter((p) => p.rise > loud && p.y > 0.04 && p.y < 0.96), [out_, in_] = [peaks(side === 'left' ? [e - w, e] : [e, e + w]), peaks(side === 'left' ? [e, e + w] : [e - w, e])];
-    if (out_.some((p) => in_.some((q) => Math.abs(p.y - q.y) < 0.01))) out.push({ side, n: numberOf(g, side === 'left' ? natural(g)[0] : natural(g).at(-1)) });
+    const b = beyond(g, side); if (!b) continue; const w = Math.min(0.02, b.m) / (1 + b.m), e = side === 'left' ? b.m / (1 + b.m) : 1 / (1 + b.m), peaks = (range) => Calc.fine(Calc.profile(b.base, g.tone.dark, range)).filter((p) => p.rise > loud && p.y > 0.04 && p.y < 0.96), last = side === 'left' ? natural(g)[0] : natural(g).at(-1), own = Calc.fine(profileOf(g, last)).filter((p) => p.rise > loud), [out_, in_] = [peaks(side === 'left' ? [e - w, e] : [e, e + w]), peaks(side === 'left' ? [e, e + w] : [e - w, e])];
+    // A ruler or the edge of a tray also runs on, but at other heights than the bands of the lane.
+    const on = out_.filter((p) => in_.some((q) => Math.abs(p.y - q.y) < 0.01)), real = on.filter((p) => own.some((q) => Math.abs(p.y - q.y) < 0.01));
+    if (real.length && real.length * 2 > out_.length) out.push({ side, n: numberOf(g, last) });
   }
   return out;
 });
@@ -67,7 +69,7 @@ function figureCheck() {
     const cut = cutOff(g); for (const side of ['top', 'bottom', 'left', 'right']) { const c = cut.filter((k) => k.side === side); if (c.length) add(g, ['left', 'right'].includes(side) ? 'chkCutSide' : 'chkCut', { side: t('side_' + side), n: c.map((k) => k.n).join(', ') }, 'crop'); }
     const xs = natural(g).filter((l) => l.show).map((l) => l.x), pitch = xs.length > 2 ? Calc.at(Calc.sort(xs.slice(1).map((x, k) => x - xs[k])), 0.5) : 0, close = shown.filter((l, k) => k && l.x - shown[k - 1].x < pitch * 0.35); if (close.length) add(g, 'chkClose', { list: close.map((l) => `${numberOf(g, l) - 1} / ${numberOf(g, l)}`).join(', ') }, 'lanes');
   });
-  S.gels.forEach((a, i) => S.gels.slice(i + 1).forEach((b) => { const same = samePlaces(a, b); if (same?.length) add(null, 'chkSame', { a: nameOf(a), b: nameOf(b), list: same.map(([p, q]) => `${letterOf(a)}${p + offsetOf(a)} = ${letterOf(b)}${q + offsetOf(b)}`).join(', ') }, ''); }));
+  S.gels.forEach((a, i) => S.gels.slice(i + 1).forEach((b) => { const same = samePlaces(a, b); if (same?.length) add(null, 'chkSame', { a: nameOf(a), b: nameOf(b), list: same.map(([p, q]) => `${letterOf(a)}${p} = ${letterOf(b)}${q}`).join(', ') }, ''); }));
   const copies = copyList().filter((p) => pairs.get(p.key)); if (copies.length) add(null, 'chkCopy', { list: copies.map((p) => `${letterOf(p.a)}${numberOf(p.a, p.l)} / ${letterOf(p.b)}${numberOf(p.b, p.k)}`).join(', ') }, '');
   return out;
 }
