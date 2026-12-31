@@ -39,7 +39,7 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met
 - Overbelichte plekken laten zien
 - De slots opzoeken met een klein getraind netwerk en daar de lanen op zetten; namen geven, weglaten en verplaatsen kan met de hand, en het programma zegt het erbij als het twijfelt over het aantal
 - Met één knop strak bijsnijden tot de lanen en banden
-- Een agarosegel met twee rijen slots herkennen en met één knop in twee gels splitsen
+- Twee rijen lanen onder elkaar herkennen en als één gel behandelen; de lijn ertussen kun je verslepen
 - Zoeken welke lanen de ladder zijn en welke ladder het is; bij twijfel kies jij
 - De naam van de ladder boven de maten zetten, en meer dan één soort ladder in een gel aan
 - Per laan melden wat er mis lijkt: te veel geladen, een smeer (alleen DNA), een band in een lege laan of negatieve controle, of geen band in een positieve controle. Bij de meeste meldingen staan een mogelijke oorzaak, hoe je het voorkomt en de bron
@@ -233,6 +233,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - Een lijn die op de foto is getekend kon voor slots worden aangezien, waarna een rechte gel een kwartslag draaide. Vanaf versie 1.14.5 gebeurt dat niet als de lanen al rechtop staan. Een eiwitgel met donkere banden die echt op zijn kant ligt en hoger is dan breed, draait het programma niet zelf: in een proef met 20 gedraaide gels draaide het er geen een terug.
 - TIFF-bestanden in CMYK of met JPEG-compressie, zoals tijdschriften ze soms bij brongegevens zetten, gaan open vanaf versie 1.14.5. Bij negen echte bestanden (acht in CMYK, een met JPEG) waren de pixels op vijf plekken per foto gelijk aan die van Pillow. CMYK wordt omgerekend zonder kleurprofiel, dus de tint kan iets afwijken.
 - Ladderlaan zonder passende ladder (versie 1.14.2): past geen enkele ladder, dan wijst het programma bij agarose de laan met een aantal sterke banden dicht bij elkaar aan, zonder maten. Op 145 labgels die niet zijn gebruikt om de regel te maken, gaf dat 20 nieuwe ladderlanen: 18 terecht, 1 onterecht en 1 onduidelijk.
+- De schermen *Foto*, *Lanen* en *Figuur* (versie 1.15.0): met verzonnen gels doorgewerkt in beide talen, met 8, 30 en 2 x 16 lanen en in vensters van verschillende maten.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
