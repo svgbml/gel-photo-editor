@@ -171,6 +171,14 @@ function tiff({ w, h, data }) { // 16 bits, one strip
       [S.gels, now, past, future] = keep; await go(keep[4]); return out;
     });
     assert.deepEqual(has, [9, true, true, 7, null]);
+    const kept = await page.evaluate(async () => { // the ladder, its name and the user's lane names stay when the number changes
+      const keep = [S.gels, now, past, future, step], raw = Example.protein(), g = await addPhoto('names', raw, null, raw.quad); S.gels = [g]; now = g.id; past = []; future = []; prepare(g);
+      const at = g.lanes.findIndex((l) => l.ladder); g.ladder = 'prplus'; g.others = []; findLadder(g); g.lanes[at === 4 ? 5 : 4].name = 'Mine'; g.auto = '';
+      const sizes = g.lanes[at].marks.filter((m) => m.size).length; g.lanes = g.lanes.filter((l, i) => i === at || l.name === 'Mine' || i % 2); relane(g, 9);
+      const out = [g.lanes.length, g.ladder, g.lanes.filter((l) => l.ladder).length, g.lanes.find((l) => l.ladder).marks.filter((m) => m.size).length === sizes, g.lanes.some((l) => l.name === 'Mine')];
+      [S.gels, now, past, future] = keep; await go(keep[4]); return out;
+    });
+    assert.deepEqual(kept, [9, 'prplus', 1, true, true]);
   }
   await page.evaluate(() => remember('ladder-protein', null));
   { // the frame that was found ends just inside a lane at the side: it gets wider, but not if the user has moved it

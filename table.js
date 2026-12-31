@@ -54,9 +54,23 @@ function crops(g) { // the button for it, also when the user has changed the cro
   rows.forEach((k, i) => { if (!had) k.loose = was[i]; k.tightened = k.quad; k.mine = false; }); return true;
 }
 function loosen(g) { const { rows } = unitOf(g); if (rows.every(hasLoose)) { for (const k of rows) { moveFrame(k, k.loose); k.loose = null; } setTone(g); } else for (const k of rows) k.loose = null; }
+// What is known about the lanes now. Calling it gives that back to the lanes that are still at the same place in the photo: names, own bands, and the ladder if one of its lanes is still there.
+function laneMemory(g) {
+  const place = (l) => Calc.project(g.quad)(l.x, 0.5)[0], old = g.lanes.map((l) => ({ l: structuredClone(l), at: place(l) })), { ladder, others, kind, unit, type, custom, customName, upside } = g;
+  return () => {
+    const at = g.lanes.map(place), gaps = Calc.sort(at.slice(1).map((x, i) => Math.abs(x - at[i]))), near = Calc.at(gaps, 0.5) * 0.3, same = (x) => old.find((o) => Math.abs(o.at - x) < near), marked = old.filter((o) => o.l.ladder);
+    if (g.two || !gaps.length) return;
+    const stays = marked.some((o) => at.some((x) => Math.abs(o.at - x) < near));
+    if (stays) Object.assign(g, { ladder, others, kind, unit, type, custom, customName, upside });
+    g.lanes = g.lanes.map((l, i) => {
+      const o = same(at[i]); if (!o) return stays ? { ...l, ladder: false, key: '', marks: [], name: l.ladder ? '' : l.name } : l;
+      return stays ? { ...o.l, x: l.x } : o.l.ladder || l.ladder ? l : { ...o.l, x: l.x };
+    });
+  };
+}
 function relane(g, count) { // in the frame from before the crop; a crop that the user made comes back afterwards
   const { rows, quad, split } = unitOf(g), mine = rows.every((k) => k.mine && hasLoose(k));
-  loosen(g); const n = findLanes(g, count), was = rows.map((k) => k.quad); lanePick = null;
+  loosen(g); const keep = laneMemory(g), n = findLanes(g, count), was = rows.map((k) => k.quad); lanePick = null; keep();
   if (mine) { rows.forEach((k, i) => { moveFrame(k, rowQuad(quad, split, i)); k.loose = was[i]; k.tightened = k.quad; }); setTone(g); } else settle(g);
   return n;
 }
