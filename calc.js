@@ -807,7 +807,8 @@ const Calc = {
     const hits = known().map((i) => ({ y: model[i] + shift.get(i), size: sizes[i] }));
     const [plain, full] = [best.hits, hits].map((list) => Calc.lit(list, sizes, peaks, bright, usual));
     const lost = dna && plain.some((h) => peaks.some((p) => Math.abs(p.y - h.y) < 1e-6 && p.rise > usual / 2) && !full.some((q) => Math.abs(q.y - h.y) < 1e-6)); // a clear band would lose its size, to a speck
-    return hits.length >= best.hits.length - 1 && !lost ? full : plain;
+    const list = hits.length >= best.hits.length - 1 && !lost ? full : plain;
+    return dna && list.length > 5 && sizes.indexOf(list[1].size) - sizes.indexOf(list[0].size) > 2 ? list.slice(1) : list; // the top size alone, with two or more missing below it, can be any of them
   },
   // A size that the maker loads more of has no band yet: then it is the strong band between its neighbours, or a neighbour that is much too strong for its own size.
   lit(hits, sizes, peaks, bright, usual) {
