@@ -82,7 +82,7 @@ function setKind(g, kind) {
 // The gel in the photo, turned along with it. Undo gives the whole photo back.
 function findGel(g) {
   const q = Calc.gel(viewOf(g));
-  if (!q) return null;
+  if (!q) { g.framed = String(g.quad); return null; }
   g.quad = q;
   setTone(g, true);
   const w = wellsOf(g), a = Math.min(0, w[0] - w.pitch / 2), b = Math.max(1, w.at(-1) + w.pitch / 2), wide = b - a;
@@ -149,7 +149,8 @@ function wholePhoto(g) {
   const v = viewOf(g), to = Calc.project(g.quad), y = to(0.5, 0.5)[1], seen = kept(`photo ${toneKey(g.tone)} ${srcKey(g)} ${g.turn} ${g.flip}`, () => Wells.photo.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true));
   if (seen.length < 2) return;
   const now = g.lanes.map((l) => to(l.x, 0.5)[0] / v.w), sure = seen.clear >= Calc.K.clearRow;
-  if (wellsOf(g).sure || !(g.unsure || sure) || seen.length < now.length / 2 || !(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
+  const lost = String(g.quad) === String(whole(g)) && !g.unsure ? 1 : 0.5; // without an edge of the gel to go by, certain lanes may not become fewer
+  if (!(sure || g.unsure && !wellsOf(g).sure) || seen.length < now.length * lost || !(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
   const old = g.lanes.map((l) => to(l.x, 0.5)), row = seen.map((x) => [x * v.w, y]), us = row.map((p) => to.back(...p)[0]), step = seen.pitch * v.w / Math.hypot(to(1, 0.5)[0] - to(0, 0.5)[0], to(1, 0.5)[1] - to(0, 0.5)[1]), l = Math.min(0, us[0] - 0.6 * step), r = Math.max(1, us.at(-1) + 0.6 * step);
   g.quad = [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, z]) => to(x, z)).map(([x, z]) => [Calc.clamp(x, 0, v.w), Calc.clamp(z, 0, v.h)]); setTone(g);
   const here = Calc.project(g.quad), at = (p) => here.back(...p)[0];
