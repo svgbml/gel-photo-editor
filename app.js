@@ -123,22 +123,24 @@ function widen(g) {
 }
 // More lanes can lie outside the frame than one step at a time finds. A network that also knows whole photos looks for the row of lanes over the full width; lanes with clear bands outside the frame pull it outwards.
 function stretch(g) {
-  if (!g.tone.dark || g.framed !== String(g.quad) || wellsOf(g).sure || !g.lanes.length) return;
+  const { dark } = g.tone;
+  if (g.framed !== String(g.quad) || wellsOf(g).sure || !g.lanes.length) return;
   const to = Calc.project(g.quad), v = viewOf(g), a = Math.min(0, to.back(0, to(0, 0.5)[1])[0]), b = Math.max(1, to.back(v.w, to(1, 0.5)[1])[0]), size = b - a; if (size < 1.05) return;
   const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)), inside = (quad) => quad.map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
-  const seen = Wells.tracks.find(v, across(a, b), true, Wells.wide), row = seen.map((x) => a + x * size), p = seen.pitch * size; if (!seen.sure) return;
+  const seen = Wells.tracks.find(v, across(a, b), dark, Wells.wide), row = seen.map((x) => a + x * size), p = seen.pitch * size; if (!seen.sure) return;
   const t = structuredClone(g); t.lanes = []; t.quad = inside(across(a, b)); setTone(t);
-  const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, true, [here(x - p / 2), here(x + p / 2)])).map((q) => q.rise));
+  const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, [here(x - p / 2), here(x + p / 2)])).map((q) => q.rise));
   const xs = g.lanes.map((l) => l.x), high = xs.map(rise), rises = row.map(rise), top = Calc.K.loud * Math.max(...high, ...rises), strong = xs.filter((_, i) => high[i] > top);
   const clear = row.filter((_, i) => rises[i] > top), beside = clear.filter((x) => x - 0.3 * p < 0 || x + 0.3 * p > 1); if (!beside.length) return;
-  // A light table beside the gel is brighter than the gel.
+  // With dark bands a light table beside the gel is brighter than the gel. With light bands there is none.
   const grey = Calc.plane(v, 'grey'), all = Calc.sample(grey), scale = Calc.at(all, 0.98) - Calc.at(all, 0.02), shade = (x) => Calc.at(Float64Array.from({ length: 81 }, (_, i) => { const [X, Y] = to(x, 0.1 + i / 100); return grey[Calc.clamp(Math.round(Y), 0, v.h - 1) * v.w + Calc.clamp(Math.round(X), 0, v.w - 1)]; }).sort(), 0.5);
-  const own = Math.max(...xs.map(shade)) + Calc.K.sameShade * scale, gel = beside.filter((x) => shade(x) <= own); if (!gel.length) return;
+  const own = Math.max(...xs.map(shade)) + Calc.K.sameShade * scale, gel = dark ? beside.filter((x) => shade(x) <= own) : beside; if (!gel.length) return;
   // The lanes found so far must fit the row, unless the frame leaves out at least half of the clear lanes: then it lies around something else.
   if (beside.length < clear.length / 2 && strong.filter((x) => row.some((r) => Math.abs(r - x) < p * 0.2)).length < Math.max(1, strong.length / 2)) return;
   const was = JSON.stringify(g), many = g.lanes.length, rest = waits;
   g.quad = inside(across(Math.max(a, Math.min(0, gel[0] - 0.6 * p)), Math.min(b, Math.max(1, gel.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null, true);
-  if (g.lanes.length < many || g.lanes.length > many + gel.length) { Object.assign(g, JSON.parse(was)); waits = rest; }
+  // More new lanes than lie outside the frame or in the row means the wider frame took in something else.
+  if (g.lanes.length < many || g.lanes.length > Math.max(many + gel.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
 async function decode(name, bytes) {
