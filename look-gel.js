@@ -138,6 +138,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     });
     assert.deepEqual(turns, [[1, true, 8], [3, true, 8], [0, true, 8]]);
   }
+  await page.evaluate(() => remember('ladder-protein', 'prplus')); // the ladder of the example, which a lab without a choice of its own would not get for certain
   { // a gel that lies upside down is turned over, once: undo and the user's own turning stay. The kind is chosen here: without that this example, upside down, looks more like a DNA ladder
     const has = await page.evaluate(async () => {
       const keep = [S.gels, now, past, future, step], raw = Example.protein(), n = raw.data.length / raw.channels, data = raw.data.slice(), out = [];
@@ -162,6 +163,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     });
     assert.deepEqual(has, ['protein', 0, true, true, 0, 0.5, 0, true]);
   }
+  await page.evaluate(() => remember('ladder-protein', null));
   { // the frame that was found ends just inside a lane at the side: it gets wider, but not if the user has moved it or if the wells are certain
     const has = await page.evaluate(async () => {
       const keep = [S.gels, now, past, future, step], raw = Example.protein(), out = [], find = Wells.find;
