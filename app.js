@@ -95,7 +95,7 @@ function findGel(g) {
   }
   const [p0, p1, , p3] = g.quad, shape = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
   let side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
-  if (side && g.tone.dark) { const v = viewOf(g); if (Wells.tracks.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true, Wells.wide).sure) side = 0; } // clear lanes in the photo as it is: a line drawn on it can look like wells
+  if (side && g.tone.dark) { const v = viewOf(g); if (Wells.tracks.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true).sure) side = 0; } // clear lanes in the photo as it is: a line drawn on it can look like wells
   if (side) { quarter(g, side); setTone(g, true); }
   setKind(g, g.tone.dark ? 'protein' : 'dna');
   g.framed = String(g.quad); // as long as the user has not moved it
@@ -121,37 +121,35 @@ function widen(g) {
   }
   g.framed = String(g.quad);
 }
-// More lanes can lie outside the frame than one step at a time finds. A network that also knows whole photos looks for the row of lanes over the full width; lanes with clear bands outside the frame pull it outwards.
+// With light bands more lanes can lie outside the frame than the frame shows (with dark bands wholePhoto does this). The network looks for the row of lanes over the full width; lanes with clear bands outside the frame pull it outwards.
 function stretch(g) {
-  const { dark } = g.tone;
-  if (g.framed !== String(g.quad) || wellsOf(g).sure || !g.lanes.length) return;
+  if (g.tone.dark || g.framed !== String(g.quad) || wellsOf(g).sure || !g.lanes.length) return;
   const to = Calc.project(g.quad), v = viewOf(g), a = Math.min(0, to.back(0, to(0, 0.5)[1])[0]), b = Math.max(1, to.back(v.w, to(1, 0.5)[1])[0]), size = b - a; if (size < 1.05) return;
   const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)), inside = (quad) => quad.map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
-  const seen = Wells.tracks.find(v, across(a, b), dark, Wells.wide), row = seen.map((x) => a + x * size), p = seen.pitch * size; if (!seen.sure) return;
+  const seen = Wells.tracks.find(v, across(a, b), false), row = seen.map((x) => a + x * size), p = seen.pitch * size; if (!seen.sure) return;
   const t = structuredClone(g); t.lanes = []; t.quad = inside(across(a, b)); setTone(t);
-  const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, [here(x - p / 2), here(x + p / 2)])).map((q) => q.rise));
+  const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, false, [here(x - p / 2), here(x + p / 2)])).map((q) => q.rise));
   const xs = g.lanes.map((l) => l.x), high = xs.map(rise), rises = row.map(rise), top = Calc.K.loud * Math.max(...high, ...rises), strong = xs.filter((_, i) => high[i] > top);
   const clear = row.filter((_, i) => rises[i] > top), beside = clear.filter((x) => x - 0.3 * p < 0 || x + 0.3 * p > 1); if (!beside.length) return;
-  // With dark bands a light table beside the gel is brighter than the gel. With light bands there is none.
-  const grey = Calc.plane(v, 'grey'), all = Calc.sample(grey), scale = Calc.at(all, 0.98) - Calc.at(all, 0.02), shade = (x) => Calc.at(Float64Array.from({ length: 81 }, (_, i) => { const [X, Y] = to(x, 0.1 + i / 100); return grey[Calc.clamp(Math.round(Y), 0, v.h - 1) * v.w + Calc.clamp(Math.round(X), 0, v.w - 1)]; }).sort(), 0.5);
-  const own = Math.max(...xs.map(shade)) + Calc.K.sameShade * scale, gel = dark ? beside.filter((x) => shade(x) <= own) : beside; if (!gel.length) return;
   // The lanes found so far must fit the row, unless the frame leaves out at least half of the clear lanes: then it lies around something else.
   if (beside.length < clear.length / 2 && strong.filter((x) => row.some((r) => Math.abs(r - x) < p * 0.2)).length < Math.max(1, strong.length / 2)) return;
   const was = JSON.stringify(g), many = g.lanes.length, rest = waits;
-  g.quad = inside(across(Math.max(a, Math.min(0, gel[0] - 0.6 * p)), Math.min(b, Math.max(1, gel.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null, true);
+  g.quad = inside(across(Math.max(a, Math.min(0, beside[0] - 0.6 * p)), Math.min(b, Math.max(1, beside.at(-1) + 0.6 * p)))); g.lanes = []; setTone(g); findLanes(g, null, true);
   // More new lanes than lie outside the frame or in the row means the wider frame took in something else.
-  if (g.lanes.length < many || g.lanes.length > Math.max(many + gel.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
+  if (g.lanes.length < many || g.lanes.length > Math.max(many + beside.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
-// The network reads the whole photo as well. If its lanes explain the photo clearly better than the lanes found so far, they count; they stay marked as uncertain.
-function settle(g) {
+// The network reads the whole photo as well. If its lanes explain the photo clearly better than the lanes found so far, they count. The lanes are uncertain unless that row is clear.
+function wholePhoto(g) {
   if (!g.tone.dark || g.framed !== String(g.quad)) return;
   const v = viewOf(g), to = Calc.project(g.quad), y = to(0.5, 0.5)[1], seen = kept(`photo ${toneKey(g.tone)} ${srcKey(g)} ${g.turn} ${g.flip}`, () => Wells.tracks.find(v, [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]], true));
-  if (seen.length < 2 || !(seen.worth(seen) > seen.worth(g.lanes.map((l) => to(l.x, 0.5)[0] / v.w)) + 2)) return;
+  if (seen.length < 2) return;
+  const now = g.lanes.map((l) => to(l.x, 0.5)[0] / v.w), sure = seen.clear >= Calc.K.clearRow;
+  if (!(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
   const old = g.lanes.map((l) => to(l.x, 0.5)), row = seen.map((x) => [x * v.w, y]), us = row.map((p) => to.back(...p)[0]), step = seen.pitch * v.w / Math.hypot(to(1, 0.5)[0] - to(0, 0.5)[0], to(1, 0.5)[1] - to(0, 0.5)[1]), l = Math.min(0, us[0] - 0.6 * step), r = Math.max(1, us.at(-1) + 0.6 * step);
   g.quad = [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, z]) => to(x, z)).map(([x, z]) => [Calc.clamp(x, 0, v.w), Calc.clamp(z, 0, v.h)]); setTone(g);
   const here = Calc.project(g.quad), at = (p) => here.back(...p)[0];
-  g.lanes = row.map((p) => ({ x: at(p), name: '', show: true, ladder: false, marks: [] })); waits = old.map(at); g.unsure = true; g.framed = String(g.quad);
+  g.lanes = row.map((p) => ({ x: at(p), name: '', show: true, ladder: false, marks: [] })); waits = old.map(at); g.unsure = !sure; g.framed = String(g.quad);
 }
 async function decode(name, bytes) {
   const head = new Uint8Array(bytes); if (Sources.is1sc(head)) return Sources.read1sc(bytes);
@@ -361,7 +359,7 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
   let xs = other.length ? Object.assign(other, { unsure: true }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
   const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
   const unsure = !!xs.unsure || alone || !count && dark && Calc.sparse(xs);
-  if (unsure && !count && dark && !(window.OPT & 2)) { // the network for the lanes decides, if at least half of the lanes with clear bands lie on its row; they stay marked as uncertain, and the ladder is only certain if both give the same one
+  if (unsure && !count && dark) { // the network for the lanes decides, if at least half of the lanes with clear bands lie on its row; they stay marked as uncertain, and the ladder is only certain if both give the same one
     const seen = kept(`tracks ${flatKey(g, 0)} ${dark}`, () => Wells.tracks.find(viewOf(g), g.quad, dark));
     if (seen.sure && agree(seen, 0.2, 0.5)) xs = Object.assign([...seen], { other: xs.other ?? [...xs] });
   }
@@ -688,7 +686,7 @@ function render() {
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null, true);
-  if (!(window.OPT & 1 && g.tone.dark)) stretch(g); widen(g); if (!(window.OPT & 4)) settle(g); n = g.lanes.length || n;
+  stretch(g); widen(g); wholePhoto(g); n = g.lanes.length || n;
   guessLadder(g, waits); g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then
