@@ -296,7 +296,7 @@ function findLanes(g, count) {
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
   if (!found.unsure && found.length >= inside.length && loud > (dark ? 0 : 1)) inside.length = 0; // lanes that are not certain themselves, or fewer than the wells, prove nothing
   // The wells are not certain: a second network looks once more. If the lanes are not certain either, its row counts, and stays marked as uncertain.
-  const agree = (row) => { const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)); return strong.filter((f) => row.some((x) => Math.abs(f - x) < row.pitch * 0.25)).length >= strong.length * 0.7; }; // most lanes with clear bands must lie on the row
+  const agree = (row, near = 0.25, part = 0.7) => { const all = found.map(rise), strong = found.filter((_, i) => all[i] > Calc.K.loud * Math.max(...all)); return strong.filter((f) => row.some((x) => Math.abs(f - x) < row.pitch * near)).length >= strong.length * part; }; // most lanes with clear bands must lie on the row
   const again = !count && !wells.sure ? kept(`plain ${flatKey(g, 0)}`, () => Wells.find(viewOf(g), g.quad, false, Wells.plain)) : [], other = found.unsure && again.sure && agree(again) ? again.filter((x) => x > 0 && x < 1) : [];
   // With dark bands that row can miss a lane at the side: a lane with clear bands that lies one step further belongs to it.
   if (other.length && dark) {
@@ -304,12 +304,17 @@ function findLanes(g, count) {
     for (let f; (f = at(other[0] - again.pitch)); ) other.unshift(f);
     for (let f; (f = at(other.at(-1) + again.pitch)); ) other.push(f);
   }
-  const xs = other.length ? Object.assign(other, { unsure: true }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
+  let xs = other.length ? Object.assign(other, { unsure: true }) : inside.length ? inside.map((x) => found.find((f, i) => Math.abs(f - x) < wells.pitch * 0.15 && high[i] > 0.15 * Math.max(...high)) ?? x) : found;
+  const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
+  const unsure = !!xs.unsure || alone || !count && dark && Calc.sparse(xs);
+  if (unsure && !count && dark) { // the network for the lanes decides, if at least half of the lanes with clear bands lie on its row; they stay marked as uncertain, and the ladder is only certain if both give the same one
+    const seen = kept(`tracks ${flatKey(g, 0)} ${dark}`, () => Wells.tracks.find(viewOf(g), g.quad, dark));
+    if (seen.sure && agree(seen, 0.2, 0.5)) xs = Object.assign([...seen], { other: xs.other ?? [...xs] });
+  }
   g.lanes = xs.map((x, i) => (old.length === xs.length ? { ...old[i], x, marks: [] } : { x, name: '', show: true, ladder: false, marks: [] }));
   if (old.length !== xs.length || g.two) guessLadder(g, xs.other);
   else if (certain(g)) findLadder(g);
-  const alone = !count && !wells.sure && Math.max(...[wells, again].map((row) => Calc.alike(xs, row.filter((x) => x > 0 && x < 1)))) < 0.6; // no row of wells that looks like these lanes: then the user has to check them
-  g.auto = JSON.stringify(g.lanes); g.unsure = !!xs.unsure || alone || !count && dark && Calc.sparse(xs); // only a warning, the lanes stay
+  g.auto = JSON.stringify(g.lanes); g.unsure = unsure; // only a warning, the lanes stay
   return xs.length;
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
