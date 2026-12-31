@@ -180,6 +180,15 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     });
     assert.deepEqual(kept, [9, 'prplus', 1, true, true]);
   }
+  { // a ladder chosen on a second photo gets its tick, not on the first, and not again once the tick was taken away
+    const has = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], old = [recall('my-ladders', []), recall('ladders-chosen', {}), recall('ladder-dna', 'gr1k')], out = [], mine = () => recall('my-ladders', []).join(); remember('my-ladders', []); remember('ladders-chosen', {});
+      for (const [i, key] of [[1, 'neb1k'], [1, 'neb1k'], [2, 'neb1k'], [3, 'neb100']]) { const g = await addPhoto('t' + i, Example.agarose(), new Uint8Array([i, 7]).buffer, null); S.gels = [g]; now = g.id; setKind(g, 'dna'); findLanes(g, null); pickLadder(g, key); out.push(mine()); }
+      remember('my-ladders', []); remember('ladders-chosen', { neb1k: false }); pickLadder(gel(), 'neb1k'); out.push(mine());
+      remember('my-ladders', old[0]); remember('ladders-chosen', old[1]); remember('ladder-dna', old[2]); [S.gels, now, past, future] = keep; await go(keep[4]); return out;
+    });
+    assert.deepEqual(has, ['', '', 'neb1k', 'neb1k', '']);
+  }
   await page.evaluate(() => remember('ladder-protein', null));
   { // the frame that was found ends just inside a lane at the side: it gets wider, but not if the user has moved it
     const has = await page.evaluate(async () => {

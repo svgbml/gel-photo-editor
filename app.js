@@ -401,6 +401,23 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
   g.away = []; g.auto = JSON.stringify(g.lanes); g.unsure = unsure; // only a warning, the lanes stay
   return xs.length;
 }
+// Two rows of one gel nearly always hold the same ladder. Where a row leaves it open, the scores of both are added. Only a ladder that the user ticked can win that way: added scores alone name a wrong one too easily.
+function bothRows(pair) {
+  const mine = ownLadders('dna'), of = laddersFor('dna'); if (!mine.length || pair.every((k) => certain(k) && laddersOf(k).length)) return;
+  const best = pair.map((k) => { // per ladder the lane that fits it best, from the lanes that look like a ladder already
+    const marked = k.lanes.filter((l) => l.ladder), peaks = (marked.length ? marked : k.lanes).map((l) => [l, Calc.fine(profileOf(k, l), Calc.K.least)]).filter(([, P]) => P.length > 4);
+    return Object.fromEntries(Object.keys(of).map((key) => [key, peaks.map(([l, P]) => ({ l, score: Calc.fit(P, of[key].sizes, of[key].bright, Calc.CURVE.dna).score })).sort((p, q) => q.score - p.score)[0] ?? { score: 0 }]));
+  });
+  const all = Object.keys(of).map((key) => ({ key, v: best[0][key].score + best[1][key].score })).sort((p, q) => q.v - p.v), [first, next] = all;
+  if (!mine.includes(first.key) || first.v < Calc.K.bothRows || first.v - next.v < Calc.K.close || best.some((b) => !b[first.key].l)) return;
+  if (pair.some((k) => certain(k) && laddersOf(k).length && k.ladder !== first.key)) return; // a row that is certain of another one
+  pair.forEach((k, i) => {
+    if (certain(k) && laddersOf(k).length) return;
+    const l = best[i][first.key].l; if (k.kind !== 'dna') setKind(k, 'dna');
+    if (!l.ladder) Object.assign(l, { ladder: true, name: 'M' });
+    k.ladder = first.key; k.others = []; for (const m of k.lanes) m.key = ''; findLadder(k); k.auto = JSON.stringify(k.lanes);
+  });
+}
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
 function splitRows(g) {
   const at = secondRow(g) || g.two || 0.5, to = Calc.project(g.quad), copy = (id, top, bottom) => {
@@ -427,6 +444,7 @@ function splitRows(g) {
     }
     for (const k of pair) k.auto = JSON.stringify(k.lanes);
   }
+  if (!g.picked) bothRows(pair);
   loosen(g); a.pair = b.pair = g.id;
   S.gels.splice(S.gels.indexOf(g), 1, ...pair);
   now = g.id;
@@ -1226,10 +1244,20 @@ $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').val
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
 $('ladder').onchange = () => pickLadder(gel(), $('ladder').value);
 function pickLadder(g, value, only = null) { // only: just this lane, when the ladders on the gel differ
-  change(() => { const key = takeOwn(g, value); if (only) { only.key = key === g.ladder ? '' : key; g.others = []; findLadder(g, only); return; } g.ladder = key; remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); }); }
+  change(() => { const key = takeOwn(g, value); if (only) { only.key = key === g.ladder ? '' : key; g.others = []; findLadder(g, only); return; } g.ladder = key; remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); });
+  if (!only) usedAgain(g);
+}
+// The same ladder chosen on a second photo is one the lab uses, so it gets its tick under My ladders. Once is not enough: a wrong ladder there costs more names than a right one gains. Who takes the tick away keeps it away.
+function usedAgain(g) {
+  const key = g.ladder, sha = photos.get(g.id).sha, seen = recall('ladders-chosen', {}), was = seen[key];
+  if (!['dna', 'protein'].includes(Ladders[key]?.kind) || recall('my-ladders', []).includes(key) || was === false || was === sha) return;
+  remember('ladders-chosen', { ...seen, [key]: sha }); if (!was) return;
+  remember('my-ladders', [...recall('my-ladders', []), key]); render(); say('ladderKept', { name: ladderName(g) });
+}
 $('keepLadder').onclick = () => { const g = gel(); remember('my-ladders', [...recall('my-ladders', []), g.ladder]); render(); say('ladderKept', { name: ladderName(g) }); $('ladder').focus(); };
 $('myLadders').onchange = (e) => {
   const at = e.target.value;
+  if (!e.target.checked) remember('ladders-chosen', { ...recall('ladders-chosen', {}), [at]: false });
   remember('my-ladders', [...$('myLadders').querySelectorAll('input:checked')].map((c) => c.value));
   change(() => { const g = gel(); if (!g.picked && JSON.stringify(g.lanes) === g.auto) { guessLadder(g); g.auto = JSON.stringify(g.lanes); } }); // what the user changed stays
   $('myLadders').querySelector(`[value="${at}"]`).focus();
