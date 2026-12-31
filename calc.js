@@ -857,14 +857,14 @@ const Calc = {
       const ys = list.filter((p) => p.rise > 0.2 * high[i]).map((p) => p.y), gaps = ys.slice(1).map((y, k) => y - ys[k]), gap = avg(gaps), next = [alike[i][i - 1], alike[i][i + 1]].filter((v) => v !== undefined);
       return [+(!i || i === n - 1), high[i] / top, gap ? Math.sqrt(avg(gaps.map((v) => (v - gap) ** 2))) / gap : 0, gap, ys[0] ?? 1, ys.at(-1) ?? 0, full[i] / most, next.length ? Math.max(...next) : 0, mid(alike[i].filter((_, j) => j !== i)), fits[i] - best];
     });
-    const usual = rows[0].map((_, k) => mid(rows.map((r) => r[k]))); return rows.map((r) => [...r, ...r.map((v, k) => v - usual[k])]);
+    const usual = rows[0].map((_, k) => mid(rows.map((r) => r[k]))); return rows.map((r, i) => Object.assign([...r, ...r.map((v, k) => v - usual[k])], { alike: alike[i] }));
   },
-  // Which lanes of a gel with dark bands look like a ladder: the likeliest one, if it is likely enough, and every other lane that clearly does. Learned (logistic regression) from the lanes of 274 public protein gels.
-  LADDERISH: { start: -4.084, mean: [0.1783, 0.6776, 0.5088, 0.1677, 0.2262, 0.8053, 0.5906, 0.6925, 0.4476, -2, 0.1669, -0.02538, -0.001499, 0.01301, 0.004055, -0.0189, 0.01426, -0.07516, -0.05549, 0.1654], size: [0.3828, 0.2743, 0.3705, 0.1602, 0.2199, 0.2133, 0.2728, 0.3089, 0.2911, 1.326, 0.3875, 0.2464, 0.3079, 0.1379, 0.1617, 0.1539, 0.2258, 0.2662, 0.1927, 1.024], weight: [0.312, 0.6214, -0.2193, -0.6525, -0.7209, 0.5929, 0.5728, -0.5524, -0.5223, 0.7704, 0.1898, 0.1714, -0.2096, -0.1548, -0.4071, 0.2426, -0.06966, -0.5452, -0.1394, 0.2913], one: 0.35, more: 0.6 },
+  // Which lanes of a gel with dark bands look like a ladder: the likeliest one, if it is likely enough, and every other lane that clearly does, or that could be one and has the same bands as the likeliest. Learned (logistic regression) from the lanes of 274 public protein gels.
+  LADDERISH: { start: -4.084, mean: [0.1783, 0.6776, 0.5088, 0.1677, 0.2262, 0.8053, 0.5906, 0.6925, 0.4476, -2, 0.1669, -0.02538, -0.001499, 0.01301, 0.004055, -0.0189, 0.01426, -0.07516, -0.05549, 0.1654], size: [0.3828, 0.2743, 0.3705, 0.1602, 0.2199, 0.2133, 0.2728, 0.3089, 0.2911, 1.326, 0.3875, 0.2464, 0.3079, 0.1379, 0.1617, 0.1539, 0.2258, 0.2662, 0.1927, 1.024], weight: [0.312, 0.6214, -0.2193, -0.6525, -0.7209, 0.5929, 0.5728, -0.5524, -0.5223, 0.7704, 0.1898, 0.1714, -0.2096, -0.1548, -0.4071, 0.2426, -0.06966, -0.5452, -0.1394, 0.2913], one: 0.35, more: 0.8, second: 0.1, same: 0.7 },
   ladderLanes(profiles, ladders, curve) { // one true or false per lane, or null if there is none
     if (profiles.length < 3) return null;
-    const { start, mean, size, weight, one, more } = Calc.LADDERISH, p = Calc.signs(profiles, ladders, curve).map((r) => 1 / (1 + Math.exp(-r.reduce((t, v, k) => t + weight[k] * Calc.clamp((v - mean[k]) / size[k], -3, 3), start)))), best = Math.max(...p);
-    return best < one ? null : p.map((v) => v === best || v >= more);
+    const { start, mean, size, weight, one, more, second, same } = Calc.LADDERISH, signs = Calc.signs(profiles, ladders, curve), p = signs.map((r) => 1 / (1 + Math.exp(-r.reduce((t, v, k) => t + weight[k] * Calc.clamp((v - mean[k]) / size[k], -3, 3), start)))), best = Math.max(...p);
+    return best < one ? null : p.map((v, i) => v === best || v >= more || v >= second && signs[p.indexOf(best)].alike[i] >= same);
   },
   // Which lanes hold a ladder, and which one of the ladders is it? profiles: one per lane, ladders: { key: { sizes, bright } }.
   // Returns { key, sure, others, marks: per lane the bands or null }, or key null if no lane looks like a ladder. All ladder lanes of a gel are taken to be the same.

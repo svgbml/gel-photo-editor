@@ -544,6 +544,13 @@ test('beyond the edge of the photo the picture goes on as it was at the edge', (
   const { W, H } = Wells, v = new Float32Array(W * H).fill(NaN); for (let y = 5; y < H - 5; y++) for (let x = 10; x < W - 10; x++) v[y * W + x] = x + y;
   Wells.extend(v); assert.equal(v[20 * W], 30); assert.equal(v[20 * W + W - 1], W - 11 + 20); assert.equal(v[W - 1], W - 11 + 5); assert.ok(!v.some(Number.isNaN));
 });
+test('which lanes look like a ladder: both ladder lanes of a protein gel, not the samples, and none if there are only samples', () => {
+  const h = 800, bands = (list) => { const p = new Float64Array(h); let r = 7; for (let y = 0; y < h; y++) { r = (r * 16807) % 2147483647; p[y] = 0.004 * (r / 2147483647); for (const [at, v, wide = 4] of list) p[y] += v * Math.exp(-(((y - at * h) / wide) ** 2)); } return p; };
+  const M = [250, 150, 100, 75, 50, 37, 25, 20, 15, 10].map((s) => [0.06 + 0.85 / (1 + (s / 45) ** 0.8), 0.35]), samples = [[0.3, 0.15], [0.44, 0.5], [0.47, 0.22], [0.62, 0.1]], of = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'protein'));
+  const gel = [M, samples, samples, samples.slice(1), samples, samples, M].map(bands);
+  assert.deepEqual(Calc.ladderLanes(gel, of, Calc.CURVE.protein), [true, false, false, false, false, false, true]);
+  assert.equal(Calc.ladderLanes(gel.slice(1, 6), of, Calc.CURVE.protein), null); assert.equal(Calc.ladderLanes(gel.slice(0, 2), of, Calc.CURVE.protein), null, 'too few lanes to compare');
+});
 test('cropping to the lanes and bands: nothing with a band goes, empty gel does', () => {
   const w = 600, h = 800, xs = [0.3, 0.42, 0.54, 0.66], draw = (low, ...edges) => { const grey = new Float32Array(w * h).fill(0.2); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const lane = xs.findIndex((c) => Math.abs(x / w - c) < 0.045); if (lane >= 0 && Math.abs(y - 160 - lane * 40) < 3) grey[y * w + x] = 0.8; if (lane === 2 && Math.abs(y - low) < 3) grey[y * w + x] = 0.3; if (edges.some((e) => Math.abs(y - e) < 3)) grey[y * w + x] = Math.max(0.33, grey[y * w + x]); } return { w, h, grey }; };
   const [l, t, r, b] = Calc.tight(draw(440), false, xs, 0.12);
