@@ -90,8 +90,10 @@ const Tiff = {
     const [w] = tag(256, [0]), [h] = tag(257, [0]), bitsAll = tag(258, [1]), bits = bitsAll[0], compression = tag(259, [1])[0], photo = tag(262, [1])[0];
     const spp = tag(277, [1])[0], planar = tag(284, [1])[0] === 2, predictor = tag(317, [1])[0], format = tag(339, [1])[0];
     if (!w || !h) throw new TiffError('broken');
+    if (compression === 7) return Tiff.jpeg(file, d, w, h);
     if (![1, 5, 8, 32773, 32946].includes(compression)) throw new TiffError('compression');
-    if (![0, 1, 2, 3].includes(photo) || (photo === 2 && spp < 3) || bitsAll.some((b) => b !== bits) || (format === 2)) throw new TiffError('kind');
+    const ink = photo === 5 && spp > 3 && bits === 8 && !planar && tag(332, [1])[0] === 1; // CMYK, as journals ask for
+    if (![0, 1, 2, 3].includes(photo) && !ink || (photo === 2 && spp < 3) || bitsAll.some((b) => b !== bits) || (format === 2)) throw new TiffError('kind');
     const float = format === 3;
     if (!(float ? bits === 32 : bits === 8 || bits === 16 || bits === 32) || (photo === 3 && bits > 16)) throw new TiffError('bits');
     if (![1, 2].includes(predictor) || (predictor === 2 && float) || (predictor === 2 && bits === 32)) throw new TiffError('compression');
@@ -101,7 +103,7 @@ const Tiff = {
     const starts = tag(tiled ? 324 : 273), counts = tag(tiled ? 325 : 279, null);
     if (!starts || !tw || !th) throw new TiffError('broken');
     const across = Math.ceil(w / tw), down = Math.ceil(h / th), each = planar ? 1 : spp, B = bits / 8;
-    const channels = photo === 2 ? 3 : 1, picks = channels === 3 ? [0, 1, 2] : [sample];
+    const channels = photo === 2 || ink ? 3 : 1, picks = channels === 3 ? [0, 1, 2] : [sample];
     const Type = float ? Float32Array : bits === 8 ? Uint8Array : bits === 16 ? Uint16Array : Uint32Array;
     const data = new Type(w * h * channels);
     for (let plane = 0; plane < (planar ? spp : 1); plane++) {
@@ -125,6 +127,7 @@ const Tiff = {
           for (let x = 0; x < tw && x0 + x < w; x++) {
             const to = ((y0 + y) * w + x0 + x) * channels;
             if (planar) data[to + (channels === 3 ? plane : 0)] = row[x];
+            else if (ink) for (let c = 0; c < 3; c++) data[to + c] = Math.round((255 - row[x * each + c]) * (255 - row[x * each + 3]) / 255);
             else for (let c = 0; c < channels; c++) data[to + c] = row[x * each + picks[c]];
           }
         }
@@ -133,6 +136,25 @@ const Tiff = {
     if (photo === 3) return Tiff.palette(data, w, h, tag(320, []));
     if (photo === 0) { const top = float ? data.reduce((a, b) => Math.max(a, b), -Infinity) : 2 ** bits - 1; for (let i = 0; i < data.length; i++) data[i] = top - data[i]; }
     return { w, h, channels, data, bits, float };
+  },
+  // Strips or tiles that are JPEG pictures themselves, with their tables stored once for the whole page. The browser decodes them.
+  async jpeg(file, d, w, h) {
+    const tag = (id, f) => Tiff.tag(file, d, id, f), spp = tag(277, [1])[0], photo = tag(262, [1])[0];
+    if (tag(258, [8])[0] !== 8 || tag(284, [1])[0] === 2 || ![[1, 1], [2, 3], [6, 3]].some(([p, n]) => p === photo && n === spp)) throw new TiffError('kind');
+    if (w > 16384 || h > 16384 || w * h > 2e8) throw new TiffError('large');
+    const tiled = !!d[322], tw = tiled ? tag(322)[0] : w, th = tiled ? tag(323)[0] : Math.min(tag(278, [h])[0], h), across = Math.ceil(w / tw), starts = tag(tiled ? 324 : 273), counts = tag(tiled ? 325 : 279);
+    if (!starts || !counts || !tw || !th || starts.length < across * Math.ceil(h / th)) throw new TiffError('broken');
+    const tables = d[347] ? new Uint8Array(tag(347)).subarray(2, -2) : new Uint8Array(0), channels = spp === 3 ? 3 : 1, data = new Uint8Array(w * h * channels);
+    const adobe = spp === 3 ? [0xff, 0xee, 0, 14, 65, 100, 111, 98, 101, 0, 100, 0, 0, 0, 0, photo === 6 ? 1 : 0] : []; // says whether the colours are RGB or YCbCr
+    for (let k = 0; k < across * Math.ceil(h / th); k++) {
+      const x0 = (k % across) * tw, y0 = Math.floor(k / across) * th, W = Math.min(tw, w - x0), H = Math.min(th, h - y0);
+      let image;
+      try { image = await createImageBitmap(new Blob([new Uint8Array([0xff, 0xd8, ...adobe]), tables, file.bytes.subarray(starts[k] + 2, starts[k] + counts[k])], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' }); } catch { throw new TiffError('broken'); }
+      const x = new OffscreenCanvas(W, H).getContext('2d'); x.drawImage(image, 0, 0);
+      const part = x.getImageData(0, 0, W, H).data;
+      for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) for (let c = 0; c < channels; c++) data[((y0 + y) * w + x0 + i) * channels + c] = part[(y * W + i) * 4 + c];
+    }
+    return { w, h, channels, data, bits: 8, float: false };
   },
   palette(index, w, h, map) {
     const n = map.length / 3, data = new Uint8Array(w * h * 3);

@@ -828,3 +828,12 @@ test('practising: every problem comes up, and the simulated gel does what a gel 
   const seen = new Set(); let last = ''; for (let s = 1; s < 200; s++) { const r = Learn.riddle(s * 7919, last); assert.notEqual(r.name, last); seen.add(last = r.name); } assert.equal(seen.size, Learn.PROBLEMS.length);
   const at = (o) => Learn.simulate({ sizes: [[1000, 500], [1000]], percent: 1, field: 5, minutes: 60, ...o }).places[0].map((p) => p.y), [big, small] = at({}); assert.ok(small > big); assert.ok(at({ minutes: 90 })[0] > big); assert.ok(at({ percent: 2 })[0] < big); assert.ok(at({ field: 8 })[0] > big); assert.deepEqual(Learn.simulate({ sizes: [[100], [100]], percent: 1, field: 5, minutes: 240 }).lost, [100]); assert.deepEqual(Learn.range(1), [500, 10000]);
 });
+test('a TIFF in CMYK opens as RGB, as journals often ask for that kind', async () => {
+  const inks = [[0, 0, 0, 0], [255, 0, 0, 0], [0, 0, 0, 255], [51, 0, 102, 51]], tags = [[256, 4, 1, 2], [257, 4, 1, 2], [258, 3, 4, 122], [259, 3, 1, 1], [262, 3, 1, 5], [273, 4, 1, 130], [277, 3, 1, 4], [278, 4, 1, 2], [279, 4, 1, 16]];
+  const b = new ArrayBuffer(146), v = new DataView(b); v.setUint16(0, 0x4949); v.setUint16(2, 42, true); v.setUint32(4, 8, true); v.setUint16(8, tags.length, true);
+  tags.forEach(([id, type, count, value], i) => { const p = 10 + i * 12; v.setUint16(p, id, true); v.setUint16(p + 2, type, true); v.setUint32(p + 4, count, true); v.setUint32(p + 8, value, true); });
+  for (let i = 0; i < 4; i++) v.setUint16(122 + i * 2, 8, true);
+  inks.flat().forEach((x, i) => v.setUint8(130 + i, x));
+  const r = await Tiff.read(Tiff.open(b), 0);
+  assert.equal(r.channels, 3); assert.deepEqual([...r.data], [255, 255, 255, 0, 255, 255, 0, 0, 0, 163, 204, 122]);
+});
