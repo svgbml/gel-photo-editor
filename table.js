@@ -76,7 +76,9 @@ function relane(g, count) { // in the frame from before the crop; a crop that th
 }
 function ready(g) { // gives the message about it, or null if there was nothing to do
   if (!g || g.done || g.lanes.length) return null;
-  const said = prepare(g); settle(g); g.done = true; return said;
+  const said = prepare(g); settle(g); g.done = true;
+  if (g.two && !g.tone.dark && !g.picked && wellsOf(g).clear) { const was = now; splitRows(g); now = was; settle(g = S.gels.find((k) => k.id === g.id)); return ['rowsFound']; } // a clear second row; one click makes it one row again
+  return said;
 }
 
 // ---------- what does not fit the expectation ----------
@@ -290,7 +292,7 @@ function ladderPart(g, l, of) {
   const out = [], ask = of('ladder'), which = of('which'), own = g.lanes.some((k) => k.ladder && k.key), pickIt = (value) => pickLadder(g, value, own ? l : null);
   const s = el('select', {}, ...ladderKinds(g).map(([v, text]) => el('option', { value: v }, text))); s.value = ladderValue(g, ladderOf(g, l)); s.setAttribute('aria-label', t('ladderPick')); s.onchange = () => pickIt(s.value);
   if (which?.done) out.push(toldBox(t('noSizes'), which), el('h3', {}, t('ladderPick')), s);
-  else if (which) out.push(askBox(g.upside && !laddersOf(g).length ? t('upside') : t(g.others.length ? 'ladderWhich' : 'noSizes'), ...[...new Set([ladderOf(g, l), ...g.others])].filter((k) => g.others.length && Ladders[k]?.kind === ladderKind(g)).map((k) => link(Ladders[k].name, () => pickIt(k), '')), ...(g.upside ? [link(t('turnOver'), () => $('turnOver').onclick(), '')] : []), ...(g.others.length ? [] : [link(t('noSizesYes'), () => confirmed(which), '')])), el('h3', {}, t('ladderPick')), s);
+  else if (which) out.push(askBox(g.upside && !laddersOf(g).length ? t('upside') : t(g.others.length ? 'ladderWhich' : 'noSizes'), ...[...new Set([ladderOf(g, l), ...g.others])].filter((k) => g.others.length && Ladders[k]?.kind === ladderKind(g)).map((k) => link(Ladders[k].name, () => pickIt(k), '')), ...(g.upside ? [link(t('turnOver'), () => $('turnOver').onclick(), '')] : []), ...(g.others.length ? [] : [link(t('noSizesYes'), () => confirmed(which), '')])), el('h3', {}, t('ladderPick')), s, ...(!['dna', 'protein'].includes(ladderKind(g)) || recall('my-ladders', []).some((k) => Ladders[k]?.kind === ladderKind(g)) ? [] : [link(t('labLadders'), () => openTool('bands', 'myLadders'))]));
   else out.push(s);
   const sets = ladderSets(g), names = sets.map((k) => (sets.length > 1 ? `${k.mark} ${k.name}` : k.name)).join(', '); // the answer holds for all ladders
   if (ask) out.push(ask.done ? toldBox(t('chk_ladder', { gel: t('chk_gel', { letter: letterOf(g) }), name: names }) + '.', ask) : askBox(t('ladderAsk', { name: names }), link(t('ladderRight'), () => confirmed(ask), 'act')));

@@ -73,7 +73,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       [60, 540].forEach((top) => { for (let k = 0; k < n; k++) box(X(k), top, 8, -30); for (const s of Ladders.neb100.sizes) box(X(0), top + 40 + 360 / (1 + (s / mid) ** slope_), 1.5, Ladders.neb100.bright.includes(s) ? 140 : 90); for (let k = 1; k < n; k++) box(X(k), top + 180 + 10 * (k % 5), 5, 140); });
       grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3)); const g = await addPhoto('twee rijen.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = []; ready(g); go('photo');
     });
-    if (await page.locator('#photoAsk button.act').count() && await look(() => !!gel().two)) await page.locator('#photoAsk button.act').first().click(); else await look(() => makeRows());
+    assert.equal(await look(() => S.gels.length), 2, 'a clear second row is split by itself');
     const state = () => look(() => S.gels.map((g) => [g.lanes.length, Math.round(Calc.frameSize(g.quad)[1]), !!g.pair])), two = await state(); assert.equal(two.length, 2); assert.deepEqual(two.map((r) => r[0]), [13, 13]); assert.ok(two.every((r) => r[2]));
     await page.screenshot({ path: dir + 'table-rows-photo.png' }); const line = await page.locator('#overlay [data-h=split]').boundingBox(); await page.mouse.move(line.x + 300, line.y + line.height / 2); await page.mouse.down(); await page.mouse.move(line.x + 300, line.y + 8); await page.mouse.move(line.x + 300, line.y + 15); await page.mouse.up(); const moved = await state(); assert.ok(moved[0][1] > two[0][1] && moved[1][1] < two[1][1], 'the line between the rows moves'); near(moved[0][1] + moved[1][1], two[0][1] + two[1][1], 2, 'together as high'); await page.click('#undo'); assert.deepEqual(await state(), two);
     await go('gel'); assert.equal(await page.locator('#strips .laneFoot').count(), 26); assert.deepEqual([(await page.locator('#strips .laneFoot b').allInnerTexts()).at(0), (await page.locator('#strips .laneFoot b').allInnerTexts()).at(-1)], ['M', '24']); await page.screenshot({ path: dir + 'table-rows-lanes.png' });
@@ -81,7 +81,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     const wide = await look(() => [...document.querySelectorAll('#strips .laneFoot')].map((e) => e.getBoundingClientRect().width)); assert.ok(Math.min(...wide) >= 24, 'every lane can be hit');
     await go('paper'); const pics = await look(() => paperInfo.info.map((k) => k.pic)); near(pics[0][0], pics[1][0], 0.1, 'under each other'); assert.ok(pics[1][1] > pics[0][1] + pics[0][3]); near(pics[0][2] / pics[1][2], 1, 0.01, 'as wide'); assert.match(await page.inputValue('#paperCaption'), /[Bb]eide rijen/); await page.screenshot({ path: dir + 'table-rows-figure.png' });
     const text = await look(() => projectText()), was = await state(); await page.setInputFiles('#files', { name: 'x.gelproject', mimeType: 'application/json', buffer: Buffer.from(text) }); await page.waitForTimeout(800); assert.deepEqual(await state(), was, 'the project keeps the rows'); assert.equal(await look(() => units().length), 1);
-    await go('photo'); await page.locator('#photoAsk button', { hasText: 'één' }).click(); assert.equal((await state()).length, 1, 'and one gel again'); await page.click('#undo'); assert.equal((await state()).length, 2); await page.context().close();
+    await go('photo'); await page.locator('#photoAsk button', { hasText: 'één' }).click(); assert.equal((await state()).length, 1, 'and one gel again'); await go('gel'); await go('photo'); assert.equal((await state()).length, 1, 'and it stays so'); await page.click('#undo'); assert.equal((await state()).length, 2); await page.context().close();
   };
   // a tall gel with two kinds of ladder: it fits in the window, the numbers are those of the figure, and a ruler beside the last lane is not a band
   const tall = async () => {
@@ -110,7 +110,16 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     const notes = await look(() => S.gels[0].notes.length); await page.mouse.click(x, y); assert.equal(await look(() => S.gels[0].notes.length), notes + 1); const n = await look(() => S.gels[0].notes.at(-1)); assert.equal(n.kind, 'mark'); near(n.x, 0.4, 0.03, 'where it was clicked'); near(n.y, 0.5, 0.03, 'where it was clicked'); await page.screenshot({ path: dir + 'table-pen.png' }); await page.click('#undo'); assert.equal(await look(() => S.gels[0].notes.length), notes);
     await help.seen(page); assert.equal(await look(() => leftChecks().length), 0); await look(() => { change(() => { gel().lanes[1].expect = '99999'; }); }); assert.ok(await look(() => leftChecks().length) > 0, 'a new result asks again'); await page.context().close();
   };
-  const parts = { sizes, finder, crop, rows, tall, paper }, only = process.argv.slice(2);
+  // a ladder that stays open points to the list of the lab's ladders, until one is ticked
+  const lab = async () => {
+    for (const [width, height, locale] of [[390, 844, 'nl-NL'], [1366, 768, 'en-GB']]) {
+      const page = await open({ viewport: { width, height }, locale }), go = help.go(page), line = page.locator('#lanePanel button', { hasText: locale === 'nl-NL' ? 'Aanvinken welke ladders' : 'Tick the ladders' }); await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); await go('gel');
+      const unsure = () => page.evaluate(() => { const g = gel(), i = g.lanes.findIndex((l) => l.ladder); g.others = ['neb1k']; g.lanes[i].marks = []; render(); document.querySelectorAll('#strips .laneFoot')[i].click(); });
+      assert.equal(await line.count(), 0, 'not beside a ladder with sizes'); await unsure(); assert.equal(await line.count(), 1, `the link at ${width}`); assert.deepEqual(await page.evaluate(faults), []); await page.screenshot({ path: `${dir}table-lab-${width}.png` });
+      await line.click(); assert.ok(await page.isVisible('#myLadders')); assert.equal(await page.evaluate(() => step), 'bands'); await page.locator('#myLadders input[value=neb1k]').check(); await go('gel'); await unsure(); assert.equal(await line.count(), 0, 'gone once a ladder is ticked'); await page.context().close();
+    }
+  };
+  const parts = { sizes, finder, lab, crop, rows, tall, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });

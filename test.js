@@ -173,13 +173,39 @@ test('ladder lanes: found by themselves, two kinds in one gel, and none among sa
   for (const own of [['neb100', 'neb1k'], ['neb100'], ['neb1k']]) for (const [l, key] of [[long, 'neb1k'], [short, 'neb100']]) { const r = Calc.which([l, ...samples], has(...own), Calc.CURVE.dna); assert.deepEqual([r.key, r.sure], [key, true]); }
   assert.equal(Calc.which(samples, has('neb100', 'neb1k'), Calc.CURVE.dna).key, null); // a tick never makes a ladder of a sample
 });
+test('a second lane does not get the name of the clearest lane if another ladder fits it clearly better', () => {
+  const dna = Object.fromEntries(['neb100', 'neb1k'].map((k) => [k, { ...Ladders[k], own: true, only: true }])), P = Array.from({ length: 9 }, (_, i) => [0.15 + i * 0.08, 0.4]), lanes = [lane(P), lane(P, 2)], fit = Calc.fit;
+  const name = (own, other) => { // how well the second lane fits as 100 bp and as 1 kb
+    let n = 0;
+    Calc.fit = (peaks, sizes) => { const first = n++ < 2, hundred = sizes === Ladders.neb100.sizes; return { score: first ? (hundred ? 5.5 : 1) : hundred ? own : other, hits: sizes.slice(-9).map((size, i) => ({ y: peaks[i].y, size })) }; };
+    try { return Calc.which(lanes, dna, Calc.CURVE.dna).keys; } finally { Calc.fit = fit; }
+  };
+  assert.deepEqual(name(2.6, 3.8), ['neb100', null]); // left for beside(), which knows how far every size ran
+  assert.deepEqual(name(3.2, 3.8), ['neb100', 'neb100']); // about as good: the clearest lane decides
+});
 test('NEB 100 bp: a reading that gives the strong 500 band the name 600 is refused', () => {
   const { sizes, bright } = Ladders.neb100, at = sizes.map((_, i) => 0.1 + 0.05 * i), bands = (strong) => at.map((y, i) => ({ y, rise: sizes[i] === 500 ? strong : 0.2 })), none = at.map(() => 1);
   const read = (P, place) => Calc.match(P, place, none, sizes, bright, Calc.K.low), off = [0.05, ...at.slice(0, -1)]; // off: every band has the name of the next larger one
   assert.equal(read(bands(0.6), at).hits.find((h) => h.size === 500).y, at[7]);
   assert.equal(read(bands(0.6), at.map((y) => y + 0.05)), null);
   assert.ok(read(bands(0.6), off)); // the strong band as 400: not what this rule is about
+  assert.equal(read(bands(0.15), at), null); // 500 weaker than its neighbours: another ladder
+  assert.ok(read(bands(0.18), at)); // nearly as strong as its neighbours, for the same reason
   assert.ok(read(bands(0.2), at)); // all equally strong, as in a photo that is too bright: says nothing
+});
+test('a 1 kb ladder is not read with the strong 3000 band as 4000 or 5000', () => {
+  const { sizes, bright } = Ladders.neb1k, at = sizes.map((_, i) => 0.1 + i * 0.07), i3 = sizes.indexOf(3000);
+  const read = (strong, extra = []) => { const P = [...at.map((y, i) => ({ y, rise: strong[i] ?? 0.2 })), ...extra].sort((a, b) => a.y - b.y); return Calc.match(P, at, P.map(() => 1), sizes, bright, Calc.K.low); };
+  assert.ok(read({ [i3]: 0.6 }));
+  assert.equal(read({ [i3 - 1]: 0.6 }), null); assert.equal(read({ [i3 - 2]: 0.6 }), null);
+  assert.ok(read({})); // all equally strong: says nothing
+  assert.ok(read({ [i3 - 1]: 0.4 }, [{ y: at[i3] - 0.02, rise: 0.6 }])); // the top of 3000 is split
+});
+test('a second ladder beside a known one is not made of faint stripes', () => {
+  const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), y = (s) => 0.1 + 0.7 / (1 + (s / 1000) ** Calc.K.h);
+  const marks = Ladders.neb100.sizes.map((size) => ({ y: y(size), size })), faint = Ladders.neb1k.sizes.map((s) => ({ y: y(s), rise: Ladders.neb1k.bright.includes(s) ? 0.12 : 0.05 }));
+  assert.equal(Calc.beside(marks, faint, dna, 'neb100', 0.4).key, 'neb1k');
+  assert.equal(Calc.beside(marks, faint, dna, 'neb100', 0.6), null);
 });
 test('finishing a ladder never moves a size from a clear band to a speck', () => {
   const { sizes, bright } = Ladders.neb1k, best = { top: 0.1, k: 0.7, c: 1500, slope: 1, far: 1 }, model = sizes.map((v) => best.top + best.k / (1 + v / best.c));
