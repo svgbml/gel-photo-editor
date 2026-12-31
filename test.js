@@ -558,6 +558,10 @@ test('cropping to the lanes and bands: nothing with a band goes, empty gel does'
   assert.ok(Calc.tight(dusty, false, xs, 0.12)[3] < 0.68, 'nor is a speck of dust a band');
   const full = draw(440); for (let y = 200; y < h - 60; y++) for (let x = 153; x < 207; x++) if (y % 40 < 4) full.grey[y * w + x] = 0.6;
   assert.ok(Calc.tight(full, false, xs, 0.12)[3] > 0.9, 'but a lane with many bands stays whole');
+  const pale = (lanes) => { const p = draw(440); for (const i of lanes) for (let y = 600; y < 720; y++) for (let x = Math.round((xs[i] - 0.045) * w); x < (xs[i] + 0.045) * w; x++) p.grey[y * w + x] += 0.027 * Math.exp(-(((y - 660) / 10) ** 2)); return p; };
+  assert.ok(Calc.tight(pale([1, 2]), false, xs, 0.12)[3] > 0.83, 'a very faint band counts if another lane has one at the same height'); assert.ok(Calc.tight(pale([1]), false, xs, 0.12)[3] < 0.68, 'on its own it does not');
+  const upper = draw(440); for (const y0 of [110, 60]) for (let y = y0 - 3; y < y0 + 4; y++) for (let x = 153; x < 207; x++) upper.grey[y * w + x] = 0.33;
+  assert.ok(Calc.tight(upper, false, xs, 0.9)[1] < 0.01, 'weaker bands above the first strong one stay in if the wells are not above them');
 });
 test('blue bands on a light gel are Coomassie, grey bands and a tinted gel are not', () => {
   const gel = (back, band) => ({ w: 200, h: 200, ch: 3, data: Float32Array.from({ length: 120000 }, (_, i) => { const y = Math.floor(i / 600) % 40; return (y < 8 && Math.floor(i / 3) % 25 > 5 ? band : back)[i % 3]; }) });

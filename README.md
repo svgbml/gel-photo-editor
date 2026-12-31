@@ -236,6 +236,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - TIFF-bestanden in CMYK of met JPEG-compressie, zoals tijdschriften ze soms bij brongegevens zetten, gaan open vanaf versie 1.14.5. Bij negen echte bestanden (acht in CMYK, een met JPEG) waren de pixels op vijf plekken per foto gelijk aan die van Pillow. CMYK wordt omgerekend zonder kleurprofiel, dus de tint kan iets afwijken.
 - Ladderlaan zonder passende ladder (versie 1.14.2): past geen enkele ladder, dan wijst het programma bij agarose de laan met een aantal sterke banden dicht bij elkaar aan, zonder maten. Op 145 labgels die niet zijn gebruikt om de regel te maken, gaf dat 20 nieuwe ladderlanen: 18 terecht, 1 onterecht en 1 onduidelijk.
 - De schermen *Foto*, *Lanen* en *Figuur* (versie 1.15.0): met verzonnen gels doorgewerkt in beide talen, met 8, 30 en 2 x 16 lanen en in vensters van verschillende maten.
+- De uitsnede (versie 1.15.1): naast een heel heldere ladder tellen zwakke banden onderin nu mee, en zijn de slots niet bekend, dan ook zwakke banden boven de eerste sterke. Op 468 labgels verandert de uitsnede bij 46: 7 beter, 35 zonder verschil, 4 met een strook achtergrond erbij. Nergens valt iets weg wat er eerst in zat. Drie van de 7 betere gels zijn gebruikt om de regel te maken.
 - Chromium. Firefox, Safari, aanraakschermen en foto's van een telefoon zijn niet getest. Het lezen van .scn is getest met vijf bestanden: de pixels zijn gelijk aan die van de TIFF uit Image Lab.
 
 ## Het netwerk dat de slots zoekt
