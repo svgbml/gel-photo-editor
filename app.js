@@ -98,7 +98,7 @@ function findGel(g, usual = false) {
     g.quad = [[a, 0], [b, 0], [b, 1], [a, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
     setTone(g, true);
     const back = Calc.project(g.quad), mid = 0.1; // the same wells, seen from the new frame
-    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, clear: w.clear, top: w.top }));
+    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, strong: w.strong, clear: w.clear, top: w.top }));
   }
   const [p0, p1, , p3] = g.quad, shape = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
   let side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
