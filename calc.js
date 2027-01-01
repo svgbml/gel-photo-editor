@@ -1099,10 +1099,10 @@ const Calc = {
 
   // ---------- which parts of the gel are in the figure ----------
   // lanes: [{ x, show }] in the order of the figure. Returns the pieces from left to right: { a, b, lanes }.
-  // Lanes that are next to each other on the gel stay one piece.
+  // Lanes that are next to each other on the gel stay one piece. If no lane is shown, the whole gel is there without names.
   pieces(lanes) {
     const shown = lanes.filter((l) => l.show), natural = [...lanes].sort((a, b) => a.x - b.x);
-    if (!lanes.length || (shown.length === lanes.length && shown.every((l, i) => l === natural[i]))) return [{ a: 0, b: 1, lanes: shown }];
+    if (!shown.length || (shown.length === lanes.length && shown.every((l, i) => l === natural[i]))) return [{ a: 0, b: 1, lanes: shown }];
     const xs = lanes.map((l) => l.x), out = [];
     for (const l of shown) {
       const [a, b] = Calc.borders(xs, l.x), last = out.at(-1);

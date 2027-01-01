@@ -724,6 +724,7 @@ async function saveFigure(kind) {
   safe = snapshot();
   say('saved', { name });
 }
+const leftOut = (g) => (g.lanes.some((l) => l.show) ? natural(g).filter((l) => !l.show) : []); // without any lane to show, the whole gel is in the figure
 function captionText(list = S.gels) {
   const firsts = list.filter((g) => !list.includes(rowsOfGel(g)[0]) || rowsOfGel(g)[0] === g), letters = firsts.length > 1 && S.fig.letters;
   return firsts.map((first) => {
@@ -731,7 +732,7 @@ function captionText(list = S.gels) {
     if (head) out.push(head + '.');
     if (rows.length > 1) out.push(t('cap_rows'));
     for (const g of rows) for (const bit of captionBits(g)) if (!out.includes(bit)) out.push(bit);
-    const hidden = rows.flatMap((g) => natural(g).filter((l) => !l.show).map((l) => numberOf(g, l))), away = awayText(first);
+    const hidden = rows.flatMap((g) => leftOut(g).map((l) => numberOf(g, l))), away = awayText(first);
     if (hidden.length) out.push(t('cap_hidden', { list: hidden.join(', ') }));
     if (away) out.push(t('cap_away', { list: away }));
     return out.join(' ');
@@ -776,8 +777,8 @@ function reportText(l = lang) {
     if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? 'rep_near')); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
     if (stripsOf(g).length) out.push(t('rep_strips', { list: stripsOf(g).map((s) => `${num(s.a * 100, 0)}–${num(s.b * 100, 0)}${s.name ? ` (${Figure.plain(s.name)})` : ''}`).join(', ') }));
     out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
-    const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = natural(g).filter((l) => !l.show);
-    if (g.lanes.length) out.push(t('rep_lanes', { list: shown.map(list).join(', ') }));
+    const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = leftOut(g);
+    if (shown.length) out.push(t('rep_lanes', { list: shown.map(list).join(', ') }));
     if (hidden.length) out.push(t('rep_hidden', { list: hidden.map(list).join(', ') }));
     out.push('');
   }

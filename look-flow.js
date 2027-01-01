@@ -28,6 +28,13 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       got.forEach(([key, sure], i) => assert.ok(!sure || key === ['neb100', 'neb1k'][i], `row ${i + 1} is called ${key} without a question`));
       assert.ok(await page.evaluate(() => checks().some((c) => c.key === 'which')), 'the program asks'); await page.context().close();
     },
+    // No lane at all in the figure: the whole gel without names, not an error on the screen for the figure.
+    hidden: async () => {
+      const page = await open(); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] });
+      await page.evaluate(() => change(() => { for (const l of gel().lanes) l.show = false; })); await page.evaluate(() => go('paper'));
+      assert.equal(await page.locator('#paperFigure svg [data-e^="gel"]').count(), 0); assert.ok(await page.locator('#paperFigure svg use').count(), 'the gel is there');
+      assert.doesNotMatch(await page.evaluate(() => captionNow() + reportText()), /Niet getoond|Weggelaten/, 'the picture shows all lanes, so the text may not say that they are left out'); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }
