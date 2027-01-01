@@ -118,10 +118,10 @@ const Wells = {
     let best = { gain: 0 };
     for (const slope of [-0.02, -0.01, 0, 0.01, 0.02]) Wells.lines(s, slope, (c, y) => {
       const sum = (a, b) => c[Calc.clamp(Math.round(b), 0, W)] - c[Calc.clamp(Math.round(a), 0, W)];
-      for (let p = 8.5; p < 46; p += 0.5) for (let x0 = 0; x0 < p; x0++) for (let x = x0, run = 0, from = x0; x < W; x += p) {
+      for (let p = 8.5; p < 46; p += 0.5) for (let x0 = 0; x0 < p; x0++) for (let x = x0, run = 0, from = x0, first = 0; x < W; x += p) {
         const well = sum(x - 0.3 * p, x + 0.3 * p);
-        if (run <= 0) { run = well; from = x; } else run += well - sum(x - 0.6 * p, x - 0.4 * p);
-        if (run > best.gain) best = { gain: run, p, from, to: x, y, slope };
+        if (run <= 0) { run = first = well; from = x; } else run += well - sum(x - 0.6 * p, x - 0.4 * p);
+        if (run > best.gain) best = { gain: run, p, from, to: x, y, slope, ends: [first, well].map((v) => v / 0.6 / p) };
       }
     });
     return best;
@@ -144,6 +144,12 @@ const Wells = {
   second(w, from) { if (w.two || !w.maybe) return w.two; const y = from(); return y && Math.abs(y - w.maybe) < 0.06 ? y : 0; },
   // Two rows without asking: the second row is a strong row by itself, halfway down the gel, and the picture of the first wells comes back at the same place. With dark bands the row must be clear as well.
   both(w, from, dark) { if (!w.two || w.strong < 4.4 || Math.abs(w.two - 0.53) >= 0.09 || dark && !w.clear) return false; const y = from(); return y > 0 && Math.abs(y - w.two) < 0.06; },
+  COMBS: [8, 15, 20], // the usual numbers of wells
+  // One well more than a usual comb has, and the last one hardly looks like a well and holds no clear band: that is not a well. Gives its place, or -1. rises: the strongest band per lane, ends: how clear the first and the last well are next to the whole row.
+  spare(rises, ends = []) {
+    const n = rises.length, end = [0, n - 1].filter((_, i) => ends[i] < 0.3).sort((i, j) => rises[i] - rises[j])[0];
+    return Wells.COMBS.includes(n - 1) && rises[end] < Math.max(...rises) / 2 ? end : -1;
+  },
   HIGH: 0.3, // wells above this height of the frame lie at the top of the gel
   // Does the gel lie on its side? up: the row that find() gives upright; row(n): the same after a quarter turn to the right (1) or left (-1), only asked if it can matter; wide: width by height. 1: turn right, -1: turn left, 0: leave it.
   aside(wide, up, row) {
@@ -177,7 +183,7 @@ const Wells = {
         }
       }
     }
-    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, strong, clear, top: own(top, H) });
+    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, strong, clear, top: own(top, H), ends: (r.ends ?? []).map((v) => v / r.score) });
   },
 };
 globalThis.Wells = Wells;
