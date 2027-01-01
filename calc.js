@@ -12,6 +12,7 @@ const K = {
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
   clean: 6, within: 0.5, lone: 0.03, // a weak band that stands by itself: how many times the noise of its lane, up to which part it may go on between the lanes, and how far from a stronger one
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
+  broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
@@ -816,6 +817,15 @@ const Calc = {
     };
     const strips = [-0.2, 0, 0.2].map((d) => x + d * gap).filter((m) => m > 0.005 && m < 0.995).map((m) => crisp(m - gap * 0.1, m + gap * 0.1)), far = (p) => Math.min(...have.map((q) => Math.abs(q.y - p.y)));
     return crisp(from, to).filter((p) => far(p) > 0.009 && far(p) < 0.05 && strips.every((list) => list.some((q) => Math.abs(q.y - p.y) < 0.006 && q.rise > p.rise * 0.7)));
+  },
+  // A band thicker than the piece of lane that fine() looks at can have no top there. These are tops in a wider look, without a band on them yet. Not high in the gel, where the wells are.
+  broad(base, dark, xs, x, gap, profile, strong, have) {
+    const h = profile.length, s = Calc.smooth(Calc.smooth(profile, h / 200), h / 200), [from, to, least, most, within] = K.broad, near = h * 0.008;
+    return Calc.peaks(profile, 0.05).filter((p) => {
+      if (!(p.y > from && p.y < to && p.rise > strong * least)) return false;
+      const i = Math.round(p.y * h - 0.5), half = s[i] - p.rise / 2; let a = i, b = i; while (a > 0 && s[a] > half) a--; while (b < h - 1 && s[b] > half) b++;
+      return b - a < h * most && !have.some((q) => q.y * h >= a - near && q.y * h <= b + near) && Calc.stands(base, dark, x, gap, p) && Calc.across(base, dark, xs, x, p.y) < within;
+    });
   },
   // A strong band is thicker than the piece of lane that fine() looks at, so there it sees the edge. This puts every place in the middle of its band, at half its height. Bands that touch stay where they are. Returns the new places, in the same order.
   amid(profile, places) {

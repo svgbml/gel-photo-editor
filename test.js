@@ -701,6 +701,13 @@ test('the scan lines of a noisy DNA photo are no bands', () => {
   const left = peaks(true).filter((p) => !Calc.grainy(p, false)); assert.equal(left.length, 1); close(left[0].y, 0.6, 0.005);
   assert.ok(peaks(false).every((p) => !Calc.grainy(p, true)), 'a protein lane can be full of bands');
 });
+test('a very thick band is seen as well, a smear and a broad front are not', () => {
+  const w = 500, h = 1000, xs = [0.1, 0.3, 0.5, 0.7, 0.9], grey = new Float32Array(w * h).fill(0.2), put = (y, r, x0, x1, high) => { for (let j = 0; j < h; j++) for (let i = Math.round(x0 * w); i < x1 * w; i++) grey[j * w + i] += high * Math.exp(-(((j - y) / r) ** 2)); };
+  for (const x of xs) put(250, 6, x - 0.07, x + 0.07, 0.4); put(450, 35, 0.43, 0.57, 0.2); put(880, 30, 0, 1, 0.2); put(620, 110, 0.63, 0.77, 0.2);
+  const base = { w, h, grey }, look = (x) => { const p = Calc.profile(base, false, [x - 0.1, x + 0.1]); return Calc.broad(base, false, xs, x, 0.2, p, 0.3, [{ y: 0.25 }]); };
+  assert.equal(look(0.5).length, 1); close(look(0.5)[0].y, 0.45, 0.01); assert.equal(look(0.1).length, 0, 'the front goes on between the lanes'); assert.equal(look(0.7).length, 0, 'a smear is longer');
+  const p = Calc.profile(base, false, [0.4, 0.6]); assert.equal(Calc.broad(base, false, xs, 0.5, 0.2, p, 0.3, [{ y: 0.25 }, { y: 0.44 }]).length, 0, 'there is a mark on it already');
+});
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
   put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain
