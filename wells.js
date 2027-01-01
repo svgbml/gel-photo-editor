@@ -161,7 +161,7 @@ const Wells = {
     const { W, H, M } = Wells, own = (v, size) => v / size * (1 + 2 * M) - M, seen = Wells.look(pic, quad, dark && by === Wells), score = Wells.net(seen, by);
     const search = () => { const r = Wells.row(score), n = r.p ? Math.round((r.to - r.from) / r.p) + 1 : 0; return { ...r, n, score: n ? r.gain / (n * 0.6 * r.p) : 0 }; };
     const r = search(), sure = r.n > 3 && r.score >= by.sure;
-    let two = 0, maybe = 0, top = r.y, clear = false;
+    let two = 0, maybe = 0, top = r.y, slope = r.slope, clear = false;
     if (sure) { // the same comb again, well below or above the first row
       score.fill(-5, Math.max(0, r.y - 14) * W, (r.y + 15) * W);
       const q = search();
@@ -169,13 +169,47 @@ const Wells = {
         const low = own(Math.max(q.y, r.y), H);
         if (low < 1) maybe = low - 0.035; // below the frame lies the other half of a split gel
         if (q.score >= by.sure && q.n >= 0.7 * r.n && Math.abs(q.p / r.p - 1) < 0.05) {
-          top = Math.min(q.y, r.y);
+          top = Math.min(q.y, r.y); slope = (q.y < r.y ? q : r).slope;
           clear = q.score >= Wells.split * r.score && own(top, H) <= Wells.HIGH - 0.1 && Math.abs(maybe - 0.53) < 0.09 && Wells.darker(seen, q.y > r.y ? q : r);
           if (q.score >= Wells.again * r.score) two = maybe;
         }
       }
     }
-    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, clear, top: own(top, H) });
+    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, clear, top: own(top, H), lean: slope * W / H }); // lean: how much lower the row lies at the right side than at the left, roughly
+  },
+  tilt: [0.05, 2, 0.1, 3, 0.25], // the row of wells straightens the frame: from which and up to which angle (degrees), how uncertain it may be, how many times larger than that it must be, and how low in the frame the row may lie
+  // How far the row of wells is from level in this frame, in degrees (+: lower at the right), or 0 if that is not certain. Lower in the gel lies a row of bands, and bands can really run askew.
+  level(pic, quad, w) {
+    const [from, upTo, doubt, times, low] = Wells.tilt, a = w.top <= low && Wells.trace(pic, quad, w, 1), b = a && Wells.trace(pic, quad, w, 0.6); // a narrow strip around the wells must say the same
+    return b && Math.max(a.error, b.error) < doubt && Math.abs(a.deg - b.deg) < doubt && Math.abs(a.deg) >= Math.max(from, times * a.error) && Math.abs(a.deg) <= upTo ? a.deg : 0;
+  },
+  // The angle of the row of wells, in degrees, and how uncertain it is. The pattern across each well (part: how much of it) is laid over the mean of the others; a straight line through those places gives the angle. Null without a clear line.
+  trace(pic, quad, w, part) {
+    const D = 180 / Math.PI, [wide, high] = Calc.frameSize(quad), to = Calc.project(quad), g = Calc.plane(pic, 'grey'), step = Math.max(1, Math.min(wide, high) / 1000), at = (x) => w.top + w.lean * (x - 0.5);
+    const half = Math.round(Math.max(8 * step, Math.min(0.045 * high, 0.35 * w.pitch * wide)) * part / step), far = half, n = 2 * half + 1, N = n + 2 * far;
+    const point = (x, y) => { const X = Math.floor(x - 0.5), Y = Math.floor(y - 0.5), a = x - 0.5 - X, b = y - 0.5 - Y, i = Y * pic.w + X; return X < 0 || Y < 0 || X + 1 >= pic.w || Y + 1 >= pic.h ? NaN : (g[i] * (1 - a) + g[i + 1] * a) * (1 - b) + (g[i + pic.w] * (1 - a) + g[i + pic.w + 1] * a) * b; };
+    const all = w.filter((x) => x > -0.02 && x < 1.02).map((x) => {
+      const v = Float64Array.from({ length: N }, (_, j) => { let t = 0, m = 0; for (let c = -4; c <= 4; c++) { const p = point(...to(x + c / 16 * w.pitch, at(x) + (j - (N - 1) / 2) * step / high)); if (!Number.isNaN(p)) { t += p; m++; } } return m ? t / m : NaN; });
+      return { x, edges: Calc.smooth(v.map((_, j) => v[j + 1] - v[j - 1] || 0), 1), by: 0, like: 1 };
+    });
+    const unit = (v) => { const size = Math.hypot(...v) || 1; return v.map((p) => p / size); };
+    const piece = (o, by) => { const a = Math.floor(by), f = by - a; return unit(Float64Array.from({ length: n }, (_, j) => (o.edges[far + j + a] ?? 0) * (1 - f) + (o.edges[far + j + a + 1] ?? 0) * f)); };
+    for (let round = 0; round < 5; round++) {
+      const now = all.map((o) => piece(o, o.by)), next = all.map((o) => {
+        const mean = new Float64Array(n); all.forEach((k, i) => { if (k !== o && (round < 2 || k.like > 0.5)) now[i].forEach((p, j) => { mean[j] += p; }); });
+        const ref = unit(mean), like = Array.from({ length: 2 * far - 1 }, (_, i) => piece(o, i + 1 - far).reduce((t, p, j) => t + p * ref[j], 0)), i = like.indexOf(Math.max(...like)), [a, b, c] = [like[i - 1] ?? like[i], like[i], like[i + 1] ?? like[i]];
+        return [i + 1 - far + (a + c - 2 * b < 0 ? (a - c) / (2 * (a + c - 2 * b)) : 0), b];
+      });
+      all.forEach((o, i) => { [o.by, o.like] = next[i]; });
+    }
+    let pts = all.filter((o) => o.like > 0.6).map((o) => [o.x * wide, at(o.x) * high + o.by * step]);
+    const mid = (v) => Calc.at(Calc.sort(v), 0.5), slopes = pts.flatMap(([x, y], i) => pts.slice(0, i).filter(([a]) => Math.abs(x - a) > 0.15 * wide).map(([a, b]) => (y - b) / (x - a)));
+    if (pts.length < 4 || !slopes.length) return null;
+    const s = mid(slopes), base = mid(pts.map(([x, y]) => y - s * x)), off = ([x, y]) => Math.abs(y - base - s * x), most = Math.max(1.5 * step, 3 * mid(pts.map(off)));
+    pts = pts.filter((p) => off(p) <= most);
+    const m = pts.length, mx = pts.reduce((t, p) => t + p[0], 0) / m, my = pts.reduce((t, p) => t + p[1], 0) / m, sxx = pts.reduce((t, p) => t + (p[0] - mx) ** 2, 0), k = pts.reduce((t, p) => t + (p[0] - mx) * (p[1] - my), 0) / sxx;
+    const error = Math.sqrt(pts.reduce((t, p) => t + (p[1] - my - k * (p[0] - mx)) ** 2, 0) / Math.max(1, m - 2) / sxx) * D, deg = Math.atan(k) * D;
+    return m > 3 && m >= 0.6 * all.length && pts.at(-1)[0] - pts[0][0] > 0.4 * wide ? { deg, error, pts } : null;
   },
 };
 globalThis.Wells = Wells;

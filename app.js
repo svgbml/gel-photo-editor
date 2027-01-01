@@ -86,13 +86,20 @@ function setKind(g, kind) {
   g.custom = recall('custom-' + kind, ''); g.customName = recall('customName-' + kind, '');
   for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
+// The edges of a gel tell its angle less exactly than its wells: uneven light or a cut that is not square pulls at them. A certain row of wells straightens the frame.
+function straight(g) {
+  const w = wellsOf(g), was = g.quad, deg = Calc.K.wells && w.sure ? Wells.level(viewOf(g), was, w) : 0;
+  if (!deg) return;
+  g.quad = Calc.turnPoints(was, deg, Calc.middle(was)); setTone(g, true);
+  if (!wellsOf(g).sure) { g.quad = was; setTone(g, true); }
+}
 // The gel in the photo, turned along with it. Undo gives the whole photo back.
 function findGel(g, usual = false) {
   let q = Calc.gel(viewOf(g), 0, false, usual); g.leans = !!q?.leans;
   if (!q) { g.framed = String(g.quad); return null; }
   g.quad = Calc.K.square && q.square || q;
   setTone(g, true);
-  q = g.quad;
+  straight(g); q = g.quad;
   const w = wellsOf(g), a = Math.min(0, w[0] - w.pitch / 2), b = Math.max(1, w.at(-1) + w.pitch / 2), wide = b - a;
   if (w.sure && wide > 1) { // the frame may not cut through the outer lanes
     const to = Calc.project(q), v = viewOf(g);

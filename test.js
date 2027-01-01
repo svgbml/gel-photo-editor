@@ -33,6 +33,11 @@ test('a turned gel that fills the photo keeps a frame with square corners; a lev
   for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { const x = (s[a][0] + s[b][0]) / 2, y = (s[a][1] + s[b][1]) / 2; assert.ok(x > -1e-6 && x < 900 + 1e-6 && y > -1e-6 && y < 600 + 1e-6); }
   assert.deepEqual(Calc.within([[-7, -3], [910, -3], [910, 590], [-7, 590]], pic).map((p) => p.map(Math.round)), [[0, 0], [900, 0], [900, 590], [0, 590]]);
 });
+test('the row of wells tells how far a frame still is from level', () => {
+  const { pic } = agarose, all = [[20, 20], [pic.w - 20, 20], [pic.w - 20, pic.h - 20], [20, pic.h - 20]];
+  for (const deg of [0.3, -0.5, 1]) { const q = Calc.turnPoints(all, deg, Calc.middle(all)), w = Wells.find(pic, q, false); assert.ok(w.sure); close(Wells.level(pic, q, w), -deg, 0.06, 'angle'); }
+  assert.equal(Wells.level(pic, all, Wells.find(pic, all, false)), 0, 'level already');
+});
 test('straightening follows the angle of the bands', () => {
   const { pic } = protein, W = pic.w, H = pic.h, q = [[W * 0.1, H * 0.1], [W * 0.9, H * 0.1], [W * 0.9, H * 0.9], [W * 0.1, H * 0.9]];
   for (const extra of [-4, 0, 4]) close(Calc.slant(Calc.cut(pic, Calc.turnPoints(q, extra, Calc.middle(q)), 900)), 2.58 - extra, 0.7);
