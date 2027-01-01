@@ -600,10 +600,11 @@ function amongMine(g) {
   g.lanes.forEach((l, i) => Object.assign(l, q.marks[i] ? { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: q.marks[i] } : {}));
   flatTops(g); toMiddle(g); g.auto = JSON.stringify(g.lanes);
 }
+const bandLists = (g) => g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * Calc.K.sameBands[0]).sort((p, q) => p.y - q.y); });
 // A lane with the same bands at the same heights as a ladder lane is that ladder too.
 function sameBands(g) {
   if (g.kind !== 'dna' || g.picked || g.upside || g.two || !g.lanes.some((l) => l.ladder)) return;
-  const [least, part, n] = Calc.K.sameBands, lists = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * least).sort((p, q) => p.y - q.y); });
+  const [, part, n] = Calc.K.sameBands, lists = bandLists(g);
   const more = g.lanes.filter((l, i) => !l.ladder && g.lanes.some((k, j) => { if (!k.ladder) return false; const q = Calc.matched(lists[j], lists[i]); return q.n >= n && q.part >= part; }));
   for (const l of more) { Object.assign(l, { ladder: true, name: 'M' }); if (certain(g)) findLadder(g, l); }
 }

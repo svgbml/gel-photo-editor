@@ -84,11 +84,11 @@ function ready(g) { // gives the message about it, or null if there was nothing 
   if (!g || g.done || g.lanes.length) return null;
   const said = prepare(g); settle(g); g.done = true;
   const both = g.two && !g.picked && !g.chosen ? twoLadders(g) : 0;
-  if (g.two && (!g.tone.dark || both) && !g.picked) { // a clear second row; one click makes it one row again
-    const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g);
+  if (g.two && (!g.tone.dark || both || wellsOf(g).clear) && !g.picked) { // a clear second row; one click makes it one row again
+    const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g), free = Calc.parted(bandLists(g), g.two);
     splitRows(g); now = was;
     const pair = S.gels.filter((k) => k.pair === old.id);
-    if (clear || both || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); }); return ['rowsFound']; }
+    if (!g.tone.dark && clear || both || free || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); }); return ['rowsFound']; }
     S.gels = gels; Object.assign(g, old); photos.delete(id); nextId = id; // not certain: the user decides
   }
   maybeLadder(g); likelyFirst(g);

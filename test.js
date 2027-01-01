@@ -1184,3 +1184,8 @@ test('two lanes with the same bands: also a little higher or lower, but not with
   assert.ok(same(ys, ys)); assert.ok(same(ys, ys.map((y) => y + 0.03)), 'a slanted gel'); assert.ok(same(ys, [...ys.slice(0, 4), ...ys.slice(5)]), 'one band missing');
   assert.ok(!same(ys, ys.map((y) => 0.8 * y + 0.1)), 'another ladder'); assert.ok(!same(ys.slice(0, 5), ys.slice(0, 5)), 'too few bands'); assert.ok(!same(ys, Array.from({ length: 40 }, (_, i) => i / 40)), 'noise');
 });
+test('two rows: the bands stop above the second wells, and a ladder that runs on means one row', () => {
+  const lane = (...ys) => ys.map((y) => ({ y })), low = [0.1, 0.14, 0.18, 0.23, 0.3], two = lane(...low, ...low.map((y) => y + 0.5));
+  assert.ok(Calc.parted([two, lane(0.2, 0.7), lane(0.25)], 0.5)); assert.ok(!Calc.parted([lane(0.2), lane(0.7)], 0.5), 'no lane with bands on both sides');
+  assert.ok(!Calc.parted([lane(0.3, 0.34, 0.38, 0.42, 0.47, 0.52, 0.57, 0.63, 0.7, 0.8), lane(0.2, 0.7), lane(0.2, 0.7)], 0.5), 'the ladder runs on'); assert.ok(!Calc.parted([lane(0.48, 0.52), lane(0.48, 0.51)], 0.5), 'bands at the line');
+});

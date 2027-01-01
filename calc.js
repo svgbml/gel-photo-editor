@@ -15,6 +15,7 @@ const K = {
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
   sameBands: [0.08, 0.87, 8], // a lane is a ladder like another: from which part of the strongest band a band counts, which part of the bands lies at the same height, and how many at least
+  parted: [0.06, 0.07, 5], // two rows: the usual empty space in a lane around the place where the second row starts, and the least space in a lane with this many bands on both sides
   twins: [5, 0.75, 0.06, 0.06, 1.5, 0.45], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, how weak a band may be against the strongest, and the limits for wide and like: bands at even distances come back by chance
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
@@ -452,6 +453,11 @@ const Calc = {
       }
     }
     return best;
+  },
+  // Do the bands stop above the second row of wells and start again below it? lists: per lane the bands from high to low. A ladder that simply runs on over that place says that there is one row.
+  parted(lists, at) {
+    const [usual, least, n] = Calc.K.parted, all = lists.map((l) => [l.filter((p) => p.y < at), l.filter((p) => p.y >= at)]), two = all.filter(([a, b]) => a.length && b.length), space = ([a, b]) => b[0].y - a.at(-1).y;
+    return two.length > 0 && Calc.at(Calc.sort(two.map(space)), 0.5) >= usual && !two.some((q) => q[0].length >= n && q[1].length >= n && space(q) < least);
   },
   // Is there a second row of wells halfway? Then the picture of the upper wells comes back there. Returns the height just above that row (0 to 1), or 0.
   // Wells are dark between what lies above and below them, so bands and smears drop out. Both a fine and a coarse look must point at the same place, clearly better than any other, and over the whole width.
