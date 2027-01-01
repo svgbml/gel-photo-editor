@@ -98,6 +98,17 @@ test('the strongest band above 500 of a 100 bp ladder is 1000', () => {
   for (const list of [[band(1000, 0.38, 0.1), band(800, 0.4, 0.2)], [band(900, 0.38, 0.05), band(700, 0.42, 0.2)], [band(1200, 0.35, 0.19), band(800, 0.4, 0.2)]]) assert.deepEqual(name([...list, ...low]), [...list, ...low].map((m) => m.size), 'not clear: nothing changes');
   const plain = [band(800, 0.4, 0.2), ...low]; assert.deepEqual(Calc.thousand(plain, plain, Ladders.gr100.bright), plain, 'here 1000 is not a strong band');
 });
+test('the distances between the largest bands show when they are one size off', () => {
+  const { sizes, bright } = Ladders.neb1k, at = (s) => 0.1 + 20 * s ** -0.5, low = [[0.5, 3000], [0.6, 2000], [0.68, 1500], [0.8, 1000]].map(([y, size]) => ({ y, size }));
+  const peaks = (up) => [...up.map(at), ...low.map((m) => m.y)].map((y) => ({ y, rise: y === 0.5 ? 3 : 1 })), marks = (up, named) => [...up.map((s, i) => ({ y: at(s), size: named[i] })).filter((m) => m.size), ...low], got = (up, named, more = []) => Calc.upper(marks(up, named), [...peaks(up), ...more], sizes, bright).map((m) => m.size).filter((s) => s > 3000).join();
+  assert.equal(got([10000, 8000, 6000, 5000], [8000, 6000, 5000, 4000]), '10000,8000,6000,5000', 'all four go one size up');
+  assert.equal(got([10000, 8000, 6000, 5000], [6000, 5000, 4000, 0]), '10000,8000,6000,5000', 'two sizes up, and the band without a size gets one');
+  assert.equal(got([8000, 6000, 5000, 4000], [8000, 6000, 5000, 4000]), '8000,6000,5000,4000', 'what is right stays');
+  assert.equal(got([8000, 6000, 5000, 4000], [10000, 8000, 6000, 5000]), '10000,8000,6000,5000', 'it never makes a size smaller');
+  assert.equal(got([10000, 8000, 6000], [8000, 6000, 5000]), '8000,6000,5000', 'three bands say too little');
+  assert.equal(got([10000, 8000, 6000, 5000], [8000, 6000, 5000, 4000], [{ y: 0.35, rise: 0.02 }]), '10000,8000,6000,5000', 'a speck does not count');
+  const list = marks([500], [500]), same = Ladders.neb100; assert.equal(Calc.upper(list, peaks([500]), same.sizes, same.bright), list, 'only for a ladder with enough sizes above its brightest band');
+});
 test('an overexposed band has a flat top: the bright size goes in the middle of it', () => {
   const sizes = Ladders.neb100.sizes, bright = Ladders.neb100.bright, n = 1000, lane = (from, to) => Float32Array.from({ length: n }, (_, y) => (y >= from && y <= to ? 1 : 0.5));
   const marks = [[0.5, 1200], [0.56, 900], [0.6, 800]].map(([y, size]) => ({ y, size })), got = (P, list = marks) => Calc.flat(list, P, sizes, bright), find = (list) => list.find((m) => m.size === 1000)?.y;

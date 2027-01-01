@@ -955,6 +955,17 @@ const Calc = {
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
   ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.thousand(Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna), peaks, bright) : []; },
+  // The largest DNA sizes lie close together, and the thick band below them can hide one. Then all of them are easily one size off. The distances between them show it: 10000 and 8000 lie close, then a gap, then 6000 and 5000. Only makes sizes larger.
+  upper(marks, peaks, sizes, bright) {
+    const anchor = Math.max(...bright), above = sizes.filter((s) => s > anchor), base = marks.find((m) => m.size === anchor), named = marks.filter((m) => m.size > anchor); if (anchor < 3000 || above.length < 5 || !base || !named.length) return marks;
+    const usual = Calc.sort(peaks.map((p) => p.rise)).at(-6) ?? 0, first = Math.min(...named.map((m) => m.y)), Y = peaks.filter((p) => p.y > first - 0.006 && p.y < base.y - 0.004 && p.rise > 0.08 * usual).map((p) => p.y).sort((a, b) => a - b), n = Y.length;
+    if (n < 4 || n > above.length) return marks;
+    const off = (list) => { const X = list.map((s) => s ** -0.5), x = X.reduce((a, b) => a + b) / n, y = Y.reduce((a, b) => a + b) / n, k = X.reduce((s, v, i) => s + (v - x) * (Y[i] - y), 0) / X.reduce((s, v) => s + (v - x) ** 2, 0); return Math.sqrt(X.reduce((s, v, i) => s + (Y[i] - y - k * (v - x)) ** 2, 0) / n) / (Y[n - 1] - Y[0]); };
+    const pick = (m, from) => (m ? above.slice(from).flatMap((s, i) => pick(m - 1, from + i + 1).map((rest) => [s, ...rest])) : [[]]), best = pick(n, 0).map((list) => ({ list, off: off(list) })).sort((a, b) => a.off - b.off)[0];
+    const now = Y.map((y) => named.find((m) => Math.abs(m.y - y) < 0.005)?.size);
+    if (best.off >= 0.03 || (now.every(Boolean) && best.off >= off(now) / 2) || now.some((s, i) => s && best.list[i] < s)) return marks;
+    return [...Y.map((y, i) => ({ y, size: best.list[i] })), ...marks.filter((m) => m.size <= anchor)];
+  },
   // An overexposed band has a flat top, and so no peak. If a size that the maker loads more of has no band, and its neighbours do, it is the flat stretch at its place between them. Only adds a size.
   flat(marks, profile, sizes, bright) {
     const n = profile.length, at = (i) => marks.find((m) => m.size === sizes[i]), add = [];
