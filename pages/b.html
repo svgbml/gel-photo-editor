@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.23',      // the release gets the same number, with a v in front
+  version: '1.15.24',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -1316,6 +1316,7 @@ const K = {
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
+  front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
@@ -1345,7 +1346,14 @@ const Calc = {
     const out = new Float32Array(src.length), k = 1 / (hi - lo);
     for (let i = 0; i < out.length; i++) out[i] = (src[i] - lo) * k;
     if (float) for (let i = 0; i < out.length; i++) if (!Number.isFinite(src[i])) out[i] = src[i] === Infinity ? 1 : 0; // a TIFF with fractions can have pixels without a value
-    return { w, h, ch, data: out, lo, hi, bits, top: float ? null : 2 ** bits - 1 };
+    const top = float ? null : 2 ** bits - 1;
+    return { w, h, ch, data: out, lo, hi, bits, top, ends: bits === 8 && !float ? [true, true] : [lo === 0 || Calc.cutOff(src, lo, 1), hi >= top * 0.996 && top !== null || Calc.cutOff(src, hi, -1)] };
+  },
+  // Is the last value of a photo a limit that light was cut off at? Then far more pixels have it than the value next to it. A camera with 12 bits stops at 4095, also in a file with room for 65535.
+  cutOff(src, end, way) {
+    let next = way * Infinity, n = 0, m = 0;
+    for (const v of src) if (v === end) n++; else if (way * v < way * next) { next = v; m = 1; } else if (v === next) m++;
+    return n >= 20 && n > 3 * m;
   },
 
   // ---------- turning, straightening and cutting ----------
@@ -1684,9 +1692,11 @@ const Calc = {
     return { black: lo / n, white: hi / n };
   },
   // Pixels that were already at the end of the scale in the photo: there the difference between strong bands is gone.
-  overexposed(pic, tone) {
+  // ends: whether the lowest and the highest value of the photo are the end of the scale; in a 16-bit photo they often are not.
+  overexposed(pic, tone, ends = [true, true]) {
     const p = Calc.plane(pic, tone.channel === 'colour' ? 'grey' : tone.channel), out = new Uint8Array(p.length);
     let n = 0;
+    if (!ends[tone.dark ? 0 : 1]) return { mask: out, share: 0 };
     for (let i = 0; i < p.length; i++) if (tone.dark ? p[i] <= 0.004 : p[i] >= 0.996) { out[i] = 1; n++; }
     return { mask: out, share: n / p.length };
   },
@@ -2052,6 +2062,27 @@ const Calc = {
     const noise = Calc.at(Calc.sort(d.map(Math.abs)), 0.5) || 1e-9, half = (p, way) => { const y = Math.floor(p.y * h); let i = y; while (i > 0 && i < h - 1 && d[i] > d[y] - p.rise / 2) i += way; return Math.abs(i - y); };
     return found.filter((p) => p.rise > floor).map((p) => ({ ...p, clear: p.rise / noise, get thick() { return (half(p, -1) + half(p, 1)) / h; } })); // clear: times the noise of this lane, thick: height of the band at half its rise
   },
+  // The area of the band at y above a straight line between its two feet. The feet lie at 2.6 times the half width, so a wide band counts as fully as a narrow one; never past the lowest point towards another band.
+  area(profile, y, others = []) {
+    const h = profile.length, s = Calc.smooth(Calc.smooth(profile, h / 500), h / 500), near = Math.max(1, Math.round(h * 0.01)); let c = Calc.clamp(Math.floor(y * h), 0, h - 1);
+    for (let n = 0; n < near; n++) { const up = [c - 1, c + 1].filter((i) => s[i] > s[c]).sort((i, k) => s[k] - s[i])[0]; if (up === undefined) break; c = up; } // to the top of this band, not onto a stronger one beside it
+    const deep = (way) => { let m = s[c]; for (let i = c; i >= 0 && i < h && s[i] <= s[c] + 1e-6; i += way) m = Math.min(m, s[i]); return m; }; // the top of an overexposed band is flat
+    const half = (s[c] + Math.max(deep(-1), deep(1))) / 2, foot = (way) => {
+      const other = others.map((v) => Math.floor(v * h)).filter((v) => (v - c) * way > near).sort((a, b) => (a - b) * way)[0], stop = other ?? (way < 0 ? 0 : h - 1); let low = c, i = c;
+      for (let k = c; k !== stop + way; k += way) if (s[k] < s[low]) low = k;
+      while (i !== stop && s[i] > half) i += way;
+      const to = c + way * Math.max(3, Math.ceil(Math.abs(i - c) * 2.6));
+      return other !== undefined && (to - low) * way > 0 ? low : Calc.clamp(to, 0, h - 1);
+    }, a = foot(-1), b = foot(1);
+    let sum = 0; for (let i = a; i <= b; i++) sum += profile[i] - (s[a] + (s[b] - s[a]) * (i - a) / (b - a || 1));
+    return { sum: Math.max(0, sum), a, b };
+  },
+  // Share of the pixels of a band, from row a to b in the middle of the lane, that are at the end of the scale.
+  atEnd(mask, w, [l, r], a, b) {
+    const m = (l + r) / 2, k = (r - l) * 0.3, x0 = Calc.clamp(Math.floor((m - k) * w), 0, w - 1), x1 = Calc.clamp(Math.ceil((m + k) * w), x0 + 1, w); let n = 0;
+    for (let y = a; y <= b; y++) for (let x = x0; x < x1; x++) n += mask[y * w + x];
+    return n / ((b - a + 1) * (x1 - x0));
+  },
   rise(s, y) { // how deep it goes down on both sides before something higher comes
     let l = s[y], r = s[y];
     for (let i = y; i >= 0 && s[i] <= s[y]; i--) l = Math.min(l, s[i]);
@@ -2094,6 +2125,13 @@ const Calc = {
     };
     const all = places.map(band), free = places.map((y, i) => y > all[i][0] && y < all[i][1] && all.every(([a, b], k) => k === i || (places[k] <= all[i][0] || places[k] >= all[i][1]) && (b <= all[i][0] || a >= all[i][1]))); // no other band in it
     return places.map((y, i) => (free[i] ? (all[i][0] + all[i][1]) / 2 : y));
+  },
+  // How much of a peak at height y goes on between the lanes, on the side where it is least: about 0 for a band, about 1 for the dye front or a line over the gel.
+  across(base, dark, xs, x, y) {
+    const order = [...xs].sort((p, q) => p - q), gap = order.length > 1 ? Calc.at(Calc.sort(order.slice(1).map((v, i) => v - order[i])), 0.5) : 0.2, [a, b] = Calc.borders(xs, x);
+    const strip = (m, r) => { const s = Calc.profile(base, dark, [Math.max(0, m - r / 0.6), Math.min(1, m + r / 0.6)]); return Calc.smooth(Calc.smooth(s, s.length / 1000), s.length / 1000); };
+    const lift = (s, near) => { const h = s.length, at = Math.round(y * h - 0.5), n = Math.max(1, Math.round(h * near)), far = Math.round(h * 0.08); let t = Calc.clamp(at - n, 0, h - 1); for (let i = t; i <= Math.min(h - 1, at + n); i++) if (s[i] > s[t]) t = i; return s[t] - Math.max(Math.min(...s.subarray(Math.max(0, t - far), t + 1)), Math.min(...s.subarray(t, t + far + 1))); };
+    return Math.min(...[a, b].map((m) => lift(strip(m, gap * 0.04), 0.01))) / Math.max(lift(strip((a + b) / 2, gap * 0.1), 0.004), 1e-6);
   },
   // A very strong band has a flat top, and then fine() sees its two edges. Edges without a dip between them become one band again. bands: from top to bottom.
   whole(profile, bands) {
@@ -2683,12 +2721,12 @@ const Trouble = {
       return { peak: peak[i], mass: sum / base.w, haze: haze / base.w, quiet: Calc.at(Calc.sort(s), 0.3), scale };
     });
   },
-  // Takes away what is no band in the peaks of each lane: a ruler beside the gel (marks at even distances, only in an outer lane that is no ladder) and with protein the dye front (low in the gel, at the same height in most lanes).
-  bands(all, protein, ladder = []) {
+  // Takes away what is no band in the peaks of each lane: a ruler beside the gel (marks at even distances, only in an outer lane that is no ladder) and with protein the dye front (low in the gel, at the same height in most lanes). across(i, p): how much of the peak goes on beside lane i; many lanes can also share a real band low in the gel, and that one stops there.
+  bands(all, protein, ladder = [], across = () => 1) {
     const clear = all.map((l) => l.filter((p) => p.rise > Math.max(...l.map((q) => q.rise)) / 3)); // ripples do not count
     const ruler = (l) => l.some((p) => l.some((q) => { const d = q.y - p.y; return d > 0.05 && l.filter((a) => l.some((b) => Math.abs(b.y - a.y - d) < d * 0.12)).length >= 5; }));
     const front = (y) => protein && y > 0.7 && clear.filter((l) => l.some((p) => Math.abs(p.y - y) < 0.02)).length >= all.length * 0.5;
-    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.filter((p) => !front(p.y))));
+    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.filter((p) => !front(p.y) || (!ladder[i] && across(i, p) < Calc.K.front))));
   },
   // The names of what stands out, most telling first.
   name(m, dna = true) {
@@ -2730,7 +2768,8 @@ const Figure = {
     if (parts.every((p) => !p.kind)) return Figure.esc(s);
     return parts.map((p) => { const to = p.kind === 'up' ? -0.32 * f : p.kind === 'down' ? 0.16 * f : 0, dy = to - at; at = to; return `<tspan${dy ? ` dy="${dy.toFixed(3)}"` : ''}${p.kind === 'i' ? ' font-style="italic"' : ''}${to ? ` font-size="${(f * 0.7).toFixed(3)}"` : ''}>${Figure.esc(p.text)}</tspan>`; }).join('');
   },
-  esc: (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+  // Signs that XML forbids, such as the line break that Word pastes, would make the whole drawing unreadable.
+  esc: (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
   // Labels that would overlap move apart, together as little as possible; the line to the band stays at the band.
   spread(ys, least, from, to) {
     const groups = [];
@@ -3170,6 +3209,7 @@ for (const [key, nl, en] of [
   ['form_sc', 'SC', 'SC'], ['form_lin', 'L', 'L'], ['form_oc', 'OC', 'OC'], ['formLong_sc', 'supercoiled plasmide', 'supercoiled plasmid'], ['formLong_lin', 'lineair plasmide', 'linear plasmid'], ['formLong_oc', 'plasmide met een breuk in één streng (open cirkel)', 'nicked plasmid (open circle)'],
   ['forms', 'Banden benoemen', 'Name the bands'], ['formsHint', 'Ongeknipt plasmide loopt niet zoals de ladder en krijgt daarom geen grootte. Meestal loopt supercoiled het verst en een plasmide met een breuk het minst ver. Bij RNA zijn 28S en 18S meestal de twee sterkste banden. Kijk het na.', 'Uncut plasmid does not run like the ladder and therefore gets no size. Supercoiled usually runs furthest and nicked plasmid least far. In RNA, 28S and 18S are usually the two strongest bands. Check it.'],
   ['formsDone', '{n} banden hebben een naam. Kijk ze na.', '{n} bands have a name. Check them.'], ['formsNone', 'Geen banden gevonden om te benoemen.', 'No bands found to name.'],
+  ['see_rnaOver', 'Laan {n}: 28S of 18S is overbelicht, dus de verhouding is niet te bepalen.', 'Lane {n}: 28S or 18S is overexposed, so the ratio cannot be determined.'],
   ['see_rnaRatio', 'Laan {n}: 28S is ongeveer {r} keer zo sterk als 18S.', 'Lane {n}: 28S is about {r} times as strong as 18S.'],
   ['see_dye', 'Een donkere vlek rond {size} in de meeste lanen. Dat kan de schaduw van {dye} uit de laadbuffer zijn. Een zwakke band valt daar weg.', 'A dark patch around {size} in most lanes. This can be the shadow of {dye} from the loading buffer. A faint band disappears there.'],
   ['dye_bpb', 'broomfenolblauw', 'bromophenol blue'], ['dye_xc', 'xyleencyanol', 'xylene cyanol'],
@@ -3713,10 +3753,11 @@ const Sources = {
 
   // ---------- several photos of one blot ----------
   // How much of the range the bands use and how much of the frame is at its limit. plane: values from 0 to 1 of what the camera can give.
-  exposure(plane, dark) {
+  // ends: whether the lowest and the highest value are the end of the scale, scale: the part of the scale that the photo uses; see Calc.picture.
+  exposure(plane, dark, ends = [true, true], scale = 1) {
     const s = Calc.sample(plane), at = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))]; let n = 0;
-    for (const v of plane) if (dark ? v <= 0.004 : v >= 0.996) n++;
-    return { full: n / plane.length, signal: dark ? at(0.5) - at(0.002) : at(0.998) - at(0.5) };
+    if (ends[dark ? 0 : 1]) for (const v of plane) if (dark ? v <= 0.004 : v >= 0.996) n++;
+    return { full: n / plane.length, signal: (dark ? at(0.5) - at(0.002) : at(0.998) - at(0.5)) * scale };
   },
   // The strongest signal of the photos without overexposed bands; if they all are, the one with the fewest.
   bestExposure(list, most) { const good = list.filter((e) => e.full <= most); return list.indexOf(good.length ? good.reduce((a, b) => (b.signal > a.signal ? b : a)) : list.reduce((a, b) => (b.full < a.full ? b : a))); },
@@ -4221,7 +4262,7 @@ function resultPanel(g) {
   $('saveResults').disabled = !resultLanes(g).length;
 }
 function saveResults() {
-  download(fileName(t('resultsFile'), 'csv'), Kit.toCsv(resultRows(gel()), lang));
+  download(fileName(t('resultsFile'), 'csv', gel()), Kit.toCsv(resultRows(gel()), lang));
 }
 
 // ---------- measure all bands ----------
@@ -4304,11 +4345,11 @@ for (const [id, what] of [['aimTop', 'top'], ['aimFront', 'front']]) $(id).oncli
 $('aimClear').onclick = () => change(() => { gel().top = gel().front = null; });
 $('curveLane').onchange = () => { curveAt = Number($('curveLane').value); curvePanel(gel()); };
 for (const id of ['fitFrom', 'fitTo']) $(id).onchange = () => change(() => { const g = gel(), v = Number($(id).value), all = curveOf(g).points.map((p) => p.size); g[id] = v === (id === 'fitFrom' ? Math.max(...all) : Math.min(...all)) ? 0 : v; });
-$('curveSvg').onclick = () => download(fileName(t('curveFile'), 'svg'), curveSvg(gel()).svg, 'image/svg+xml');
-$('curvePng').onclick = async () => { const f = curveSvg(gel()), k = S.fig.dpi / 25.4; download(fileName(t('curveFile'), 'png'), await pngOf(await raster(f.svg, Math.round(f.w * k), Math.round(f.h * k))), 'image/png'); };
+$('curveSvg').onclick = () => download(fileName(t('curveFile'), 'svg', gel()), curveSvg(gel()).svg, 'image/svg+xml');
+$('curvePng').onclick = async () => { const f = curveSvg(gel()), k = S.fig.dpi / 25.4; download(fileName(t('curveFile'), 'png', gel()), await pngOf(await raster(f.svg, Math.round(f.w * k), Math.round(f.h * k))), 'image/png'); };
 $('curveCsv').onclick = () => {
   const g = gel(), c = curveOf(g), kind = baseUnit(g), x = hasRf(g) ? 'Rf' : t('curvePlace'), r = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
-  download(fileName(t('curveFile'), 'csv'), Kit.toCsv([[t('colLane'), x, `${t('colSize')} (${kind})`, 'log10', t('curveUsed'), `${t('curveSize')} (${kind})`],
+  download(fileName(t('curveFile'), 'csv', gel()), Kit.toCsv([[t('colLane'), x, `${t('colSize')} (${kind})`, 'log10', t('curveUsed'), `${t('curveSize')} (${kind})`],
     ...c.points.map((p) => [`${numberOf(g, c.lane)} · ${ladderName(g, c.lane)}`, r(p.x, 4), p.size, r(Math.log10(p.size), 4), t(p.used ? 'yes' : 'no'), Calc.round(c.line.size(p.x))]),
     ...c.samples.map((s) => { const inside = s.x >= c.line.from && s.x <= c.line.to; return [`${s.n} · ${s.name}`, r(s.x, 4), '', '', '', inside ? Calc.round(c.line.size(s.x)) : t('outside')]; }),
     [], ...(c.line.curved ? [[t('curveEquation')]] : [[t('curveSlope'), r(c.line.slope, 4)], [t('curveStart'), r(c.line.start, 4)]]), ['R²', r(c.line.r2, 5)]], lang));
@@ -4440,17 +4481,18 @@ $('forms').onclick = () => {
   } });
   say(n ? 'formsDone' : 'formsNone', { n });
 };
-// How strong 28S is against 18S, from the area of both bands above the light around them.
+// How strong 28S is against 18S, from the area of both bands above the light around them. over: a band is cut off at the end of the scale, so the ratio would be wrong.
 function rnaRatio(g, l) {
-  const p = profileOf(g, l), h = p.length, area = (y) => { const c = Math.round(y * h), r = Math.max(2, Math.round(h * 0.02)), a = Math.max(0, c - r), b = Math.min(h - 1, c + r); let s = 0; for (let i = a; i <= b; i++) s += p[i] - (p[a] + (p[b] - p[a]) * (i - a) / (b - a)); return Math.max(0, s); }, at = (f) => l.marks.find((m) => m.form === f);
-  return at('28S') && at('18S') && area(at('18S').y) > 0 ? area(at('28S').y) / area(at('18S').y) : null;
+  const at = (f) => l.marks.find((m) => m.form === f)?.y, y = [at('28S'), at('18S')]; if (y.includes(undefined)) return null;
+  const p = profileOf(g, l), [big, small] = y.map((v, i) => Calc.area(p, v, [y[1 - i]])), across = Calc.borders(g.lanes.map((k) => k.x), l.x), { mask } = overOf(g);
+  return small.sum > 0 ? { r: big.sum / small.sum, over: Math.max(...[big, small].map((v) => Calc.atEnd(mask, baseOf(g).w, across, v.a, v.b))) } : null;
 }
 // Extra remarks for the list of app.js.
 const hintsOf = (g) => { const p = shotOf(g); return p.hints ??= Sources.hints(p.name, p.bytes ?? null); }; // what is known about the quality of the file
 function moreRemarks(g, shown, add) {
   for (const [key, v] of hintsOf(g)) add(key, v, 'copy');
   heteroRemarks(g, shown, add);
-  if (isRna(g)) for (const l of shown) { const r = rnaRatio(g, l); if (r !== null && r < 1) add('rnaRatio', { n: numberOf(g, l), r: num(r, 1) }, 'rna'); }
+  if (isRna(g)) for (const l of shown) { const v = rnaRatio(g, l); if (v?.over > 0.05) add('rnaOver', { n: numberOf(g, l) }, 'over'); else if (v && v.r < 1) add('rnaRatio', { n: numberOf(g, l), r: num(v.r, 1) }, 'rna'); } // on invented gels the ratio was more than 10% off from 19% of the band cut off
   if (g.kind === 'dna' && !g.tone.dark && !['southern', 'northern', 'dnapage'].includes(g.type) && laddersOf(g).length) for (const y of shadowsOf(g)) {
     const s = sizeAtOf(g, 0.5, y); if (!s || s.limit) continue;
     const dye = s.size > 150 && s.size < 500 ? 'bpb' : s.size > 2500 && s.size < 6000 ? 'xc' : ''; if (dye) add('dye', { n: '', size: `${show(g, Calc.round(s.size))} ${g.unit}`, dye: t('dye_' + dye) }, 'dye');
@@ -4607,11 +4649,12 @@ function sumRows(g) {
 for (const d of document.querySelectorAll('#panel [data-step=compare] details')) d.addEventListener('toggle', () => { if (d.open && gel() && step === 'compare') comparePanel(gel()); });
 for (const id of ['scope', 'room', 'virtualText']) $(id).onchange = () => comparePanel(gel());
 $('plasmid').onchange = () => change(() => { const v = Kit.number($('plasmid').value); gel().plasmid = v > 0 ? v : 0; });
-const savePng = async (d, name) => { if (!d) return; const k = S.fig.dpi / 25.4; download(fileName(name, 'png'), await pngOf(await raster(d.svg, Math.round(d.w * k), Math.round(d.h * k))), 'image/png'); };
-for (const [id, make, name] of [['profile', () => profileSvg(gel()), 'profileFile'], ['tree', treeSvg, 'treeFile'], ['virtual', () => virtualSvg(gel()), 'virtualFile']]) { $(id + 'Png').onclick = () => savePng(make(), t(name)); $(id + 'Svg').onclick = () => { const d = make(); if (d) download(fileName(t(name), 'svg'), d.svg, 'image/svg+xml'); }; }
-$('profileCsv').onclick = () => { const g = gel(), d = profileSvg(g); if (d) download(fileName(t('profileFile'), 'csv'), Kit.toCsv([[t('heightPercent'), `${t('colSize')} (${baseUnit(g)})`, ...d.lanes.map((l) => `${numberOf(g, l)} ${plainOf(g, l)}`)], ...Array.from(d.ps[0], (_, i) => { const y = (i + 0.5) / d.ps[0].length, s = sizeAtOf(g, d.lanes[0].x, y); return [Math.round(y * 1e4) / 100, s && !s.limit ? Calc.round(s.size) : '', ...d.ps.map((p) => Math.round(p[i] * 1e5) / 1e5)]; })], lang)); };
-$('classesCsv').onclick = () => download(fileName(t('classFile'), 'csv'), Kit.toCsv(classRows(), lang));
-$('treeCsv').onclick = () => { const d = treeSvg(); if (d) download(fileName(t('treeFile'), 'csv'), Kit.toCsv(alikeRows(d, true), lang)); };
+const savePng = async (d, name, of = null) => { if (!d) return; const k = S.fig.dpi / 25.4; download(fileName(name, 'png', of), await pngOf(await raster(d.svg, Math.round(d.w * k), Math.round(d.h * k))), 'image/png'); };
+const scopeGel = () => ($('scope').value === 'all' ? null : gel());
+for (const [id, make, name, of] of [['profile', () => profileSvg(gel()), 'profileFile', () => gel()], ['tree', treeSvg, 'treeFile', scopeGel], ['virtual', () => virtualSvg(gel()), 'virtualFile', () => gel()]]) { $(id + 'Png').onclick = () => savePng(make(), t(name), of()); $(id + 'Svg').onclick = () => { const d = make(); if (d) download(fileName(t(name), 'svg', of()), d.svg, 'image/svg+xml'); }; }
+$('profileCsv').onclick = () => { const g = gel(), d = profileSvg(g); if (d) download(fileName(t('profileFile'), 'csv', g), Kit.toCsv([[t('heightPercent'), `${t('colSize')} (${baseUnit(g)})`, ...d.lanes.map((l) => `${numberOf(g, l)} ${plainOf(g, l)}`)], ...Array.from(d.ps[0], (_, i) => { const y = (i + 0.5) / d.ps[0].length, s = sizeAtOf(g, d.lanes[0].x, y); return [Math.round(y * 1e4) / 100, s && !s.limit ? Calc.round(s.size) : '', ...d.ps.map((p) => Math.round(p[i] * 1e5) / 1e5)]; })], lang)); };
+$('classesCsv').onclick = () => download(fileName(t('classFile'), 'csv', scopeGel()), Kit.toCsv(classRows(), lang));
+$('treeCsv').onclick = () => { const d = treeSvg(); if (d) download(fileName(t('treeFile'), 'csv', scopeGel()), Kit.toCsv(alikeRows(d, true), lang)); };
 $('averageCsv').onclick = () => download(fileName(t('meanFile'), 'csv'), Kit.toCsv(meanRows(averages(), true), lang));
 $('besidePng').onclick = () => { const c = besideCanvas(); if (c) download(fileName(t('besideFile'), 'png'), Calc.pngWithDpi(fromBase64(c.toDataURL('image/png').split(',')[1]), 300), 'image/png'); };
 </script>
@@ -4914,8 +4957,8 @@ async function usePage(page) {
 function exposuresOf(g) { // the photos that can take each other's place, with how well exposed they are inside the frame
   const p = photos.get(g.id), all = [p, ...p.more ?? []].map((s, i) => ({ s, i })).filter(({ s }) => sameSize(s.pic, shotOf(g).pic));
   return all.map(({ s, i }) => ({ i, name: s.name, ...kept(`exposure ${g.id} ${i} ${g.turn} ${g.flip} ${g.quad.flat().map(Math.round)} ${g.tone.dark}`, () => {
-    const cut = Calc.cut(Calc.turn(s.pic, g.turn, g.flip), g.quad, 700), plane = Calc.plane(cut, 'grey'), { lo, hi, top } = s.pic;
-    return Sources.exposure(top ? plane.map((v) => (lo + v * (hi - lo)) / top) : plane, g.tone.dark);
+    const cut = Calc.cut(Calc.turn(s.pic, g.turn, g.flip), g.quad, 700), plane = Calc.plane(cut, 'grey'), { lo, hi, top, ends } = s.pic;
+    return Sources.exposure(plane, g.tone.dark, ends, top ? (hi - lo) / top : 1);
   }) }));
 }
 function shotsPanel(g) {
@@ -6166,7 +6209,7 @@ const flatKey = (g, most) => `${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.t
 const flatOf = (g, most = PREVIEW) => kept('flat ' + flatKey(g, most), () => Calc.cut(viewOf(g), g.quad, most));
 const toneKey = ({ channel, flat, dark }) => `${channel} ${flat} ${dark}`;
 const baseOf = (g, most = PREVIEW) => kept(`base ${toneKey(g.tone)} ${flatKey(g, most)}`, () => Calc.base(flatOf(g, most), g.tone));
-const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone));
+const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone, picOf(g).ends));
 const PLAIN = { black: 0, white: 1, gamma: 1, invert: false };
 const planesOf = (pic) => ({ w: pic.w, h: pic.h, planes: pic.ch === 3 ? ['r', 'g', 'b'].map((c) => Calc.plane(pic, c)) : [pic.data] });
 function toCanvas(canvas, rgba, w, h) { canvas.width = w; canvas.height = h; canvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0); return canvas; }
@@ -6328,9 +6371,9 @@ const base64 = (bytes) => { let s = ''; const b = new Uint8Array(bytes); for (le
 const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 // Files are named after the gel: its title, or else the name of the photo.
 const safeName = (s) => s.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).trim();
-function fileName(what, ending) {
-  const g = S.gels[0], own = safeName(g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, '')));
-  return `${[own, S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
+function fileName(what, ending, of = null) { // of: the gel it is about, if the others are not in the file
+  const g = of ?? S.gels[0], own = safeName(g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, '')));
+  return `${[of && S.gels.length > 1 ? nameOf(of) : '', own, !of && S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
 }
 function projectText() {
   const used = S.gels.map((g) => { const p = photos.get(g.id); return { id: g.id, name: p.name, bytes: p.bytes ? base64(p.bytes) : null, example: p.example, more: p.more?.map((m) => ({ name: m.name, page: m.page, bytes: m.bytes ? base64(m.bytes) : null })) }; });
@@ -6728,7 +6771,7 @@ function setRole(g, l, role) {
 // Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
 const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder, !!l.ruled])}`, () => {
   const all = g.lanes.map((l) => Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
-  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder)).map((list, i) => [g.lanes[i].x, list]));
+  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y)).map((list, i) => [g.lanes[i].x, list]));
 });
 // An outer lane with a ruler in it: Trouble.bands trusts nothing there. The half away from the ruler still shows the clear bands. Not at the edge of the gel and not at the wells.
 function besideRuler(g, l, gap, strong) {
@@ -7481,7 +7524,7 @@ $('shiftUp').onclick = () => change(() => shift(gel(), 1));
 $('shiftDown').onclick = () => change(() => shift(gel(), -1));
 $('saveSizes').onclick = () => {
   const rows = sizeRows(gel());
-  download(fileName(t('sizesFile'), 'csv'), Kit.toCsv(rows, lang));
+  download(fileName(t('sizesFile'), 'csv', gel()), Kit.toCsv(rows, lang));
 };
 $('noteColour').onchange = () => change(() => { gel().noteColour = $('noteColour').value; });
 
