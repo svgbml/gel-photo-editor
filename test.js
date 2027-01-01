@@ -512,6 +512,12 @@ test('the order of the question: an invented 100 bp lane and an invented 1 kb la
   const sum = Order.like(lane('neb100')).reduce((a, b) => a + b, 0); close(sum, 1, 1e-9);
   assert.equal(Order.first([new Float64Array(1300), lane('neb1k')]), 'neb1k', 'the clearest lane decides'); assert.ok(Order.like(new Float64Array(1300)).every(Number.isFinite), 'an empty lane gives no error');
 });
+test('no ladder found: only a lane that looks like 100 bp or 1 kb very much is offered, and never an empty one or a sample', () => {
+  const n = 1300, draw = (list) => Float64Array.from({ length: n }, (_, i) => list.reduce((t, [y, h]) => t + h * Math.exp(-0.5 * (((i + 0.5) / n - y) / 0.004) ** 2), 0)), at = (s) => 0.15 + 0.9 / (1 + (s / 850) ** 0.8), { neb100 } = Ladders;
+  const ladder = draw(neb100.sizes.map((s) => [at(s), neb100.bright.includes(s) ? 1 : 0.4])), sample = draw([[0.5, 1]]), empty = new Float64Array(n);
+  assert.deepEqual(Order.lane([sample, empty, ladder, sample]), { i: 2, key: 'neb100', next: 'neb1k' });
+  assert.equal(Order.lane([sample, empty]), null); assert.equal(Order.lane([]), null);
+});
 test('two rows of wells: found where the wells come back halfway, and not from bands in the same lanes', () => {
   const W = 700, H = 900;
   const draw = (rows, dark = false) => {

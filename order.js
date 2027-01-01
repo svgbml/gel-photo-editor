@@ -24,6 +24,12 @@ const Order = {
     Order.dense.forEach(([many, out], d) => { const W = take(many * out), B = take(out); f = Array.from({ length: out }, (_, o) => { const t = f.reduce((s, a, i) => s + a * W[o * many + i], B[o]); return d ? t : Math.max(0, t); }); });
     const e = f.map((a) => Math.exp(a - Math.max(...f))), all = e[0] + e[1] + e[2]; return e.map((a) => a / all);
   },
+  // The lane that looks like one of these ladders most, only if the network finds that nearly certain: { i, key, next }, or null.
+  LIMIT: 0.95,
+  lane(profiles) {
+    const all = profiles.map((p, i) => ({ i, p: Order.like(p) })).sort((a, b) => a.p[2] - b.p[2]); if (!all.length || 1 - all[0].p[2] < Order.LIMIT) return null;
+    const { i, p } = all[0], k = p[0] >= p[1] ? 0 : 1; return { i, key: Order.keys[k], next: Order.keys[1 - k] };
+  },
   // The ladder that the clearest of these lanes looks like most.
   first: (profiles) => { const [a, b] = profiles.map(Order.like).sort((p, q) => Math.max(q[0], q[1]) - Math.max(p[0], p[1]))[0]; return Order.keys[a >= b ? 0 : 1]; },
 };
