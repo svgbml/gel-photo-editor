@@ -1184,3 +1184,7 @@ test('two lanes with the same bands: also a little higher or lower, but not with
   assert.ok(same(ys, ys)); assert.ok(same(ys, ys.map((y) => y + 0.03)), 'a slanted gel'); assert.ok(same(ys, [...ys.slice(0, 4), ...ys.slice(5)]), 'one band missing');
   assert.ok(!same(ys, ys.map((y) => 0.8 * y + 0.1)), 'another ladder'); assert.ok(!same(ys.slice(0, 5), ys.slice(0, 5)), 'too few bands'); assert.ok(!same(ys, Array.from({ length: 40 }, (_, i) => i / 40)), 'noise');
 });
+test('two rows without asking: a strong second row halfway, seen in two ways', () => {
+  const w = { two: 0.52, strong: 5, clear: false }, both = (more, y = 0.5, dark = false) => Wells.both({ ...w, ...more }, () => y, dark);
+  assert.ok(both({})); assert.ok(!both({ strong: 4 })); assert.ok(!both({ two: 0.42 }, 0.42)); assert.ok(!both({}, 0), 'only one of the two sees it'); assert.ok(!both({}, 0.4)); assert.ok(!both({}, 0.5, true)); assert.ok(both({ clear: true }, 0.5, true));
+});

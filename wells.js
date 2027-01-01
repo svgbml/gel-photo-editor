@@ -142,6 +142,8 @@ const Wells = {
   },
   // Where the second row starts, or 0. Faint wells need the bands (from: where those start again) to agree on the place.
   second(w, from) { if (w.two || !w.maybe) return w.two; const y = from(); return y && Math.abs(y - w.maybe) < 0.06 ? y : 0; },
+  // Two rows without asking: the second row is a strong row by itself, halfway down the gel, and the picture of the first wells comes back at the same place. With dark bands the row must be clear as well.
+  both(w, from, dark) { if (!w.two || w.strong < 4.4 || Math.abs(w.two - 0.53) >= 0.09 || dark && !w.clear) return false; const y = from(); return y > 0 && Math.abs(y - w.two) < 0.06; },
   HIGH: 0.3, // wells above this height of the frame lie at the top of the gel
   // Does the gel lie on its side? up: the row that find() gives upright; row(n): the same after a quarter turn to the right (1) or left (-1), only asked if it can matter; wide: width by height. 1: turn right, -1: turn left, 0: leave it.
   aside(wide, up, row) {
@@ -161,7 +163,7 @@ const Wells = {
     const { W, H, M } = Wells, own = (v, size) => v / size * (1 + 2 * M) - M, seen = Wells.look(pic, quad, dark && by === Wells), score = Wells.net(seen, by);
     const search = () => { const r = Wells.row(score), n = r.p ? Math.round((r.to - r.from) / r.p) + 1 : 0; return { ...r, n, score: n ? r.gain / (n * 0.6 * r.p) : 0 }; };
     const r = search(), sure = r.n > 3 && r.score >= by.sure;
-    let two = 0, maybe = 0, top = r.y, clear = false;
+    let two = 0, maybe = 0, strong = 0, top = r.y, clear = false;
     if (sure) { // the same comb again, well below or above the first row
       score.fill(-5, Math.max(0, r.y - 14) * W, (r.y + 15) * W);
       const q = search();
@@ -169,13 +171,13 @@ const Wells = {
         const low = own(Math.max(q.y, r.y), H);
         if (low < 1) maybe = low - 0.035; // below the frame lies the other half of a split gel
         if (q.score >= by.sure && q.n >= 0.7 * r.n && Math.abs(q.p / r.p - 1) < 0.05) {
-          top = Math.min(q.y, r.y);
+          top = Math.min(q.y, r.y); strong = q.score;
           clear = q.score >= Wells.split * r.score && own(top, H) <= Wells.HIGH - 0.1 && Math.abs(maybe - 0.53) < 0.09 && Wells.darker(seen, q.y > r.y ? q : r);
           if (q.score >= Wells.again * r.score) two = maybe;
         }
       }
     }
-    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, clear, top: own(top, H) });
+    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, strong, clear, top: own(top, H) });
   },
 };
 globalThis.Wells = Wells;
