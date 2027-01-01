@@ -53,7 +53,7 @@ function resultPanel(g) {
   $('saveResults').disabled = !resultLanes(g).length;
 }
 function saveResults() {
-  download(fileName(t('resultsFile'), 'csv'), Kit.toCsv(resultRows(gel()), lang));
+  download(fileName(t('resultsFile'), 'csv', gel()), Kit.toCsv(resultRows(gel()), lang));
 }
 
 // ---------- measure all bands ----------
@@ -136,11 +136,11 @@ for (const [id, what] of [['aimTop', 'top'], ['aimFront', 'front']]) $(id).oncli
 $('aimClear').onclick = () => change(() => { gel().top = gel().front = null; });
 $('curveLane').onchange = () => { curveAt = Number($('curveLane').value); curvePanel(gel()); };
 for (const id of ['fitFrom', 'fitTo']) $(id).onchange = () => change(() => { const g = gel(), v = Number($(id).value), all = curveOf(g).points.map((p) => p.size); g[id] = v === (id === 'fitFrom' ? Math.max(...all) : Math.min(...all)) ? 0 : v; });
-$('curveSvg').onclick = () => download(fileName(t('curveFile'), 'svg'), curveSvg(gel()).svg, 'image/svg+xml');
-$('curvePng').onclick = async () => { const f = curveSvg(gel()), k = S.fig.dpi / 25.4; download(fileName(t('curveFile'), 'png'), await pngOf(await raster(f.svg, Math.round(f.w * k), Math.round(f.h * k))), 'image/png'); };
+$('curveSvg').onclick = () => download(fileName(t('curveFile'), 'svg', gel()), curveSvg(gel()).svg, 'image/svg+xml');
+$('curvePng').onclick = async () => { const f = curveSvg(gel()), k = S.fig.dpi / 25.4; download(fileName(t('curveFile'), 'png', gel()), await pngOf(await raster(f.svg, Math.round(f.w * k), Math.round(f.h * k))), 'image/png'); };
 $('curveCsv').onclick = () => {
   const g = gel(), c = curveOf(g), kind = baseUnit(g), x = hasRf(g) ? 'Rf' : t('curvePlace'), r = (v, n) => Math.round(v * 10 ** n) / 10 ** n;
-  download(fileName(t('curveFile'), 'csv'), Kit.toCsv([[t('colLane'), x, `${t('colSize')} (${kind})`, 'log10', t('curveUsed'), `${t('curveSize')} (${kind})`],
+  download(fileName(t('curveFile'), 'csv', gel()), Kit.toCsv([[t('colLane'), x, `${t('colSize')} (${kind})`, 'log10', t('curveUsed'), `${t('curveSize')} (${kind})`],
     ...c.points.map((p) => [`${numberOf(g, c.lane)} · ${ladderName(g, c.lane)}`, r(p.x, 4), p.size, r(Math.log10(p.size), 4), t(p.used ? 'yes' : 'no'), Calc.round(c.line.size(p.x))]),
     ...c.samples.map((s) => { const inside = s.x >= c.line.from && s.x <= c.line.to; return [`${s.n} · ${s.name}`, r(s.x, 4), '', '', '', inside ? Calc.round(c.line.size(s.x)) : t('outside')]; }),
     [], ...(c.line.curved ? [[t('curveEquation')]] : [[t('curveSlope'), r(c.line.slope, 4)], [t('curveStart'), r(c.line.start, 4)]]), ['R²', r(c.line.r2, 5)]], lang));

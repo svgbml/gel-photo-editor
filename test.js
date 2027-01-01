@@ -874,6 +874,11 @@ test('an enlarged area is as much larger in width as in height, and the factor s
 test('a sign that XML forbids is left out of the drawing, or no picture could be made of it', () => {
   const f = Figure.build([small({ title: 'a\u000bb\u0002 <c>\uffff' })], plainOpt, wide); assert.match(f.svg, />ab &lt;c&gt;</); assert.doesNotMatch(f.svg, /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/);
 });
+test('a file about one of the gels is named after that gel', () => {
+  const S = { gels: [{ id: 1, name: 'x.tif', title: 'Eerste' }, { id: 2, name: 'blot.tif', title: '' }] }, source = read('app.js').match(/function fileName\([^]*?\n}/)[0];
+  const fileName = new Function('S', 'photos', 'safeName', 'nameOf', `${source}; return fileName;`)(S, new Map(S.gels.map((g) => [g.id, {}])), (s) => s, (g) => 'AB'[g.id - 1]);
+  assert.equal(fileName('figuur', 'png'), 'Eerste +1 figuur.png'); assert.equal(fileName('maten', 'csv', S.gels[1]), 'B blot maten.csv'); S.gels.pop(); assert.equal(fileName('maten', 'csv', S.gels[0]), 'Eerste maten.csv');
+});
 test('Word and PowerPoint files hold the texts, with special characters made safe', () => {
   const read = (b) => new TextDecoder().decode(b);
   const word = read(Office.docx([{ heading: 'A & B' }, { text: '*lacZ* <1>\nx' }, { rows: [['a', 'b'], ['1', '2']] }]));
