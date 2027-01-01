@@ -708,6 +708,12 @@ test('a very thick band is seen as well, a smear and a broad front are not', () 
   assert.equal(look(0.5).length, 1); close(look(0.5)[0].y, 0.45, 0.01); assert.equal(look(0.1).length, 0, 'the front goes on between the lanes'); assert.equal(look(0.7).length, 0, 'a smear is longer');
   const p = Calc.profile(base, false, [0.4, 0.6]); assert.equal(Calc.broad(base, false, xs, 0.5, 0.2, p, 0.3, [{ y: 0.25 }, { y: 0.44 }]).length, 0, 'there is a mark on it already');
 });
+test('a line or frame over the photo is no band, bands of lanes that touch are', () => {
+  const w = 600, h = 1000, xs = [0.1, 0.3, 0.5, 0.7, 0.9], grey = new Float32Array(w * h).fill(0.8);
+  for (let i = 0; i < w; i++) { const off = Math.min(...xs.map((x) => Math.abs((i + 0.5) / w - x))); for (let y = 0; y < h; y++) grey[y * w + i] -= 0.4 * Math.exp(-(((y - 400) / 7) ** 2)) * (1 - 0.22 * (off / 0.1) ** 4) + 0.4 * Math.exp(-(((y - 600) / 7) ** 2)) * (off < 0.07 ? 1 : 0) + (Math.abs(y - 800) < 3 ? 0.5 : 0); }
+  const base = { w, h, grey }, line = (y, x = 0.5) => Calc.drawn(base, true, xs, x, y);
+  assert.ok(Calc.across(base, true, xs, 0.5, 0.4) > 0.7, 'the lanes touch'); assert.ok(!line(0.4)); assert.ok(!line(0.6)); for (const x of xs) assert.ok(line(0.8, x), `lane ${x}`);
+});
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
   put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain
