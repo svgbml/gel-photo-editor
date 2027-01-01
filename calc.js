@@ -10,6 +10,7 @@ const K = {
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
+  front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
@@ -39,7 +40,14 @@ const Calc = {
     const out = new Float32Array(src.length), k = 1 / (hi - lo);
     for (let i = 0; i < out.length; i++) out[i] = (src[i] - lo) * k;
     if (float) for (let i = 0; i < out.length; i++) if (!Number.isFinite(src[i])) out[i] = src[i] === Infinity ? 1 : 0; // a TIFF with fractions can have pixels without a value
-    return { w, h, ch, data: out, lo, hi, bits, top: float ? null : 2 ** bits - 1 };
+    const top = float ? null : 2 ** bits - 1;
+    return { w, h, ch, data: out, lo, hi, bits, top, ends: bits === 8 && !float ? [true, true] : [lo === 0 || Calc.cutOff(src, lo, 1), hi >= top * 0.996 && top !== null || Calc.cutOff(src, hi, -1)] };
+  },
+  // Is the last value of a photo a limit that light was cut off at? Then far more pixels have it than the value next to it. A camera with 12 bits stops at 4095, also in a file with room for 65535.
+  cutOff(src, end, way) {
+    let next = way * Infinity, n = 0, m = 0;
+    for (const v of src) if (v === end) n++; else if (way * v < way * next) { next = v; m = 1; } else if (v === next) m++;
+    return n >= 20 && n > 3 * m;
   },
 
   // ---------- turning, straightening and cutting ----------
@@ -378,9 +386,11 @@ const Calc = {
     return { black: lo / n, white: hi / n };
   },
   // Pixels that were already at the end of the scale in the photo: there the difference between strong bands is gone.
-  overexposed(pic, tone) {
+  // ends: whether the lowest and the highest value of the photo are the end of the scale; in a 16-bit photo they often are not.
+  overexposed(pic, tone, ends = [true, true]) {
     const p = Calc.plane(pic, tone.channel === 'colour' ? 'grey' : tone.channel), out = new Uint8Array(p.length);
     let n = 0;
+    if (!ends[tone.dark ? 0 : 1]) return { mask: out, share: 0 };
     for (let i = 0; i < p.length; i++) if (tone.dark ? p[i] <= 0.004 : p[i] >= 0.996) { out[i] = 1; n++; }
     return { mask: out, share: n / p.length };
   },
@@ -746,6 +756,27 @@ const Calc = {
     const noise = Calc.at(Calc.sort(d.map(Math.abs)), 0.5) || 1e-9, half = (p, way) => { const y = Math.floor(p.y * h); let i = y; while (i > 0 && i < h - 1 && d[i] > d[y] - p.rise / 2) i += way; return Math.abs(i - y); };
     return found.filter((p) => p.rise > floor).map((p) => ({ ...p, clear: p.rise / noise, get thick() { return (half(p, -1) + half(p, 1)) / h; } })); // clear: times the noise of this lane, thick: height of the band at half its rise
   },
+  // The area of the band at y above a straight line between its two feet. The feet lie at 2.6 times the half width, so a wide band counts as fully as a narrow one; never past the lowest point towards another band.
+  area(profile, y, others = []) {
+    const h = profile.length, s = Calc.smooth(Calc.smooth(profile, h / 500), h / 500), near = Math.max(1, Math.round(h * 0.01)); let c = Calc.clamp(Math.floor(y * h), 0, h - 1);
+    for (let n = 0; n < near; n++) { const up = [c - 1, c + 1].filter((i) => s[i] > s[c]).sort((i, k) => s[k] - s[i])[0]; if (up === undefined) break; c = up; } // to the top of this band, not onto a stronger one beside it
+    const deep = (way) => { let m = s[c]; for (let i = c; i >= 0 && i < h && s[i] <= s[c] + 1e-6; i += way) m = Math.min(m, s[i]); return m; }; // the top of an overexposed band is flat
+    const half = (s[c] + Math.max(deep(-1), deep(1))) / 2, foot = (way) => {
+      const other = others.map((v) => Math.floor(v * h)).filter((v) => (v - c) * way > near).sort((a, b) => (a - b) * way)[0], stop = other ?? (way < 0 ? 0 : h - 1); let low = c, i = c;
+      for (let k = c; k !== stop + way; k += way) if (s[k] < s[low]) low = k;
+      while (i !== stop && s[i] > half) i += way;
+      const to = c + way * Math.max(3, Math.ceil(Math.abs(i - c) * 2.6));
+      return other !== undefined && (to - low) * way > 0 ? low : Calc.clamp(to, 0, h - 1);
+    }, a = foot(-1), b = foot(1);
+    let sum = 0; for (let i = a; i <= b; i++) sum += profile[i] - (s[a] + (s[b] - s[a]) * (i - a) / (b - a || 1));
+    return { sum: Math.max(0, sum), a, b };
+  },
+  // Share of the pixels of a band, from row a to b in the middle of the lane, that are at the end of the scale.
+  atEnd(mask, w, [l, r], a, b) {
+    const m = (l + r) / 2, k = (r - l) * 0.3, x0 = Calc.clamp(Math.floor((m - k) * w), 0, w - 1), x1 = Calc.clamp(Math.ceil((m + k) * w), x0 + 1, w); let n = 0;
+    for (let y = a; y <= b; y++) for (let x = x0; x < x1; x++) n += mask[y * w + x];
+    return n / ((b - a + 1) * (x1 - x0));
+  },
   rise(s, y) { // how deep it goes down on both sides before something higher comes
     let l = s[y], r = s[y];
     for (let i = y; i >= 0 && s[i] <= s[y]; i--) l = Math.min(l, s[i]);
@@ -788,6 +819,13 @@ const Calc = {
     };
     const all = places.map(band), free = places.map((y, i) => y > all[i][0] && y < all[i][1] && all.every(([a, b], k) => k === i || (places[k] <= all[i][0] || places[k] >= all[i][1]) && (b <= all[i][0] || a >= all[i][1]))); // no other band in it
     return places.map((y, i) => (free[i] ? (all[i][0] + all[i][1]) / 2 : y));
+  },
+  // How much of a peak at height y goes on between the lanes, on the side where it is least: about 0 for a band, about 1 for the dye front or a line over the gel.
+  across(base, dark, xs, x, y) {
+    const order = [...xs].sort((p, q) => p - q), gap = order.length > 1 ? Calc.at(Calc.sort(order.slice(1).map((v, i) => v - order[i])), 0.5) : 0.2, [a, b] = Calc.borders(xs, x);
+    const strip = (m, r) => { const s = Calc.profile(base, dark, [Math.max(0, m - r / 0.6), Math.min(1, m + r / 0.6)]); return Calc.smooth(Calc.smooth(s, s.length / 1000), s.length / 1000); };
+    const lift = (s, near) => { const h = s.length, at = Math.round(y * h - 0.5), n = Math.max(1, Math.round(h * near)), far = Math.round(h * 0.08); let t = Calc.clamp(at - n, 0, h - 1); for (let i = t; i <= Math.min(h - 1, at + n); i++) if (s[i] > s[t]) t = i; return s[t] - Math.max(Math.min(...s.subarray(Math.max(0, t - far), t + 1)), Math.min(...s.subarray(t, t + far + 1))); };
+    return Math.min(...[a, b].map((m) => lift(strip(m, gap * 0.04), 0.01))) / Math.max(lift(strip((a + b) / 2, gap * 0.1), 0.004), 1e-6);
   },
   // A very strong band has a flat top, and then fine() sees its two edges. Edges without a dip between them become one band again. bands: from top to bottom.
   whole(profile, bands) {

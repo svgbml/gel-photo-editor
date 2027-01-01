@@ -871,6 +871,14 @@ test('an enlarged area is as much larger in width as in height, and the factor s
   const f = Figure.build([small({ notes: [{ kind: 'zoom', x: 0.4, y: 0.4, x2: 0.6, y2: 0.5, text: '' }] })], plainOpt, wide), z = f.svg.match(/class="zoom" x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)" viewBox="\S+ \S+ (\S+) (\S+)"/).slice(1).map(Number);
   assert.ok(Math.abs(z[0] / z[2] - z[1] / z[3]) < 1e-3 * z[0] / z[2] + 1e-3); assert.equal(f.info[0].big.length, 1); assert.match(f.svg, new RegExp(`>${f.info[0].big[0].toFixed(1).replace(/\.0$/, '')}×<`));
 });
+test('a sign that XML forbids is left out of the drawing, or no picture could be made of it', () => {
+  const f = Figure.build([small({ title: 'a\u000bb\u0002 <c>\uffff' })], plainOpt, wide); assert.match(f.svg, />ab &lt;c&gt;</); assert.doesNotMatch(f.svg, /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/);
+});
+test('a file about one of the gels is named after that gel', () => {
+  const S = { gels: [{ id: 1, name: 'x.tif', title: 'Eerste' }, { id: 2, name: 'blot.tif', title: '' }] }, source = read('app.js').match(/function fileName\([^]*?\n}/)[0];
+  const fileName = new Function('S', 'photos', 'safeName', 'nameOf', `${source}; return fileName;`)(S, new Map(S.gels.map((g) => [g.id, {}])), (s) => s, (g) => 'AB'[g.id - 1]);
+  assert.equal(fileName('figuur', 'png'), 'Eerste +1 figuur.png'); assert.equal(fileName('maten', 'csv', S.gels[1]), 'B blot maten.csv'); S.gels.pop(); assert.equal(fileName('maten', 'csv', S.gels[0]), 'Eerste maten.csv');
+});
 test('Word and PowerPoint files hold the texts, with special characters made safe', () => {
   const read = (b) => new TextDecoder().decode(b);
   const word = read(Office.docx([{ heading: 'A & B' }, { text: '*lacZ* <1>\nx' }, { rows: [['a', 'b'], ['1', '2']] }]));
@@ -1074,6 +1082,31 @@ test('two sizes that the user points out are enough for the others', () => {
     assert.ok(right > all * 0.99 && wrong < all * 0.002, `${name}: ${right} right and ${wrong} wrong of ${all}`);
   }
 });
+test('a band low in the gel that most lanes share stays, the dye front goes', () => {
+  const w = 500, h = 600, xs = [0.1, 0.3, 0.5, 0.7, 0.9], px = new Float32Array(w * h).fill(0.1), line = (y, x0, x1, v) => { for (let j = y - 5; j <= y + 5; j++) for (let i = Math.round(x0 * w); i < x1 * w; i++) px[j * w + i] += v; };
+  for (const x of xs) { line(180, x - 0.06, x + 0.06, 0.5); line(480, x - 0.06, x + 0.06, 0.4); } line(540, 0, 1, 0.3);
+  const base = Calc.base({ w, h, ch: 1, data: px }, { channel: 'grey', dark: false, light: false }), lanes = xs.map((x) => Calc.fine(Calc.profile(base, false, [x - 0.06, x + 0.06]))), across = (i, p) => Calc.across(base, false, xs, xs[i], p.y), near = (l, y) => l.some((p) => Math.abs(p.y - y) < 0.01);
+  assert.ok(across(2, { y: 0.801 }) < 0.1 && across(2, { y: 0.901 }) > 0.8, `${across(2, { y: 0.801 })} ${across(2, { y: 0.901 })}`);
+  for (const l of Trouble.bands(lanes, true, [], across)) { assert.ok(near(l, 0.3) && near(l, 0.8), 'both bands'); assert.ok(!near(l, 0.9), 'not the dye front'); assert.deepEqual(l.map((p) => !!p.shared), l.map((p) => Math.abs(p.y - 0.8) < 0.01), 'the low band is no measure for the others'); }
+  assert.ok(!near(Trouble.bands(lanes, true)[2], 0.8), 'without that look the band went too');
+});
 test('every source file can be read by the browser', () => { // app.js and the other files of the page are not loaded by this test, so a leftover of a merge would go unseen
   for (const f of require('node:fs').readdirSync(__dirname).filter((n) => n.endsWith('.js'))) assert.doesNotThrow(() => new (require('node:vm').Script)(`(function(){${require('node:fs').readFileSync(`${__dirname}/${f}`, 'utf8')}\n})`), f);
+});
+test('28S against 18S: a wide band counts as fully as a narrow one, and a band that is cut off says so', () => {
+  const body = read('study.js').match(/^function rnaRatio[\s\S]*?^}/m)[0], w = 300, h = 1000, y = [0.4, 0.6], lane = { x: 0.5, marks: [{ y: y[0], form: '28S' }, { y: y[1], form: '18S' }] };
+  const ratio = (wide, gain = 1) => { // 28S holds 1.5 times as much as 18S
+    const data = Float32Array.from({ length: w * h }, (_, i) => { const v = (Math.floor(i / w) + 0.5) / h; return Math.min(1, gain * (0.05 + 0.3 * 1.5 * 0.007 / wide[0] * Math.exp(-(((v - y[0]) / wide[0]) ** 2) / 2) + 0.3 * 0.007 / wide[1] * Math.exp(-(((v - y[1]) / wide[1]) ** 2) / 2))); });
+    const tone = { channel: 'grey', dark: false }, base = Calc.base({ w, h, ch: 1, data }, tone), over = Calc.overexposed({ w, h, ch: 1, data }, tone), make = new Function('profileOf', 'overOf', 'baseOf', `${body}; return rnaRatio`);
+    return make((g, l) => Calc.profile(base, false, Calc.borders([0.5], l.x)), () => over, () => base)({ lanes: [lane] }, lane);
+  };
+  for (const wide of [[0.007, 0.007], [0.014, 0.007], [0.007, 0.014], [0.018, 0.018]]) { const v = ratio(wide); close(v.r, 1.5, 0.05, wide.join()); assert.equal(v.over, 0); }
+  assert.ok(ratio([0.007, 0.007], 4).over > 0.05);
+});
+test('overexposed: in a 16-bit photo only if the light really was cut off', () => {
+  const pic = (f) => Calc.picture({ w: 200, h: 200, channels: 1, bits: 16, float: false, data: Uint16Array.from({ length: 40000 }, (_, i) => f(i)) }), tone = { channel: 'grey', dark: false }, share = (p, dark = false) => Calc.overexposed(p, { ...tone, dark }, p.ends).share;
+  const light = (top) => (i) => Math.min(top, 300 + (i % 200 < 40 ? 4700 + (i * 7919) % 97 / 8 : (i * 31) % 50)); // broad bands of about 5000
+  assert.equal(share(pic(light(65535))), 0, 'bands far below the end'); assert.ok(share(pic(light(4095))) > 0.15, 'a camera with 12 bits'); assert.equal(share(pic((i) => 6000 - light(65535)(i)), true), 0, 'dark bands above 0');
+  const shot = (top) => { const p = pic(light(top)); return Sources.exposure(p.data, false, p.ends, (p.hi - p.lo) / p.top); };
+  assert.equal(shot(65535).full, 0); assert.ok(shot(4095).full > 0.15); assert.equal(Sources.bestExposure([shot(4095), shot(65535)], 0.0005), 1);
 });

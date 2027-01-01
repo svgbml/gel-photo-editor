@@ -48,7 +48,7 @@ const flatKey = (g, most) => `${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.t
 const flatOf = (g, most = PREVIEW) => kept('flat ' + flatKey(g, most), () => Calc.cut(viewOf(g), g.quad, most));
 const toneKey = ({ channel, flat, dark }) => `${channel} ${flat} ${dark}`;
 const baseOf = (g, most = PREVIEW) => kept(`base ${toneKey(g.tone)} ${flatKey(g, most)}`, () => Calc.base(flatOf(g, most), g.tone));
-const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone));
+const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone, picOf(g).ends));
 const PLAIN = { black: 0, white: 1, gamma: 1, invert: false };
 const planesOf = (pic) => ({ w: pic.w, h: pic.h, planes: pic.ch === 3 ? ['r', 'g', 'b'].map((c) => Calc.plane(pic, c)) : [pic.data] });
 function toCanvas(canvas, rgba, w, h) { canvas.width = w; canvas.height = h; canvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0); return canvas; }
@@ -210,9 +210,9 @@ const base64 = (bytes) => { let s = ''; const b = new Uint8Array(bytes); for (le
 const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 // Files are named after the gel: its title, or else the name of the photo.
 const safeName = (s) => s.replace(/[^\p{L}\p{N} ._-]+/gu, ' ').replace(/\s+/g, ' ').replace(/^[ .]+|[ .]+$/g, '').slice(0, 60).trim();
-function fileName(what, ending) {
-  const g = S.gels[0], own = safeName(g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, '')));
-  return `${[own, S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
+function fileName(what, ending, of = null) { // of: the gel it is about, if the others are not in the file
+  const g = of ?? S.gels[0], own = safeName(g.title || (photos.get(g.id).example ? '' : g.name.replace(/\.[a-z]{2,5}$/i, '')));
+  return `${[of && S.gels.length > 1 ? nameOf(of) : '', own, !of && S.gels.length > 1 && own ? `+${S.gels.length - 1}` : '', what].filter(Boolean).join(' ')}.${ending}`;
 }
 function projectText() {
   const used = S.gels.map((g) => { const p = photos.get(g.id); return { id: g.id, name: p.name, bytes: p.bytes ? base64(p.bytes) : null, example: p.example, more: p.more?.map((m) => ({ name: m.name, page: m.page, bytes: m.bytes ? base64(m.bytes) : null })) }; });
@@ -610,7 +610,7 @@ function setRole(g, l, role) {
 // Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
 const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder, !!l.ruled])}`, () => {
   const all = g.lanes.map((l) => Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
-  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder)).map((list, i) => [g.lanes[i].x, list]));
+  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y)).map((list, i) => [g.lanes[i].x, list]));
 });
 // An outer lane with a ruler in it: Trouble.bands trusts nothing there. The half away from the ruler still shows the clear bands. Not at the edge of the gel and not at the wells.
 function besideRuler(g, l, gap, strong) {
@@ -621,7 +621,7 @@ function besideRuler(g, l, gap, strong) {
 }
 // weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel (protein: down to 5% in any case). For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
 function bandsIn(g, l, weak = false) {
-  const all = peaksOf(g), usual = weak ? Calc.at(Calc.sort([...all.values()].flat().map((p) => p.rise)), 0.5) : 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
+  const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
@@ -1363,7 +1363,7 @@ $('shiftUp').onclick = () => change(() => shift(gel(), 1));
 $('shiftDown').onclick = () => change(() => shift(gel(), -1));
 $('saveSizes').onclick = () => {
   const rows = sizeRows(gel());
-  download(fileName(t('sizesFile'), 'csv'), Kit.toCsv(rows, lang));
+  download(fileName(t('sizesFile'), 'csv', gel()), Kit.toCsv(rows, lang));
 };
 $('noteColour').onchange = () => change(() => { gel().noteColour = $('noteColour').value; });
 

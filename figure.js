@@ -25,7 +25,8 @@ const Figure = {
     if (parts.every((p) => !p.kind)) return Figure.esc(s);
     return parts.map((p) => { const to = p.kind === 'up' ? -0.32 * f : p.kind === 'down' ? 0.16 * f : 0, dy = to - at; at = to; return `<tspan${dy ? ` dy="${dy.toFixed(3)}"` : ''}${p.kind === 'i' ? ' font-style="italic"' : ''}${to ? ` font-size="${(f * 0.7).toFixed(3)}"` : ''}>${Figure.esc(p.text)}</tspan>`; }).join('');
   },
-  esc: (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
+  // Signs that XML forbids, such as the line break that Word pastes, would make the whole drawing unreadable.
+  esc: (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]),
   // Labels that would overlap move apart, together as little as possible; the line to the band stays at the band.
   spread(ys, least, from, to) {
     const groups = [];

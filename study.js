@@ -66,17 +66,18 @@ $('forms').onclick = () => {
   } });
   say(n ? 'formsDone' : 'formsNone', { n });
 };
-// How strong 28S is against 18S, from the area of both bands above the light around them.
+// How strong 28S is against 18S, from the area of both bands above the light around them. over: a band is cut off at the end of the scale, so the ratio would be wrong.
 function rnaRatio(g, l) {
-  const p = profileOf(g, l), h = p.length, area = (y) => { const c = Math.round(y * h), r = Math.max(2, Math.round(h * 0.02)), a = Math.max(0, c - r), b = Math.min(h - 1, c + r); let s = 0; for (let i = a; i <= b; i++) s += p[i] - (p[a] + (p[b] - p[a]) * (i - a) / (b - a)); return Math.max(0, s); }, at = (f) => l.marks.find((m) => m.form === f);
-  return at('28S') && at('18S') && area(at('18S').y) > 0 ? area(at('28S').y) / area(at('18S').y) : null;
+  const at = (f) => l.marks.find((m) => m.form === f)?.y, y = [at('28S'), at('18S')]; if (y.includes(undefined)) return null;
+  const p = profileOf(g, l), [big, small] = y.map((v, i) => Calc.area(p, v, [y[1 - i]])), across = Calc.borders(g.lanes.map((k) => k.x), l.x), { mask } = overOf(g);
+  return small.sum > 0 ? { r: big.sum / small.sum, over: Math.max(...[big, small].map((v) => Calc.atEnd(mask, baseOf(g).w, across, v.a, v.b))) } : null;
 }
 // Extra remarks for the list of app.js.
 const hintsOf = (g) => { const p = shotOf(g); return p.hints ??= Sources.hints(p.name, p.bytes ?? null); }; // what is known about the quality of the file
 function moreRemarks(g, shown, add) {
   for (const [key, v] of hintsOf(g)) add(key, v, 'copy');
   heteroRemarks(g, shown, add);
-  if (isRna(g)) for (const l of shown) { const r = rnaRatio(g, l); if (r !== null && r < 1) add('rnaRatio', { n: numberOf(g, l), r: num(r, 1) }, 'rna'); }
+  if (isRna(g)) for (const l of shown) { const v = rnaRatio(g, l); if (v?.over > 0.05) add('rnaOver', { n: numberOf(g, l) }, 'over'); else if (v && v.r < 1) add('rnaRatio', { n: numberOf(g, l), r: num(v.r, 1) }, 'rna'); } // on invented gels the ratio was more than 10% off from 19% of the band cut off
   if (g.kind === 'dna' && !g.tone.dark && !['southern', 'northern', 'dnapage'].includes(g.type) && laddersOf(g).length) for (const y of shadowsOf(g)) {
     const s = sizeAtOf(g, 0.5, y); if (!s || s.limit) continue;
     const dye = s.size > 150 && s.size < 500 ? 'bpb' : s.size > 2500 && s.size < 6000 ? 'xc' : ''; if (dye) add('dye', { n: '', size: `${show(g, Calc.round(s.size))} ${g.unit}`, dye: t('dye_' + dye) }, 'dye');
@@ -233,10 +234,11 @@ function sumRows(g) {
 for (const d of document.querySelectorAll('#panel [data-step=compare] details')) d.addEventListener('toggle', () => { if (d.open && gel() && step === 'compare') comparePanel(gel()); });
 for (const id of ['scope', 'room', 'virtualText']) $(id).onchange = () => comparePanel(gel());
 $('plasmid').onchange = () => change(() => { const v = Kit.number($('plasmid').value); gel().plasmid = v > 0 ? v : 0; });
-const savePng = async (d, name) => { if (!d) return; const k = S.fig.dpi / 25.4; download(fileName(name, 'png'), await pngOf(await raster(d.svg, Math.round(d.w * k), Math.round(d.h * k))), 'image/png'); };
-for (const [id, make, name] of [['profile', () => profileSvg(gel()), 'profileFile'], ['tree', treeSvg, 'treeFile'], ['virtual', () => virtualSvg(gel()), 'virtualFile']]) { $(id + 'Png').onclick = () => savePng(make(), t(name)); $(id + 'Svg').onclick = () => { const d = make(); if (d) download(fileName(t(name), 'svg'), d.svg, 'image/svg+xml'); }; }
-$('profileCsv').onclick = () => { const g = gel(), d = profileSvg(g); if (d) download(fileName(t('profileFile'), 'csv'), Kit.toCsv([[t('heightPercent'), `${t('colSize')} (${baseUnit(g)})`, ...d.lanes.map((l) => `${numberOf(g, l)} ${plainOf(g, l)}`)], ...Array.from(d.ps[0], (_, i) => { const y = (i + 0.5) / d.ps[0].length, s = sizeAtOf(g, d.lanes[0].x, y); return [Math.round(y * 1e4) / 100, s && !s.limit ? Calc.round(s.size) : '', ...d.ps.map((p) => Math.round(p[i] * 1e5) / 1e5)]; })], lang)); };
-$('classesCsv').onclick = () => download(fileName(t('classFile'), 'csv'), Kit.toCsv(classRows(), lang));
-$('treeCsv').onclick = () => { const d = treeSvg(); if (d) download(fileName(t('treeFile'), 'csv'), Kit.toCsv(alikeRows(d, true), lang)); };
+const savePng = async (d, name, of = null) => { if (!d) return; const k = S.fig.dpi / 25.4; download(fileName(name, 'png', of), await pngOf(await raster(d.svg, Math.round(d.w * k), Math.round(d.h * k))), 'image/png'); };
+const scopeGel = () => ($('scope').value === 'all' ? null : gel());
+for (const [id, make, name, of] of [['profile', () => profileSvg(gel()), 'profileFile', () => gel()], ['tree', treeSvg, 'treeFile', scopeGel], ['virtual', () => virtualSvg(gel()), 'virtualFile', () => gel()]]) { $(id + 'Png').onclick = () => savePng(make(), t(name), of()); $(id + 'Svg').onclick = () => { const d = make(); if (d) download(fileName(t(name), 'svg', of()), d.svg, 'image/svg+xml'); }; }
+$('profileCsv').onclick = () => { const g = gel(), d = profileSvg(g); if (d) download(fileName(t('profileFile'), 'csv', g), Kit.toCsv([[t('heightPercent'), `${t('colSize')} (${baseUnit(g)})`, ...d.lanes.map((l) => `${numberOf(g, l)} ${plainOf(g, l)}`)], ...Array.from(d.ps[0], (_, i) => { const y = (i + 0.5) / d.ps[0].length, s = sizeAtOf(g, d.lanes[0].x, y); return [Math.round(y * 1e4) / 100, s && !s.limit ? Calc.round(s.size) : '', ...d.ps.map((p) => Math.round(p[i] * 1e5) / 1e5)]; })], lang)); };
+$('classesCsv').onclick = () => download(fileName(t('classFile'), 'csv', scopeGel()), Kit.toCsv(classRows(), lang));
+$('treeCsv').onclick = () => { const d = treeSvg(); if (d) download(fileName(t('treeFile'), 'csv', scopeGel()), Kit.toCsv(alikeRows(d, true), lang)); };
 $('averageCsv').onclick = () => download(fileName(t('meanFile'), 'csv'), Kit.toCsv(meanRows(averages(), true), lang));
 $('besidePng').onclick = () => { const c = besideCanvas(); if (c) download(fileName(t('besideFile'), 'png'), Calc.pngWithDpi(fromBase64(c.toDataURL('image/png').split(',')[1]), 300), 'image/png'); };
