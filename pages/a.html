@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.25',      // the release gets the same number, with a v in front
+  version: '1.15.26',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -2726,7 +2726,8 @@ const Trouble = {
     const clear = all.map((l) => l.filter((p) => p.rise > Math.max(...l.map((q) => q.rise)) / 3)); // ripples do not count
     const ruler = (l) => l.some((p) => l.some((q) => { const d = q.y - p.y; return d > 0.05 && l.filter((a) => l.some((b) => Math.abs(b.y - a.y - d) < d * 0.12)).length >= 5; }));
     const front = (y) => protein && y > 0.7 && clear.filter((l) => l.some((p) => Math.abs(p.y - y) < 0.02)).length >= all.length * 0.5;
-    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.flatMap((p) => (!front(p.y) ? [p] : !ladder[i] && across(i, p) < Calc.K.front ? [{ ...p, shared: true }] : []))));
+    const out = all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.flatMap((p) => (!front(p.y) ? [p] : !ladder[i] && across(i, p) < Calc.K.front ? [{ ...p, shared: true }] : []))));
+    return Object.assign(out, { low: Calc.at(Calc.sort(all.flatMap((l) => Math.max(0, ...l.filter((p) => front(p.y)).map((p) => p.rise)) || [])), 0.5) || 0 }); // low: how strong that front or shared band is in the middle lane
   },
   // The names of what stands out, most telling first.
   name(m, dna = true) {
@@ -4638,7 +4639,7 @@ function comparePanel(g) {
 }
 function classRows(short) { const list = compared(), c = Read.classes(list.map((k) => k.sizes), room()); return list.length && c.length ? [[`${t('colSize')} (${gel().unit})`, ...list.map((k) => (short ? k.n : k.name)), t('inLanes')], ...c.map((r) => [short ? show(gel(), Calc.round(r.size)) : Calc.round(r.size) / (gel().unit === 'kb' ? 1000 : 1), ...r.has.map((v) => (short ? (v ? '1' : '0') : Number(v))), short ? String(r.has.filter(Boolean).length) : r.has.filter(Boolean).length])] : []; }
 function alikeRows({ list, like, order }, exact) { return [['', ...order.map((i) => list[i].n)], ...order.map((i) => [exact ? list[i].name : list[i].n, ...order.map((j) => { const v = like(i, j); return v === null ? '–' : exact ? Math.round(v * 1000) / 10 : num(v * 100, 0); })])]; }
-function meanRows(rows, exact) { const v = (x) => (x === null ? '–' : exact ? Math.round(x * 10) / 10 : show(gel(), x)); return [[t('laneName', { n: '' }).trim(), t('meanEach'), t('meanMean'), t('meanSd'), t('meanN')], ...rows.map((r) => [r.name, r.each.map((x, i) => `${r.list[i].n || ''}${r.list[i].n ? ': ' : ''}${v(x)}`).join('; '), v(r.mean), v(r.sd), exact ? r.gels : String(r.gels)])]; }
+function meanRows(rows, exact) { const v = (x) => (x === null ? '–' : exact ? Math.round(x * 10) / 10 : show(gel(), x)); return [[t('laneName', { n: '' }).trim(), t('meanEach'), t('meanMean'), t('meanSd'), t('meanN')], ...rows.map((r) => [r.name, r.each.map((x, i) => `${r.list[i].n || ''}${r.list[i].n ? ': ' : ''}${exact && x !== null ? num(x, 1) : v(x)}`).join('; '), v(r.mean), v(r.sd), exact ? r.gels : String(r.gels)])]; }
 function sumRows(g) {
   if (!laddersOf(g).length) return [];
   return [[t('colLane'), t('colFound'), t('sumOf'), t('colResult')], ...resultLanes(g).filter((l) => !['uncut', 'empty', 'neg'].includes(l.role)).map((l) => [l, foundIn(g, l)]).filter(([, b]) => b.length).map(([l, bands]) => {
@@ -6771,7 +6772,8 @@ function setRole(g, l, role) {
 // Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
 const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder, !!l.ruled])}`, () => {
   const all = g.lanes.map((l) => Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = ({ y, rise }) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015 && (g.tone.dark || p.rise > rise * 0.1))).length >= g.lanes.length * 0.8; // ripples in the other lanes do not make a strong band a row of wells; with dark bands the torn wells differ more
-  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y)).map((list, i) => [g.lanes[i].x, list]));
+  const found = Trouble.bands(all.map((list) => list.filter((p) => !well(p))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y));
+  return Object.assign(new Map(found.map((list, i) => [g.lanes[i].x, list])), { low: found.low });
 });
 // An outer lane with a ruler in it: Trouble.bands trusts nothing there. The half away from the ruler still shows the clear bands. Not at the edge of the gel and not at the wells.
 function besideRuler(g, l, gap, strong) {
@@ -6782,7 +6784,8 @@ function besideRuler(g, l, gap, strong) {
 }
 // weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel (protein: down to 5% in any case). For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
 function bandsIn(g, l, weak = false) {
-  const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
+  const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, most = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
+  const strong = most < all.low * 0.1 ? all.low : most; // nothing but noise beside the front or the low band that the lanes share: then that one is the measure
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
