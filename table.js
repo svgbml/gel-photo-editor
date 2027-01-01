@@ -247,7 +247,7 @@ function clickStrip(r, e) {
   if (i < 0) return;
   if (adding && s.g.id === now && i === lanePick) { adding = false; addSeen(s.g, s.lanes[i], y / s.h); return; }
   const near = (s.feet[i].bands ?? []).filter((k) => Math.abs(k.y * s.h - y) < 9).sort((p, q) => Math.abs(p.y * s.h - y) - Math.abs(q.y * s.h - y))[0];
-  const l = s.lanes[i], known = l.ladder ? [...l.marks, ...Calc.fine(profileOf(s.g, l))].filter((k) => Math.abs(k.y * s.h - y) < 9).sort((p, q) => Math.abs(p.y * s.h - y) - Math.abs(q.y * s.h - y))[0] : null;
+  const l = s.lanes[i], known = l.ladder ? [...l.marks, ...Calc.fine(lineOf(s.g, l))].filter((k) => Math.abs(k.y * s.h - y) < 9).sort((p, q) => Math.abs(p.y * s.h - y) - Math.abs(q.y * s.h - y))[0] : null;
   chooseLane(s.g, i, (near ?? known)?.y ?? null);
 }
 
@@ -255,7 +255,7 @@ function clickStrip(r, e) {
 const sameBand = (a, b) => Math.abs(a - b) < 0.012;
 function setList(l, key, list) { if (list.length) l[key] = list; else delete l[key]; }
 function addSeen(g, l, y) {
-  const at = Calc.snap(profileOf(g, l), y);
+  const at = Calc.snap(lineOf(g, l), y);
   change(() => { if (foundIn(g, l).some((b) => sameBand(b.y, at))) return; setList(l, 'not', (l.not ?? []).filter((k) => !sameBand(k, at))); if (l.marks.length) l.marks.push({ y: at }); else if (!foundIn(g, l).some((b) => sameBand(b.y, at))) l.more = [...l.more ?? [], at]; bandPick = at; });
 }
 function dropSeen(g, l, b) {
@@ -312,7 +312,7 @@ function sizeBand(g, l, y, size) {
   const all = [...rest, ...(size ? [{ y, size }] : [])].sort(before); let more = [];
   if (size && had.length < 3 && !enough(had, bright) && enough(all, bright)) {
     const first = all.find((m) => m.size === keys[0]) ?? all[0], two = [first, all.find((m) => m.size === keys[1]) ?? all.findLast((m) => m !== first)];
-    more = Calc.byTwo(Calc.fine(profileOf(g, l), Calc.K.faintest), sizesOf(g, l), two.map((m) => ({ y: m.y, size: m.size })), Calc.CURVE[g.kind]).filter((h) => !(bright.over && h.size > 1000) && all.every((m) => m.size !== h.size && Math.abs(m.y - h.y) > 0.002 && (m.size > h.size) === (m.y < h.y))); // above 1000 the bands of a 100 bp ladder are too often one off
+    more = Calc.byTwo(Calc.fine(lineOf(g, l), Calc.K.faintest), sizesOf(g, l), two.map((m) => ({ y: m.y, size: m.size })), Calc.CURVE[g.kind]).filter((h) => !(bright.over && h.size > 1000) && all.every((m) => m.size !== h.size && Math.abs(m.y - h.y) > 0.002 && (m.size > h.size) === (m.y < h.y))); // above 1000 the bands of a 100 bp ladder are too often one off
   }
   if (message?.[0] === 'sizeOrder') say();
   change(() => { l.marks = [...all, ...more].sort(before); });
