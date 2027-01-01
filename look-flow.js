@@ -1,0 +1,36 @@
+// node look-flow.js [part]    (needs Playwright, which is not part of the tool)
+// Faults found by using the program as a student would: each part shows one of them, in a real browser with invented gels of known sizes.
+const { chromium } = require('playwright');
+const assert = require('node:assert');
+const { execFileSync } = require('node:child_process');
+const TOOL = require('./tool.js'), url = `file://${__dirname}/dist/${TOOL.file}`;
+execFileSync(process.execPath, [`${__dirname}/build.js`]);
+// Runs in the page: opens an invented gel. rows: per row of wells a list of lanes, each the name of a ladder or a list of sizes.
+const invent = async ({ rows, dark = false, kind = 'dna' }) => {
+  const n = rows[0].length, high = rows.length > 1 ? 480 : 620, w = 130 + 113 * (n - 1), h = high * rows.length + 40, [mid, slope_] = Calc.CURVE[kind], data = new Uint8Array(w * h * 3); let seed = 3;
+  const grey = new Float32Array(w * h).map(() => 40 + 6 * ((seed = seed * 48271 % 2147483647) / 2147483647)), X = (k) => 65 + 113 * k;
+  const box = (x, y, thick, a) => { for (let j = -22; j <= 22; j++) for (let i = -45; i <= 45; i++) { const at = (Math.round(y) + j) * w + x + i; if (at >= 0 && at < grey.length) grey[at] += a / (1 + Math.exp((Math.abs(j) - thick) / 1.2)) / (1 + Math.exp((Math.abs(i) - 36) / 1.5)); } };
+  rows.forEach((lanes, r) => { const top = 60 + high * r, Y = (s) => top + 40 + (high - 120) / (1 + (s / mid) ** slope_); lanes.forEach((l, k) => { box(X(k), top, 8, -30); const L = Ladders[l]; for (const s of L?.sizes ?? l) box(X(k), Y(s), L ? 1.5 : 2.5, L ? (L.bright.includes(s) ? 140 : 90) : 120); }); });
+  grey.forEach((v, i) => data.fill(Calc.clamp(dark ? 255 - v : v, 0, 255), i * 3, i * 3 + 3));
+  const g = await addPhoto('proef.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [...S.gels, g]; now = g.id; home = false; findGel(g); ready(g); past = []; future = []; go('gel');
+};
+const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
+(async () => {
+  const browser = await chromium.launch(), problems = [];
+  const open = async (mine = []) => { const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 860 }, acceptDownloads: true }); await context.route(/^https?:/, (r) => r.abort()); const page = await context.newPage(); page.setDefaultTimeout(30000); page.on('pageerror', (e) => problems.push(e.message)); await page.goto(url); await page.evaluate((m) => remember('my-ladders', m), mine); return page; };
+  const set = (page, id, v) => page.evaluate(([i, x]) => { const e = document.getElementById(i); if (e.type === 'checkbox') e.checked = x; else e.value = x; e.dispatchEvent(new Event('change')); }, [id, v]);
+  const again = (page) => page.evaluate(async () => { const text = projectText(); await openProject(text, 'weer.gelproject'); }); // the project, saved and opened
+  const parts = {
+    // Two rows with a different ladder each: adding up both rows may not decide against a row that was certain by itself.
+    rows: async () => {
+      const page = await open(['neb100', 'neb1k']); await page.evaluate(invent, { rows: [['neb100', ...DNA.map((l) => l.filter((s) => s < 1600)), [1100], [480], [350], [900], [750], [300]], ['neb1k', ...DNA, [1100], [4500], [1200], [900], [7000], [2600]]] });
+      const got = await page.evaluate(() => S.gels.map((g) => [g.ladder, certain(g), laddersOf(g).length])); assert.equal(got.length, 2);
+      got.forEach(([key, sure], i) => assert.ok(!sure || key === ['neb100', 'neb1k'][i], `row ${i + 1} is called ${key} without a question`));
+      assert.ok(await page.evaluate(() => checks().some((c) => c.key === 'which')), 'the program asks'); await page.context().close();
+    },
+  };
+  const only = process.argv.slice(2);
+  for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }
+  await browser.close();
+  assert.deepEqual(problems, []); console.log('No problems.');
+})().catch((e) => { console.error(e); process.exit(1); });

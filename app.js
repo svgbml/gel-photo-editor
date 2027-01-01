@@ -410,7 +410,8 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
   return xs.length;
 }
 // Two rows of one gel nearly always hold the same ladder. Where a row leaves it open, the scores of both are added. Only a ladder that the user ticked can win that way: added scores alone name a wrong one too easily.
-function bothRows(pair) {
+// sure: the ladder of each row that was certain before the rows were compared.
+function bothRows(pair, sure = []) {
   const mine = ownLadders('dna'), of = laddersFor('dna'); if (!mine.length || pair.every((k) => certain(k) && laddersOf(k).length)) return;
   const best = pair.map((k) => { // per ladder the lane that fits it best, from the lanes that look like a ladder already
     const marked = k.lanes.filter((l) => l.ladder), peaks = (marked.length ? marked : k.lanes).map((l) => [l, Calc.fine(profileOf(k, l), Calc.K.least)]).filter(([, P]) => P.length > 4);
@@ -418,7 +419,7 @@ function bothRows(pair) {
   });
   const all = Calc.among(of, (key) => best[0][key].score + best[1][key].score).map((key) => { const sum = best[0][key].score + best[1][key].score; return { key, sum, v: sum + (mine.includes(key) ? Calc.K.own : 0) }; }).sort((p, q) => q.v - p.v), [first, next] = all;
   if (!mine.includes(first.key) || first.sum < Calc.K.bothRows || first.v - next.v < Calc.K.close || best.some((b) => !b[first.key].l)) return;
-  if (pair.some((k) => certain(k) && laddersOf(k).length && k.ladder !== first.key)) return; // a row that is certain of another one
+  if (sure.some((key) => key && key !== first.key)) return; // a row that is certain of another one
   pair.forEach((k, i) => {
     if (certain(k) && laddersOf(k).length) return;
     const l = best[i][first.key].l; if (k.kind !== 'dna') setKind(k, 'dna');
@@ -440,7 +441,7 @@ function splitRows(g) {
   };
   const id = nextId++;
   photos.set(id, photos.get(g.id));
-  const pair = [copy(g.id, 0, at), copy(id, at, 1)], [a, b] = pair, has = (k) => k.lanes.some((l) => l.ladder);
+  const pair = [copy(g.id, 0, at), copy(id, at, 1)], [a, b] = pair, has = (k) => k.lanes.some((l) => l.ladder), sure = pair.map((k) => (certain(k) && laddersOf(k).length ? k.ladder : ''));
   if (!g.picked && has(a) && has(b)) { // one gel, so nearly always one ladder
     if (a.ladder === b.ladder) { // the same in both: then judge them together
       const which = (of) => Calc.which(of.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => profileOf(k, l))), laddersFor('dna'), Calc.CURVE.dna), r = which(pair), each = pair.map((k) => which([k]));
@@ -452,7 +453,7 @@ function splitRows(g) {
     }
     for (const k of pair) k.auto = JSON.stringify(k.lanes);
   }
-  if (!g.picked) bothRows(pair);
+  if (!g.picked) bothRows(pair, sure);
   loosen(g); a.pair = b.pair = g.id;
   S.gels.splice(S.gels.indexOf(g), 1, ...pair);
   now = g.id;

@@ -303,6 +303,7 @@ node look-photos.js # hetzelfde voor documenten, belichtingen, camera, mappen en
 node look-lessons.js # hetzelfde voor de rondleiding, voorbeelden en oefenen
 node look-assays.js # hetzelfde voor vaste tests, reeksen, controles, Excel, .eln, zoeken en nabootsen
 node look-extras.js # hetzelfde voor rijen, verwachte groottes, ijklijn en bijlage
+node look-flow.js # hetzelfde voor fouten die bij gewoon gebruik zijn gevonden
 ```
 
 Nieuwe versie uitbrengen: verhoog `version` in `tool.js`, schrijf in `release-notes.md` wat er nieuw is en start bij *Actions* de workflow *Release*.
