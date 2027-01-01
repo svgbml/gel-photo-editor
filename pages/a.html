@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.28',      // the release gets the same number, with a v in front
+  version: '1.15.29',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -1320,6 +1320,7 @@ const K = {
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
+  sameBands: [0.08, 0.87, 8], // a lane is a ladder like another: from which part of the strongest band a band counts, which part of the bands lies at the same height, and how many at least
   twins: [5, 0.75, 0.06, 0.06, 1.5, 0.45], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, how weak a band may be against the strongest, and the limits for wide and like: bands at even distances come back by chance
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
@@ -1732,6 +1733,16 @@ const Calc = {
     const part = [6, 5, 4, 3, 2].map((k) => found.filter((r) => Math.abs(r.p * k / first[1].p - 1) < 0.07).map((q) => [vote(q), q]).sort((a, b) => b[0] - a[0])[0]).find((x) => x && x[0] > Math.max(K.min, first[0] * K.part));
     const win = part ?? first, near = found.filter((r) => Math.abs(r.p / win[1].p - 1) < 0.05).sort((a, b) => b.v - a.v);
     return { pitch: Calc.at(Calc.sort(near.slice(0, 5).map((r) => r.p)), 0.5), sure: near[0].v / 2, votes: win[0], row: near[0].row };
+  },
+  // How alike the bands of two lanes lie, with one lane a little higher or lower: how many bands lie at the same height, and which part of all bands that is.
+  matched(a, b) {
+    let best = { n: 0, part: 0 };
+    if (Math.min(a.length, b.length) < 5 || Math.max(a.length, b.length) > 25) return best; // so many bands is noise
+    for (let t = -0.04; t < 0.041; t += 0.002) {
+      let n = 0, j = 0; for (const p of a) { while (j < b.length && b[j].y < p.y + t - 0.006) j++; if (j < b.length && b[j].y <= p.y + t + 0.006) { n++; j++; } }
+      const part = 2 * n / (a.length + b.length); if (part * n > best.part * best.n) best = { n, part };
+    }
+    return best;
   },
   // The same ladder twice in one lane, the second time lower: then the gel has two rows, also where no wells are visible. peaks: the bands of a lane from top to bottom, { y, rise }. Returns { n, part, at, wide, like }: how many bands come back at the same distance, which part of all bands that is, a height between the two rows, how wide the space there is against the widest in a row, and how much the strength of the same band differs.
   again(peaks) {
@@ -2465,12 +2476,14 @@ const Calc = {
     return best.hits;
   },
   // Size at a height: a straight line between the logarithms of the two nearest ladder bands. Outside the ladder only a limit.
-  sizeAt(marks, y) {
+  // curve: one of CURVE. Then the line between those two bands is straight on that running curve instead of on the logarithm.
+  sizeAt(marks, y, curve = null) {
     const m = marks.filter((k) => k.size > 0).sort((a, b) => a.y - b.y);
     if (m.length < 2) return null;
     if (y < m[0].y - 0.002) return { limit: '>', size: m[0].size };
     if (y > m.at(-1).y + 0.002) return { limit: '<', size: m.at(-1).size };
     const i = Math.max(1, m.findIndex((k) => k.y >= y)), [p, q] = m.at(-1).y < y ? m.slice(-2) : [m[i - 1], m[i]], u = Calc.clamp((y - p.y) / (q.y - p.y || 1), 0, 1);
+    if (curve && u > 0 && u < 1) { const [c, h] = curve, way = (s) => 1 / (1 + (s / c) ** h), v = way(p.size) * (1 - u) + way(q.size) * u; return { limit: '', size: c * (1 / v - 1) ** (1 / h) }; }
     return { limit: '', size: Math.exp(Math.log(p.size) * (1 - u) + Math.log(q.size) * u) };
   },
   // With a ladder on both sides of a lane, the result shifts gradually from one to the other; that takes a slanted front into account.
@@ -3283,7 +3296,7 @@ for (const [key, nl, en] of [
   ['plasmidTitle', 'Klopt de digest?', 'Is the digest right?'], ['plasmid', 'Grootte van het hele plasmide (bp)', 'Size of the whole plasmid (bp)'], ['plasmidHint', 'De fragmenten samen horen zo groot te zijn als het plasmide. Tot 10% verschil telt hier als goed.', 'Together the fragments should be as large as the plasmid. A difference of up to 10% counts as right here.'], ['sumOf', 'Som', 'Sum'],
   ['sumRight', '{p}%: klopt', '{p}%: right'], ['sumLess', '{p}%: te weinig. Een klein fragment gemist, of twee even grote in één band.', '{p}%: too little. A small fragment missed, or two of the same size in one band.'], ['sumMore', '{p}%: te veel. Niet alles is geknipt, of er zit ander DNA bij.', '{p}%: too much. Not everything was cut, or there is other DNA.'], ['sumLimit', 'Een band valt buiten de ladder, dus de som klopt niet.', 'A band is outside the ladder, so the sum is not right.'],
   ['virtualTitle', 'Virtuele gel ernaast', 'Virtual gel beside it'], ['virtualHint', 'Een regel per laan, zoals EcoRI: 3000 1200 800. Leeg gebruikt het de verwachte groottes.', 'One line per lane, such as EcoRI: 3000 1200 800. Left empty, it uses the expected sizes.'], ['virtualText', 'Lanen en groottes', 'Lanes and sizes'], ['virtualNote', 'Berekend, geen foto', 'Calculated, not a photo'], ['virtualNeeds', 'Hiervoor zijn een ladder en verwachte groottes nodig.', 'This needs a ladder and expected sizes.'], ['virtualMissed', 'Buiten de ladder, dus niet getekend: {list}.', 'Outside the ladder, so not drawn: {list}.'], ['virtualFile', 'virtuele-gel', 'virtual-gel'],
-  ['rep_near', 'Bandgroottes: berekend tussen de twee dichtstbijzijnde ladderbanden, op de logaritme van de grootte', 'Band sizes: calculated between the two nearest ladder bands, on the logarithm of the size'], ['rep_line', 'Bandgroottes: berekend met één rechte lijn door de logaritme van de laddergroottes', 'Band sizes: calculated with one straight line through the logarithm of the ladder sizes'], ['rep_bend', 'Bandgroottes gecorrigeerd voor kromme banden met {n} aangewezen punten; de foto is daar niet voor veranderd', 'Band sizes corrected for curved bands with {n} points; the photo was not changed for this'],
+  ['rep_near', 'Bandgroottes: berekend tussen de twee dichtstbijzijnde ladderbanden, op de logaritme van de grootte', 'Band sizes: calculated between the two nearest ladder bands, on the logarithm of the size'], ['rep_nearProtein', 'Bandgroottes: berekend tussen de twee dichtstbijzijnde ladderbanden, met de loopcurve voor eiwit 1 / (1 + (grootte / 30)^1,4), grootte in kDa', 'Band sizes: calculated between the two nearest ladder bands, with the running curve for protein 1 / (1 + (size / 30)^1.4), size in kDa'], ['rep_line', 'Bandgroottes: berekend met één rechte lijn door de logaritme van de laddergroottes', 'Band sizes: calculated with one straight line through the logarithm of the ladder sizes'], ['rep_bend', 'Bandgroottes gecorrigeerd voor kromme banden met {n} aangewezen punten; de foto is daar niet voor veranderd', 'Band sizes corrected for curved bands with {n} points; the photo was not changed for this'],
   ['met_line', 'Bandgroottes zijn geschat met een ijklijn door de ladder op dezelfde gel (logaritme van de grootte tegen de afstand).', 'Band sizes were estimated with a calibration line through the ladder on the same gel (logarithm of the size against the distance).'], ['met_bend', 'De groottes zijn gecorrigeerd voor kromme banden.', 'The sizes were corrected for curved bands.'],
   // working faster
   ['split', 'Links zonder bewerking, rechts met', 'Without edits on the left, with edits on the right'],
@@ -3873,11 +3886,12 @@ const Read = {
     const mean = m.reduce((s, p) => s + Math.log10(p.size), 0) / m.length, f = Read.bend(m.map((p) => ({ x: p.x, y: Math.log10(p.size) }))); if (!f || Math.abs((Read.byCurve(marks, m[1].x).size ?? 0) - 10 ** f(m[1].x)) > 1e-6 * m[1].size) return null;
     return { size: (x) => 10 ** f(x), from: m[0].x, to: m.at(-1).x, curved: true, r2: 1 - m.reduce((s, p) => s + (Math.log10(p.size) - f(p.x)) ** 2, 0) / m.reduce((s, p) => s + (Math.log10(p.size) - mean) ** 2, 0) };
   },
-  // The size at a place, with everything the user chose. ladders: [{ x, marks }]; how: { points, top, method: 'near' | 'line' | 'curve', from, to }
+  // The size at a place, with everything the user chose. ladders: [{ x, marks }]; how: { points, top, method: 'near' | 'line' | 'curve', from, to, kind }
+  // kind 'protein': between the two nearest bands the running curve of SDS-PAGE counts. On real gels a ladder band left out came back with 4% instead of 11% error (9 in 10 bands).
   // apart: how much a ladder on the left and one on the right disagree there (0.1 is 10%).
   size(ladders, x, y, how = {}) {
     const d = Read.shift(how.points ?? [], how.top ?? 0), at = y - d(x, y), flat = ladders.map((l) => ({ x: l.x, marks: l.marks.map((m) => ({ ...m, y: m.y - d(l.x, m.y) })) }));
-    const one = (l) => (how.method === 'line' ? Read.byLine(l.marks, at, how.from, how.to) : how.method === 'curve' ? Read.byCurve(l.marks, at) : Calc.sizeAt(l.marks, at));
+    const one = (l) => (how.method === 'line' ? Read.byLine(l.marks, at, how.from, how.to) : how.method === 'curve' ? Read.byCurve(l.marks, at) : Calc.sizeAt(l.marks, at, how.kind === 'protein' ? Calc.CURVE.protein : null));
     const use = flat.filter((l) => l.marks.filter((k) => k.size > 0).length > 1).sort((a, b) => a.x - b.x), left = use.filter((l) => l.x <= x).at(-1), right = use.find((l) => l.x > x), a = left && one(left), b = right && one(right);
     if (!a || !b) return a || b || null;
     if (a.limit || b.limit) return a.limit && b.limit ? a : one({ marks: a.limit ? Calc.between(right, left, x) : Calc.between(left, right, x) });
@@ -4488,7 +4502,7 @@ function setType(g, type) {
 $('type').onchange = () => change(() => setType(gel(), $('type').value));
 
 // ---------- the size at a place ----------
-const sizeAtOf = (g, x, y) => Read.size(laddersOf(g), x, y, { points: g.bend, top: g.top ?? 0, method: g.method, from: g.fitFrom, to: g.fitTo });
+const sizeAtOf = (g, x, y) => Read.size(laddersOf(g), x, y, { points: g.bend, top: g.top ?? 0, method: g.method, from: g.fitFrom, to: g.fitTo, kind: g.type === 'native' ? '' : g.kind });
 const APART = 0.1; // from here on two ladders in one gel disagree too much
 const doubtful = (g, s) => g.type === 'native' || s.apart > APART;
 // The margin of a size, or null. A protein gel never gets less than the 10% that Bio-Rad mentions.
@@ -6718,7 +6732,8 @@ const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter((
 const clearHalf = (g, l) => { const [a, b] = Calc.borders(g.lanes.map((k) => k.x), l.x), mid = (a + b) / 2; return l.x <= Math.min(...g.lanes.map((k) => k.x)) ? [mid, b] : [a, mid]; }; // by place: the user can change the order
 const lineOf = (g, l) => (l.ruled ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : profileOf(g, l)); // ruled: the ladder was only found on that half, so its marks stay with it
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
-function guessLadder(g, other = null, half = false) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
+function guessLadder(g, other = null, half = false) { readLadder(g, other, half); sameBands(g); }
+function readLadder(g, other, half) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
   const profiles = g.lanes.map((l) => profileOf(g, l)), outer = (i) => i === 0 || i === g.lanes.length - 1, away = (i) => Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, g.lanes[i])), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
   // With dark bands the lanes that look like a ladder come first, and only those say which ladder it is: a sample can fit some ladder just as well.
   let near = null, none = false;
@@ -6811,6 +6826,13 @@ function amongMine(g) {
   g.ladder = q.key; g.others = [];
   g.lanes.forEach((l, i) => Object.assign(l, q.marks[i] ? { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: q.marks[i] } : {}));
   flatTops(g); toMiddle(g); g.auto = JSON.stringify(g.lanes);
+}
+// A lane with the same bands at the same heights as a ladder lane is that ladder too.
+function sameBands(g) {
+  if (g.kind !== 'dna' || g.picked || g.upside || g.two || !g.lanes.some((l) => l.ladder)) return;
+  const [least, part, n] = Calc.K.sameBands, lists = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * least).sort((p, q) => p.y - q.y); });
+  const more = g.lanes.filter((l, i) => !l.ladder && g.lanes.some((k, j) => { if (!k.ladder) return false; const q = Calc.matched(lists[j], lists[i]); return q.n >= n && q.part >= part; }));
+  for (const l of more) { Object.assign(l, { ladder: true, name: 'M' }); if (certain(g)) findLadder(g, l); }
 }
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
@@ -7053,7 +7075,7 @@ function reportText(l = lang) {
     if (tone.gamma !== 1) out.push(t('rep_gamma', { v: num(tone.gamma, 2) }));
     if (tone.invert) out.push(t('rep_invert'));
     for (const n of g.notes.filter((k) => k.kind === 'zoom')) out.push(t('rep_zoom', { x: num(Math.abs(n.x2 - n.x) * 100, 0), y: num(Math.abs(n.y2 - n.y) * 100, 0) }));
-    if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? 'rep_near')); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
+    if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? (g.kind === 'protein' && g.type !== 'native' ? 'rep_nearProtein' : 'rep_near'))); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
     if (stripsOf(g).length) out.push(t('rep_strips', { list: stripsOf(g).map((s) => `${num(s.a * 100, 0)}–${num(s.b * 100, 0)}${s.name ? ` (${Figure.plain(s.name)})` : ''}`).join(', ') }));
     out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
     const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = leftOut(g);
