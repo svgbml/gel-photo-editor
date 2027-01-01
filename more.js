@@ -57,11 +57,11 @@ function saveResults() {
 }
 
 // ---------- measure all bands ----------
-// Bands are looked for in the frame from before the crop, because the wells and the edges are needed to judge them.
+// Bands are looked for in the frame from before the crop, because the wells and the edges are needed to judge them. The bands the user added by hand under Lanes are measured too.
 function measureAll(g) {
   const w = wideOf(g), from = Calc.project(w.quad), to = Calc.project(g.quad), list = w.lanes.map((l) => (l.ladder || !l.show || l.role === 'empty' ? [] : bandsIn(w, l, true).map((b) => (w === g ? b.y : to.back(...from(l.x, b.y))[1]))));
   let n = 0;
-  g.lanes.forEach((l, i) => { for (const y of list[i]) if (y > 0 && y < 1 && !l.marks.some((m) => Math.abs(m.y - y) < 0.012) && !l.not?.some((k) => Math.abs(k - y) < 0.012)) { l.marks.push({ y }); n++; } });
+  g.lanes.forEach((l, i) => { for (const y of [...list[i], ...(l.ladder || !l.show ? [] : l.more ?? [])]) if (y > 0 && y < 1 && !l.marks.some((m) => Math.abs(m.y - y) < 0.012) && !l.not?.some((k) => Math.abs(k - y) < 0.012)) { l.marks.push({ y }); n++; } });
   return n;
 }
 

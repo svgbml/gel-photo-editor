@@ -61,6 +61,12 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       const seen = () => page.evaluate(() => { const g = gel(); return { sure: certain(g), sizes: laddersOf(g).length, own: JSON.stringify(g.lanes) !== g.auto, off: g.away[0].off, framed: g.framed === String(g.quad), leans: g.leans, checks: checks().map((c) => c.key) }; }), was = await seen();
       assert.equal(was.sure, false); assert.equal(was.own, false); await again(page); assert.deepEqual(await seen(), was); await page.context().close();
     },
+    // A band the user added by hand under Lanes stays when bands are measured.
+    added: async () => {
+      const page = await open(['neb1k']); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] });
+      const ys = () => page.evaluate(() => foundIn(gel(), natural(gel())[1]).map((b) => Math.round(b.y * 100) / 100)); await page.evaluate(() => { lanePick = 1; addSeen(gel(), natural(gel())[1], 0.9); }); const was = await ys(); assert.equal(was.length, 2);
+      await page.evaluate(() => $('measureAll').onclick()); assert.deepEqual(await ys(), was, 'all bands measured'); await page.evaluate(() => { $('undo').onclick(); addBand(gel(), natural(gel())[1].x, 0.3); }); assert.ok((await ys()).includes(was[1]), 'one band measured'); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }

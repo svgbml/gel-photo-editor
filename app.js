@@ -1256,6 +1256,7 @@ function addBand(g, x, y) {
   const xs = g.lanes.map((l) => l.x), l = g.lanes.find((k) => { const [a, b] = Calc.borders(xs, k.x); return x >= a && x < b; });
   if (!l) return;
   change(() => {
+    if (!l.marks.length) l.marks.push(...(l.more ?? []).filter((k) => k >= 0 && k <= 1).map((k) => ({ y: k }))); // what the user added under Lanes stays
     const at = Calc.snap(profileOf(g, l), y), same = l.marks.find((m) => Math.abs(m.y - at) < 0.004);
     if (!same) l.marks.push({ y: at });
   });
