@@ -91,6 +91,13 @@ test('a bright photo does not move the sizes of a ladder that the user picked', 
     for (const s of [3000, 2000, 1500, 1000, 500]) close(marks.find((m) => m.size === s)?.y ?? 9, at(s), 0.001, `${s} without ${gone}`);
   }
 });
+test('the strongest band above 500 of a 100 bp ladder is 1000', () => {
+  const bright = Ladders.neb100.bright, band = (size, y, rise) => ({ size, y, rise }), name = (list) => Calc.thousand(list.map(({ size, y }) => ({ size, y })), list, bright).map((m) => m.size);
+  const low = [band(500, 0.5, 0.3), band(400, 0.55, 0.1), band(100, 0.7, 0.2)];
+  assert.deepEqual(name([band(1200, 0.35, 0.05), band(800, 0.4, 0.2), ...low]), [1000, 500, 400, 100]);
+  for (const list of [[band(1000, 0.38, 0.1), band(800, 0.4, 0.2)], [band(900, 0.38, 0.05), band(700, 0.42, 0.2)], [band(1200, 0.35, 0.19), band(800, 0.4, 0.2)]]) assert.deepEqual(name([...list, ...low]), [...list, ...low].map((m) => m.size), 'not clear: nothing changes');
+  const plain = [band(800, 0.4, 0.2), ...low]; assert.deepEqual(Calc.thousand(plain, plain, Ladders.gr100.bright), plain, 'here 1000 is not a strong band');
+});
 test('a known ladder tells where the bands of the other ladders lie', () => {
   const at = (size) => 0.02 + 0.8 / (1 + (size / 1100) ** 0.8), bands = (key, skip = []) => Ladders[key].sizes.filter((s) => !skip.includes(s)).map((s) => ({ y: at(s), rise: Ladders[key].bright.includes(s) ? 60 : 30 }));
   const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), marks = Ladders.neb100.sizes.map((size) => ({ y: at(size), size }));

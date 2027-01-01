@@ -954,7 +954,13 @@ const Calc = {
     const parts = [[0, cut], [cut, 1]].map(([a, b]) => Calc.which(profiles.map((p) => p.slice(Math.floor(a * p.length), Math.floor(b * p.length))), ladders, curve));
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
-  ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna) : []; },
+  ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.thousand(Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna), peaks, bright) : []; },
+  // In some 100 bp ladders the strongest band above 500 is 1000. If no band has that size, and the highest of the smaller ones is by far the strongest, that is the one. What lies above it is then a guess.
+  thousand(marks, peaks, bright) {
+    if (bright.over !== 500 || !bright.includes(1000) || marks.some((m) => m.size === 1000)) return marks;
+    const rise = (m) => peaks.find((p) => Math.abs(p.y - m.y) < 1e-6)?.rise ?? 0, up = marks.filter((m) => m.size > 500), top = up.filter((m) => m.size < 1000).sort((a, b) => a.y - b.y)[0];
+    return top && up.every((m) => m === top || rise(top) > K.over * rise(m)) ? marks.filter((m) => m.y >= top.y).map((m) => (m === top ? { ...m, size: 1000 } : m)) : marks;
+  },
   // The user said which size two bands are: the curve goes exactly through those, and only its bend is looked for. Every other size gets the peak that lies close to its place, or nothing.
   byTwo(peaks, sizes, two, [middle, slope, usualRun = K.k] = [0, K.h]) {
     const [p, q] = [...two].sort((a, b) => a.y - b.y), mid = middle || Math.sqrt(sizes[0] * sizes.at(-1)), strong = Calc.at(Calc.sort(peaks.map((k) => k.rise)), 0.6) || 1; let best = { score: -Infinity, hits: [p, q] };
