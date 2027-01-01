@@ -1084,10 +1084,13 @@ const Calc = {
     const use = ladders.filter((l) => l.marks.filter((k) => k.size > 0).length > 1).sort((a, b) => a.x - b.x), left = use.filter((l) => l.x <= x).at(-1), right = use.find((l) => l.x > x);
     const a = left && Calc.sizeAt(left.marks, y), b = right && Calc.sizeAt(right.marks, y);
     if (!a || !b) return a || b || null;
+    if (!a.limit !== !b.limit) { const m = Calc.between(left, right, x); if (m.length > 1) return Calc.sizeAt(m, y); }
     if (a.limit || b.limit) return a.limit ? (b.limit ? a : b) : a;
     const u = (x - left.x) / (right.x - left.x);
     return { limit: '', size: Math.exp(Math.log(a.size) * (1 - u) + Math.log(b.size) * u) };
   },
+  // Two ladders in a slanted gel do not end at the same height. Near the ends only one of them covers a place, and that one alone would give a size as if the gel were straight. So: where the bands that both have would lie at x.
+  between(left, right, x) { const u = (x - left.x) / (right.x - left.x); return left.marks.flatMap((m) => { const k = m.size > 0 && right.marks.find((r) => r.size === m.size); return k ? [{ size: m.size, y: m.y * (1 - u) + k.y * u }] : []; }); },
   round: (size) => Number(size.toPrecision(2)), // a gel does not give more than two reliable digits
 
   // ---------- which parts of the gel are in the figure ----------

@@ -53,6 +53,7 @@ const Read = {
     const one = (l) => (how.method === 'line' ? Read.byLine(l.marks, at, how.from, how.to) : how.method === 'curve' ? Read.byCurve(l.marks, at) : Calc.sizeAt(l.marks, at));
     const use = flat.filter((l) => l.marks.filter((k) => k.size > 0).length > 1).sort((a, b) => a.x - b.x), left = use.filter((l) => l.x <= x).at(-1), right = use.find((l) => l.x > x), a = left && one(left), b = right && one(right);
     if (!a || !b) return a || b || null;
+    if (!a.limit !== !b.limit) { const m = Calc.between(left, right, x); if (m.length > 1) return one({ marks: m }); }
     if (a.limit || b.limit) return a.limit ? (b.limit ? a : b) : a;
     const u = (x - left.x) / (right.x - left.x);
     return { limit: '', size: Math.exp(Math.log(a.size) * (1 - u) + Math.log(b.size) * u), apart: Math.abs(Math.log(a.size / b.size)) };

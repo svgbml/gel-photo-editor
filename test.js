@@ -800,6 +800,15 @@ test('a lane name on the screen: one line, two lines, or not at all', () => {
   assert.equal(Figure.lines('Overexpression', 8, m), null);
   assert.equal(Figure.lines('Sample number 10', 8, m), null);
 });
+test('near the end of a slanted gel, where only one of two ladders still reaches, the size takes the slant into account', () => {
+  const sizes = Ladders.neb100.sizes, at = (size, x) => (0.1 + 0.8 / (1 + (size / 700) ** 0.9)) * (1 + 0.05 * (x - 0.5)), ladders = [0.05, 0.95].map((x) => ({ x, marks: sizes.map((size) => ({ size, y: at(size, x) })) }));
+  let one = 0; for (const x of [0.2, 0.5, 0.8]) for (const size of [105, 110, 120, 1350, 1450, 1500]) {
+    const y = at(size, x), s = Calc.sizeIn(ladders, x, y); one += !Calc.sizeAt(ladders[0].marks, y).limit !== !Calc.sizeAt(ladders[1].marks, y).limit;
+    assert.equal(s.limit, ''); assert.ok(Math.abs(s.size / size - 1) < 0.03, `${size} at ${x}: ${s.size}`); assert.ok(Math.abs(Read.size(ladders, x, y).size - s.size) < 1e-6);
+  }
+  assert.ok(one > 4, 'some of these places lie beyond one of the ladders');
+  assert.equal(Calc.sizeIn(ladders, 0.5, at(60, 0.5)).limit, '<'); assert.equal(Calc.sizeIn(ladders, 0.5, at(2500, 0.5)).limit, '>');
+});
 test('the calibration curve is a straight line through log10(size)', () => {
   const at = (size) => (4 - Math.log10(size)) / 2.5, points = [10000, 3000, 1000, 500].map((size) => ({ x: at(size), size })), l = Extras.line(points);
   assert.ok(Math.abs(l.slope + 2.5) < 1e-9 && Math.abs(l.start - 4) < 1e-9 && Math.abs(l.r2 - 1) < 1e-9 && Math.abs(l.size(at(1500)) - 1500) < 1e-6);
