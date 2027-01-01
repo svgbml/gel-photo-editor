@@ -394,6 +394,15 @@ test('even dark around a gel is no border: the frame stays on the gel', () => {
   const q = Calc.gel({ w, h, ch: 1, data });
   [[60, 90], [700, 90], [700, 430], [60, 430]].forEach(([x, y], i) => assert.ok(Math.hypot(q[i][0] - x, q[i][1] - y) < 15, `${q.map((c) => c.map(Math.round))}`));
 });
+test('a gel that lies turned on a tray: the frame is the gel, not the tray', () => {
+  let seed = 3; const W = 600, H = 450, noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 / 60, c = Math.cos(7 * Math.PI / 180), s = Math.sin(7 * Math.PI / 180), a = 117, b = 74;
+  const pic = { w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => {
+    const X = i % W - W / 2, Y = Math.floor(i / W) - H / 2, x = X * c + Y * s, y = Y * c - X * s, gel = Math.abs(x) < a && Math.abs(y) < b, lane = gel && (x + a) % 30 < 20;
+    return (lane && [-22, 0, 22].some((q) => Math.abs(y - q) < 3) ? 0.8 : lane && Math.abs(y + b - 18) < 4 ? 0.04 : gel ? 0.05 + 0.23 * (1 - 0.77 * Math.max(0, y / b)) : Math.abs(x) < 250 && Math.abs(y) < 204 ? 0.058 : 0.04) + noise();
+  }) }, q = Calc.gel(pic), part = (f) => Calc.frameSize(f).reduce((m, n) => m * n) / (4 * a * b);
+  assert.ok(part(q) > 0.8 && part(q) < 1.2, `${q.map((p) => p.map(Math.round))}`); assert.equal(q.leans, true);
+  assert.ok(part(Calc.gel(pic, 0, false, true)) > 2, 'with the usual weights it is the tray');
+});
 test('a light gel that fills the photo stays whole', () => {
   let seed = 7;
   const W = 500, H = 400, lanes = 10, p = W / (lanes + 1), next = () => (seed = seed * 16807 % 2147483647) / 2147483647, bands = Array.from({ length: lanes }, () => Array.from({ length: 7 }, () => [0.1 + 0.8 * next(), 0.3 * next()]));
