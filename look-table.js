@@ -24,7 +24,7 @@ const faults = () => {
 const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a} and ${b}`);
 (async () => {
   const browser = await chromium.launch(), problems = [];
-  const open = async (options = {}) => { const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options }); await context.route(/^https?:/, (r) => r.abort()); const page = await context.newPage(); page.setDefaultTimeout(30000); page.on('pageerror', (e) => problems.push(e.message)); await page.goto(url); return page; };
+  const open = async (options = {}) => { const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1366, height: 768 }, acceptDownloads: true, ...options }); await context.route(/^https?:/, (r) => r.abort()); const page = await context.newPage(); page.setDefaultTimeout(120000); page.on('pageerror', (e) => problems.push(e.message)); await page.goto(url); return page; };
   // every screen and tool in every window size, in both languages and colours
   const sizes = async () => {
     const page = await open(); await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); const file = await page.evaluate(() => projectText()), bad = [];

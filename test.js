@@ -159,6 +159,15 @@ test('ladder labels keep their distance and stay as near as possible', () => {
   assert.deepEqual(Figure.spread([10, 10, 10], 3, 0, 40), [7, 10, 13]);
   assert.deepEqual(Figure.spread([0, 0, 40], 3, 2, 39), [2, 5, 39]);
 });
+test('the sizes of every ladder are those of the maker', () => { // copied from the manuals and product pages in README.md, apart from ladders.js
+  const maker = {
+    gr1k: '10000 8000 6000 5000 4000 3500 3000 2500 2000 1500 1000 750 500 250', gr1kp: '20000 10000 7000 5000 4000 3000 2000 1500 1000 700 500 400 300 200 75', gr100: '1000 900 800 700 600 500 400 300 200 100', gr100p: '3000 2000 1500 1200 1000 900 800 700 600 500 400 300 200 100', gr50: '1000 900 800 700 600 500 400 300 250 200 150 100 50',
+    neb1k: '10000 8000 6000 5000 4000 3000 2000 1500 1000 500', neb1kp: '10000 8000 6000 5000 4000 3000 2000 1500 1200 1000 900 800 700 600 500 400 300 200 100', neb100: '1517 1200 1000 900 800 700 600 500 400 300 200 100',
+    prplus: '250 130 100 70 55 35 25 15 10', pr: '180 130 100 70 55 40 35 25 15 10', pp: '250 150 100 75 50 37 25 20 15 10', nebc: '250 180 130 95 72 55 43 34 26 17 10', nebu: '200 150 100 85 70 60 50 40 30 25 20 15 10',
+  };
+  for (const [k, sizes] of Object.entries(maker)) assert.equal(Ladders[k].sizes.join(' '), sizes, k);
+  for (const [k, l] of Object.entries(Ladders)) assert.ok(maker[k] || l.kind === 'rna', `${k} has no checked sizes`);
+});
 test('every ladder runs from large to small and its bright bands exist', () => {
   for (const l of Object.values(Ladders)) { assert.deepEqual(l.sizes, [...new Set(l.sizes)].sort((a, b) => b - a), l.name); for (const b of l.bright) assert.ok(l.sizes.includes(b), l.name); }
 });
@@ -800,6 +809,18 @@ test('a lane name on the screen: one line, two lines, or not at all', () => {
   assert.equal(Figure.lines('Overexpression', 8, m), null);
   assert.equal(Figure.lines('Sample number 10', 8, m), null);
 });
+test('near the end of a slanted gel, where only one of two ladders still reaches, the size takes the slant into account', () => {
+  const sizes = Ladders.neb100.sizes, at = (size, x) => (0.1 + 0.8 / (1 + (size / 700) ** 0.9)) * (1 + 0.05 * (x - 0.5)), ladders = [0.05, 0.95].map((x) => ({ x, marks: sizes.map((size) => ({ size, y: at(size, x) })) }));
+  let one = 0; for (const x of [0.2, 0.5, 0.8]) for (const size of [105, 110, 120, 1350, 1450, 1500]) {
+    const y = at(size, x), s = Calc.sizeIn(ladders, x, y); one += !Calc.sizeAt(ladders[0].marks, y).limit !== !Calc.sizeAt(ladders[1].marks, y).limit;
+    assert.equal(s.limit, ''); assert.ok(Math.abs(s.size / size - 1) < 0.03, `${size} at ${x}: ${s.size}`); assert.ok(Math.abs(Read.size(ladders, x, y).size - s.size) < 1e-6);
+  }
+  assert.ok(one > 4, 'some of these places lie beyond one of the ladders');
+  // two different ladders: they share only 500, 1000 and a few more, and below 500 and above 1517 one of them counts
+  const two = [['neb100', 0.05], ['neb1k', 0.95]].map(([key, x]) => ({ x, marks: Ladders[key].sizes.map((size) => ({ size, y: at(size, x) })) })), worst = (size) => Calc.sizeIn(two, 0.5, at(size, 0.5)).size / size - 1;
+  for (const size of [150, 250, 420, 2500, 3500, 5500]) assert.ok(Math.abs(worst(size)) < 0.1, `${size}: ${worst(size)}`);
+  assert.equal(Calc.sizeIn(ladders, 0.5, at(60, 0.5)).limit, '<'); assert.equal(Calc.sizeIn(ladders, 0.5, at(2500, 0.5)).limit, '>');
+});
 test('the calibration curve is a straight line through log10(size)', () => {
   const at = (size) => (4 - Math.log10(size)) / 2.5, points = [10000, 3000, 1000, 500].map((size) => ({ x: at(size), size })), l = Extras.line(points);
   assert.ok(Math.abs(l.slope + 2.5) < 1e-9 && Math.abs(l.start - 4) < 1e-9 && Math.abs(l.r2 - 1) < 1e-9 && Math.abs(l.size(at(1500)) - 1500) < 1e-6);
@@ -965,6 +986,7 @@ test('practice gels have answers that can be found, and the judging is right', (
   assert.deepEqual(Learn.puzzle(5), Learn.puzzle(5)); const at = [0, 1, 2, 3, 4, 5].map((i) => Learn.laneX(i, 6)); assert.deepEqual(Learn.judgeLanes(at, 6), { right: 6, wrong: 0, missed: 0 }); assert.deepEqual(Learn.judgeLanes([at[0], at[0] + 0.01, at[1] + 0.07], 6), { right: 1, wrong: 2, missed: 5 });
   assert.deepEqual([540, 551, 0, null].map((v) => Learn.judgeSize(v, 500)), [true, false, false, false]);
 });
+test('the explanation of a ladder says that larger pieces run less far', () => { assert.match(TEXT.nl.why.bands[0], /Hoe groter .* hoe minder ver/); assert.match(TEXT.en.why.bands[0], /larger .* less far/); assert.doesNotMatch(TEXT.nl.why.bands[0] + TEXT.en.why.bands[0], /evenredig|in proportion/); });
 test('every step says why it is there', () => { for (const T of [TEXT.nl, TEXT.en]) assert.deepEqual(Object.keys(T.why).sort(), ['bands', 'compare', 'crop', 'figure', 'fill', 'gels', 'lanes', 'light', 'notes', 'remarks']); });
 
 test('saved tests: names and sizes, which band is which, and a band just above', () => {
