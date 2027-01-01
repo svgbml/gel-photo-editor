@@ -1235,3 +1235,10 @@ test('a large size is missing: no sizes above the thickest band', () => {
   const all = Ladders.neb1k.sizes.map((size, i) => ({ size, y: 0.1 + i * 0.05 })), some = all.filter((m) => m.size !== 5000), named = (marks) => Calc.allLarge(marks, Ladders.neb1k).map((m) => m.size);
   assert.equal(Calc.allLarge(all, Ladders.neb1k), all); assert.deepEqual(named(some), [3000, 2000, 1500, 1000, 500]); assert.deepEqual(named(all.filter((m) => m.size !== 1000)).length, 9, 'a small one missing: the rest stays');
 });
+test('the largest size and one more are missing: no sizes above the foot of the large ones', () => {
+  const marks = (key, ...gone) => Ladders[key].sizes.map((size, i) => ({ size, y: 0.1 + i * 0.05 })).filter((m) => !gone.includes(m.size)), named = (key, ...gone) => Calc.noCount(marks(key, ...gone), Ladders[key]).map((m) => m.size);
+  assert.deepEqual(named('neb1k', 10000, 4000), [3000, 2000, 1500, 1000, 500]); assert.deepEqual(named('neb100', 1517, 900), [500, 400, 300, 200, 100]);
+  assert.equal(named('neb1k', 10000).length, 9, 'only the largest is missing'); assert.equal(named('neb1k', 8000, 4000).length, 8, 'the largest is there'); assert.equal(named('neb1k', 10000, 500).length, 8, 'the other one is small');
+  assert.equal(named('neb100', 1517, 1200, 900).length, 9, 'the largest one left is a thick band: that one is sure'); assert.equal(named('neb100', 1517, 1200, 1000).length, 5);
+  assert.equal(named('gr1kp', 20000, 10000).length, 13, 'another ladder: as before');
+});

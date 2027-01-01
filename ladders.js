@@ -18,4 +18,5 @@ globalThis.Ladders = {
 };
 // This band is clearly stronger than the next larger one. A reading in which it is not lies one band off.
 for (const k of ['neb100', 'gr100', 'gr100p']) Ladders[k].bright.over = 500;
-Ladders.neb1k.bright.main = 3000;
+Ladders.neb1k.bright.main = Ladders.neb1k.bright.foot = 3000;
+Ladders.neb100.bright.foot = 500;

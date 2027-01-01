@@ -77,7 +77,7 @@ function relane(g, count) { // in the frame from before the crop; a crop that th
 }
 // The same ladder in the same lane of both halves, with a size on each of its bright bands: that only happens if there really are two rows.
 const sameLadder = (a, b) => {
-  const of = (g) => (certain(g) ? g.lanes.filter((l) => l.ladder && l.marks.length && Ladders[ladderOf(g, l)].bright.every((s) => l.marks.some((m) => m.size === s))) : []);
+  const of = (g) => (certain(g) ? g.lanes.filter((l) => l.ladder && l.marks.length && ((bright) => bright.every((s) => l.marks.some((m) => m.size === s) || s > bright.foot && l.marks.every((m) => m.size <= bright.foot)))(Ladders[ladderOf(g, l)].bright)) : []);
   return of(a).some((l) => of(b).some((k) => ladderOf(a, l) === ladderOf(b, k) && Math.abs(l.x - k.x) < 0.03));
 };
 function ready(g) { // gives the message about it, or null if there was nothing to do

@@ -1113,6 +1113,8 @@ const Calc = {
   },
   // The large sizes lie close together, so with one missing the others are easily one band off. Then there are no sizes above the thickest band.
   allLarge(marks, { sizes, bright }) { const top = Math.max(...bright); return sizes.every((s) => s <= top || marks.some((m) => m.size === s)) ? marks : marks.filter((m) => m.size <= top); },
+  // With the largest size and one more missing, the large sizes cannot be counted from either end. Then there are none above the foot: the smallest thick band. Unless the largest one left is a thick band itself.
+  noCount(marks, { sizes, bright }) { const gone = sizes.filter((s) => s > bright.foot && marks.every((m) => m.size !== s)); return gone.length > 1 && gone.includes(sizes[0]) && !bright.includes(Math.max(...marks.map((m) => m.size ?? 0))) ? marks.filter((m) => !(m.size > bright.foot)) : marks; },
   // A known ladder tells how far every size ran in this gel, and so where the bands of any other ladder lie. Samples hardly ever fit that.
   // marks: the known ladder, main: its key. Returns { key, hits }, or null if no ladder fits or two fit about as well.
   beside(marks, peaks, ladders, main, strongest = 0) { // strongest: the strongest band of the gel; the bands of a ladder are not much weaker
