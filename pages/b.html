@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.28',      // the release gets the same number, with a v in front
+  version: '1.15.27',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -1319,9 +1319,9 @@ const K = {
   clean: 6, within: 0.5, lone: 0.03, // a weak band that stands by itself: how many times the noise of its lane, up to which part it may go on between the lanes, and how far from a stronger one
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
-  drawn: [0.7, 0.85], // a line over the photo: from which part it goes on between the lanes, and how even it is
+  drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, astray: 0.6, bent: 0.005, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -2153,15 +2153,17 @@ const Calc = {
     return Math.min(...[a, b].map((m) => lift(strip(m, gap * 0.04), 0.01))) / Math.max(lift(strip((a + b) / 2, gap * 0.1), 0.004), 1e-6);
   },
   // A line, a frame or the edge of the gel: it runs on past both sides of the lane, and is as strong everywhere. Bands of two lanes that touch are weaker where they meet.
+  // And it is about as strong in every lane of the gel: bands of lanes without any gap between them, as in a virtual gel, differ.
   drawn(base, dark, xs, x, y) {
     if (Calc.across(base, dark, xs, x, y) < K.drawn[0]) return false;
     const { h } = base, [a, b] = Calc.borders(xs, x), w = b - a, at = Math.round(y * h - 0.5), near = Math.round(h * 0.008), far = Math.round(h * 0.03);
-    const lifts = Array.from({ length: 13 }, (_, i) => x + (i - 6) / 8 * w).filter((m) => m > 0.01 && m < 0.99).map((m) => {
+    const lift = (m) => {
       const s = Calc.smooth(Calc.smooth(Calc.profile(base, dark, [Math.max(0, m - w * 0.07), Math.min(1, m + w * 0.07)]), h / 1000), h / 1000); let t = Calc.clamp(at, 0, h - 1);
       for (let i = Math.max(0, at - near); i <= Math.min(h - 1, at + near); i++) if (s[i] > s[t]) t = i;
       return s[t] - Math.max(Math.min(...s.subarray(Math.max(0, t - far), t + 1)), Math.min(...s.subarray(t, t + far + 1)));
-    });
-    return Math.min(...lifts) > K.drawn[1] * Calc.at(Calc.sort(lifts), 0.5);
+    };
+    const lifts = Array.from({ length: 13 }, (_, i) => x + (i - 6) / 8 * w).filter((m) => m > 0.01 && m < 0.99).map(lift), own = lift(x);
+    return Math.min(...lifts) > K.drawn[1] * Calc.at(Calc.sort(lifts), 0.5) && xs.every((m) => { const r = lift(m) / own; return r > K.drawn[2] && r < 1 / K.drawn[2]; });
   },
   // A very strong band has a flat top, and then fine() sees its two edges. Edges without a dip between them become one band again. bands: from top to bottom.
   whole(profile, bands) {
@@ -2396,21 +2398,6 @@ const Calc = {
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
   ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.thousand(Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna), peaks, bright) : []; },
-  // Is a DNA ladder read a band off? Then a clear band has no size. Gives how far the bands are from one smooth curve if every clear band gets a size of the same ladder, as a part of how far they are from it now. 1: nothing to compare.
-  astray(marks, peaks, sizes) {
-    const M = marks.filter((m) => m.size > 0).sort((a, b) => a.y - b.y), now = M.map((m) => sizes.indexOf(m.size)); if (M.length < 5 || now.includes(-1)) return 1;
-    const rises = M.map((m) => peaks.filter((p) => Math.abs(p.y - m.y) < 0.012).reduce((p, q) => (Math.abs(q.y - m.y) < Math.abs(p.y - m.y) ? q : p), { y: 9, rise: 0 }).rise), usual = Calc.at(Calc.sort(rises), 0.5);
-    const free = peaks.filter((p) => p.rise >= usual / 2 && p.y > Math.max(0.04, M[0].y - 0.15) && p.y < 0.95 && M.every((m) => Math.abs(m.y - p.y) > 0.006)), Y = [...M.filter((m, i) => rises[i] >= usual / 5), ...free].map((m) => m.y).sort((a, b) => a - b);
-    if (!free.length || free.length > 3 || Y.length < 6) return 1;
-    const lists = [], skip = Math.min(3, now.at(-1) - now[0] + 2 - M.length), add = (list, left) => { if (list.length === Y.length) lists.push(list); else for (let k = list.at(-1) + 1; k < sizes.length && k <= list.at(-1) + 1 + left; k++) add([...list, k], left - (k - list.at(-1) - 1)); };
-    sizes.forEach((_, i) => add([i], skip));
-    const curves = []; for (const slope of [0.6, 0.8, 1, 1.2]) for (let mid = 60; mid < 40000; mid *= 1.3) curves.push(sizes.map((s) => 1 / (1 + (s / mid) ** slope)));
-    const off = (list, ys) => Math.sqrt(Math.min(...curves.map((u) => {
-      const n = ys.length; let mx = 0, my = 0, xy = 0, xx = 0, yy = 0; for (let i = 0; i < n; i++) { mx += u[list[i]] / n; my += ys[i] / n; }
-      for (let i = 0; i < n; i++) { const x = u[list[i]] - mx, y = ys[i] - my; xy += x * y; xx += x * x; yy += y * y; } return xy > 0 ? Math.max(0, yy - xy * xy / xx) / n : Infinity;
-    }))) / (ys.at(-1) - ys[0]);
-    const own = off(now, M.map((m) => m.y)); return own > K.bent ? Math.min(1, ...lists.map((l) => off(l, Y) / own)) : 1;
-  },
   // The largest DNA sizes lie close together, and the thick band below them can hide one. Then all of them are easily one size off. The distances between them show it: 10000 and 8000 lie close, then a gap, then 6000 and 5000. Only makes sizes larger.
   upper(marks, peaks, sizes, bright) {
     const anchor = Math.max(...bright), above = sizes.filter((s) => s > anchor), base = marks.find((m) => m.size === anchor), named = marks.filter((m) => m.size > anchor); if (anchor < 3000 || above.length < 5 || !base || !named.length) return marks;
@@ -6636,7 +6623,7 @@ function bothRows(pair, sure = []) {
     if (certain(k) && laddersOf(k).length) return;
     const l = best[i][first.key].l; if (k.kind !== 'dna') setKind(k, 'dna');
     if (!l.ladder) Object.assign(l, { ladder: true, name: 'M' });
-    k.ladder = first.key; k.others = []; for (const m of k.lanes) m.key = ''; if (best[i][first.key].score >= Calc.K.bothOwn) { findLadder(k); astray(k, next.key); } k.auto = JSON.stringify(k.lanes); // a row that fits badly by itself gets the name, but no sizes: they could be a band off
+    k.ladder = first.key; k.others = []; for (const m of k.lanes) m.key = ''; if (best[i][first.key].score >= Calc.K.bothOwn) findLadder(k); k.auto = JSON.stringify(k.lanes); // a row that fits badly by itself gets the name, but no sizes: they could be a band off
   });
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
@@ -6658,7 +6645,7 @@ function splitRows(g) {
     if (a.ladder === b.ladder) { // the same in both: then judge them together
       const which = (of) => Calc.which(of.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => lineOf(k, l))), laddersFor('dna'), Calc.CURVE.dna), r = which(pair), each = pair.map((k) => which([k]));
       if (each.some((q) => q.speck && !firm('dna', q))) for (const k of pair) { k.others = k.others.length ? k.others : [r.next]; for (const l of k.lanes) l.marks = []; } // it does not fit one of the two, so the other may be chance
-      else if (r.key === a.ladder && !r.others.length && firm('dna', r)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); astray(k, r.next); }
+      else if (r.key === a.ladder && !r.others.length && firm('dna', r)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
     } else if (certain(a) || certain(b)) { // one of the two may well be wrong: the user chooses
       [a.others, b.others] = [[...new Set([...a.others, b.ladder])], [...new Set([...b.others, a.ladder])]];
       for (const k of pair) for (const l of k.lanes) l.marks = [];
@@ -6759,12 +6746,6 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   smallEnd(g);
   flatTops(g);
   toMiddle(g);
-  astray(g, r.next);
-}
-// A certain DNA ladder that lies on a clearly smoother curve when no clear band is passed over is read a band off, or it is another ladder: then the user says which one it is.
-function astray(g, next) {
-  if (g.kind !== 'dna' || g.picked || !certain(g) || !g.lanes.some((l) => l.ladder && Calc.astray(l.marks, Calc.fine(profileOf(g, l), Calc.K.faintest), sizesOf(g, l)) < Calc.K.astray)) return;
-  g.others = [next ?? Object.keys(laddersFor('dna')).find((k) => k !== g.ladder)]; for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
 const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) Calc.amid(lineOf(g, l), l.marks.map((m) => m.y)).forEach((y, i) => { l.marks[i] = { ...l.marks[i], y }; }); };
 const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
@@ -6839,11 +6820,11 @@ function bandsIn(g, l, weak = false) {
   const strong = most < all.low * 0.1 ? all.low : most; // nothing but noise beside the front or the low band that the lanes share: then that one is the measure
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
-  const one = all.get(l.x).filter((p) => !Calc.grainy(p, g.kind === 'protein') && (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
-  const found = Calc.whole(lineOf(g, l), one);
+  const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
+  const found = Calc.whole(lineOf(g, l), one).filter((p) => !Calc.grainy(p, g.kind === 'protein')); // only now: ripples on the flat top of an overexposed band hold its two edges together
   if (weak && !l.ladder) found.push(...Calc.lone(baseOf(g), g.tone.dark, xs, l.x, gap, strong, all.get(l.x), one));
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
-  if (weak && !l.ladder) found.push(...Calc.broad(baseOf(g), g.tone.dark, xs, l.x, gap, lineOf(g, l), strong, found));
+  if (weak && !l.ladder && g.kind === 'dna') found.push(...Calc.broad(baseOf(g), g.tone.dark, xs, l.x, gap, lineOf(g, l), strong, found));
   const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => (p.y > row || p.rise > strong / 2) && (l.ladder || !Calc.drawn(baseOf(g), g.tone.dark, xs, l.x, p.y))).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
   const places = Calc.amid(lineOf(g, l), bands.map((p) => p.y));
   return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
