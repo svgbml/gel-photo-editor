@@ -159,6 +159,15 @@ test('ladder labels keep their distance and stay as near as possible', () => {
   assert.deepEqual(Figure.spread([10, 10, 10], 3, 0, 40), [7, 10, 13]);
   assert.deepEqual(Figure.spread([0, 0, 40], 3, 2, 39), [2, 5, 39]);
 });
+test('the sizes of every ladder are those of the maker', () => { // copied from the manuals and product pages in README.md, apart from ladders.js
+  const maker = {
+    gr1k: '10000 8000 6000 5000 4000 3500 3000 2500 2000 1500 1000 750 500 250', gr1kp: '20000 10000 7000 5000 4000 3000 2000 1500 1000 700 500 400 300 200 75', gr100: '1000 900 800 700 600 500 400 300 200 100', gr100p: '3000 2000 1500 1200 1000 900 800 700 600 500 400 300 200 100', gr50: '1000 900 800 700 600 500 400 300 250 200 150 100 50',
+    neb1k: '10000 8000 6000 5000 4000 3000 2000 1500 1000 500', neb1kp: '10000 8000 6000 5000 4000 3000 2000 1500 1200 1000 900 800 700 600 500 400 300 200 100', neb100: '1517 1200 1000 900 800 700 600 500 400 300 200 100',
+    prplus: '250 130 100 70 55 35 25 15 10', pr: '180 130 100 70 55 40 35 25 15 10', pp: '250 150 100 75 50 37 25 20 15 10', nebc: '250 180 130 95 72 55 43 34 26 17 10', nebu: '200 150 100 85 70 60 50 40 30 25 20 15 10',
+  };
+  for (const [k, sizes] of Object.entries(maker)) assert.equal(Ladders[k].sizes.join(' '), sizes, k);
+  for (const [k, l] of Object.entries(Ladders)) assert.ok(maker[k] || l.kind === 'rna', `${k} has no checked sizes`);
+});
 test('every ladder runs from large to small and its bright bands exist', () => {
   for (const l of Object.values(Ladders)) { assert.deepEqual(l.sizes, [...new Set(l.sizes)].sort((a, b) => b - a), l.name); for (const b of l.bright) assert.ok(l.sizes.includes(b), l.name); }
 });
