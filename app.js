@@ -1343,7 +1343,7 @@ $('myLadders').onchange = (e) => {
   $('myLadders').querySelector(`[value="${at}"]`).focus();
 };
 $('custom').onchange = () => { const g = gel(); change(() => { g.custom = $('custom').value; keepOwn(g); findLadder(g); }); };
-$('unit').onchange = () => change(() => { gel().unit = $('unit').value; });
+$('unit').onchange = () => change(() => setUnit(gel(), $('unit').value));
 $('findLadder').onclick = () => change(() => { gel().others = []; findLadder(gel()); });
 $('shiftUp').onclick = () => change(() => shift(gel(), 1));
 $('shiftDown').onclick = () => change(() => shift(gel(), -1));

@@ -150,6 +150,7 @@ $('copyDo').onclick = () => {
   let n = 0;
   change(() => {
     if (!other.lanes.length) findLanes(other, null);
+    if (g.kind === 'dna' && other.kind === 'dna' && g.unit !== other.unit) setUnit(other, g.unit === 'kb' ? 'kb' : baseUnit(other)); // the expected sizes are copied as typed
     const from = natural(g), to = natural(other);
     other.rows = [...g.rows]; if (g.kind === other.kind) other.expect = g.expect;
     from.forEach((l, i) => {

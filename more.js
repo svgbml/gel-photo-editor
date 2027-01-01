@@ -4,6 +4,12 @@
 
 // ---------- expected sizes ----------
 const sizeList = (text) => String(text ?? '').split(/[\s;/]+|,(?!\d)/).map(Kit.number).filter((x) => x > 0);
+const typedNumber = (v) => num(v, 6).replace(lang === 'nl' ? /\./g : /,/g, ''); // as someone types it, without a separator for thousands
+// Another unit: the sizes that were typed go along, so that 620 bp becomes 0,62 kb and not 620 kb.
+function setUnit(g, unit) {
+  const k = (g.unit === 'kb' ? 1000 : 1) / (unit === 'kb' ? 1000 : 1), other = (text) => String(text ?? '').split(/([\s;/]+|,(?!\d))/).map((s, i) => { const v = i % 2 ? null : Kit.number(s); return v === null ? s : typedNumber(v * k); }).join('');
+  for (const r of rowsOfGel(g)) { r.unit = unit; if (k !== 1) { r.expect = other(r.expect); for (const l of [...r.lanes, ...r.away ?? []]) if (l.expect) l.expect = other(l.expect); } }
+}
 // What should be in a lane, in bp or kDa. The lane's own sizes come before those of the whole gel; "-" means nothing.
 const wantsOf = (g, l) => (l.ladder || ['empty', 'uncut'].includes(l.role) || (l.role === 'neg' && !l.expect) ? [] : sizeList(l.expect || g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)));
 const bandWords = (g, l, b) => (b.mark?.form ? formName(b.mark.form) : l.role === 'uncut' ? t('noForm') : (b.size && doubtful(g, b.size) ? '≈ ' : '') + sizeWords(g, b.size));

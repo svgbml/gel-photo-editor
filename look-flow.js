@@ -35,6 +35,15 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       assert.equal(await page.locator('#paperFigure svg [data-e^="gel"]').count(), 0); assert.ok(await page.locator('#paperFigure svg use').count(), 'the gel is there');
       assert.doesNotMatch(await page.evaluate(() => captionNow() + reportText()), /Niet getoond|Weggelaten/, 'the picture shows all lanes, so the text may not say that they are left out'); await page.context().close();
     },
+    // Another unit: the sizes the user typed mean the same as before.
+    unit: async () => {
+      const page = await open(); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] }); await page.evaluate(() => change(() => { const g = gel(); g.lanes[2].expect = '620 / 1500'; g.expect = '1500, 800'; }));
+      const wants = () => page.evaluate(() => S.gels.map((g) => natural(g).map((l) => wantsOf(g, l)))), was = await wants(), typed = () => page.evaluate(() => [gel().expect, gel().lanes[2].expect]);
+      await page.evaluate(() => { go('bands'); $('unit').value = 'kb'; $('unit').onchange(); }); assert.deepEqual(await typed(), ['1,5, 0,8', '0,62 / 1,5']); assert.deepEqual(await wants(), was);
+      await page.evaluate(() => { options('type', Object.keys(TYPES).map((k) => [k, k]), ''); $('type').value = 'rna'; $('type').onchange(); }); assert.deepEqual(await wants(), was, 'nt after kb'); await page.evaluate(() => { options('type', Object.keys(TYPES).map((k) => [k, k]), ''); $('type').value = 'agarose'; $('type').onchange(); });
+      await page.evaluate(invent, { rows: [['neb1k', ...DNA]] }); await page.evaluate(() => { go('bands'); $('unit').value = 'kb'; $('unit').onchange(); now = S.gels[0].id; render(); options('copyTo', S.gels.map((g) => [String(g.id), '']), ''); $('copyTo').value = String(S.gels[1].id); $('copyDo').onclick(); });
+      const [a, b] = await wants(); assert.deepEqual(b, a, 'what was copied to a gel in kb'); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }

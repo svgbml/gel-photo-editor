@@ -14,7 +14,7 @@ const typeOf = (g) => g.type || (g.kind === 'dna' ? 'agarose' : 'sds'), isRna = 
 function setType(g, type) {
   const rna = isRna(g);
   if (g.kind !== TYPES[type]) setKind(g, TYPES[type]);
-  g.type = ['agarose', 'sds'].includes(type) ? '' : type; g.chosen = true; g.unit = baseUnit(g);
+  g.type = ['agarose', 'sds'].includes(type) ? '' : type; g.chosen = true; if (g.kind === 'protein') g.unit = 'kDa'; else setUnit(g, baseUnit(g));
   if (rna === isRna(g)) return;
   g.ladder = isRna(g) ? recall('ladder-rna', 'ribohigh') : recall('ladder-dna', 'gr1k'); g.picked = true; g.others = [];
   for (const l of g.lanes) { l.key = ''; if (l.ladder) l.marks = []; }
