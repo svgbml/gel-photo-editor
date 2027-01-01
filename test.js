@@ -38,6 +38,12 @@ test('the row of wells tells how far a frame still is from level', () => {
   for (const deg of [0.3, -0.5, 1]) { const q = Calc.turnPoints(all, deg, Calc.middle(all)), w = Wells.find(pic, q, false); assert.ok(w.sure); close(Wells.level(pic, q, w), -deg, 0.06, 'angle'); }
   assert.equal(Wells.level(pic, all, Wells.find(pic, all, false)), 0, 'level already');
 });
+test('light that rises to one side turns the frame of a straight gel; found again with even light it is level', () => {
+  let seed = 5; const W = 550, H = 400, rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, pitch = W / 7.5, bands = [Ladders.gr1k.sizes.map(Example.dnaAt), [0.47], [0.47, 0.62], [0.62], [], [0.4], [0.55]], was = Calc.K.even;
+  const pic = { w: W, h: H, ch: 1, data: Float32Array.from({ length: W * H }, (_, i) => { const x = i % W, y = Math.floor(i / W) / H, k = Math.min(6, Math.max(0, Math.round(x / pitch - 0.75))), in_ = Math.abs(x - (k + 0.75) * pitch) < 0.36 * pitch; return 0.09 + 0.08 * x / W + 0.01 * (rnd() + rnd() - 1) + (in_ ? bands[k].reduce((t, b) => t + 0.5 * Math.exp(-(((y - b) * 320) ** 2) / 8), 0) - 0.04 * (Math.abs(y - 0.06) < 0.008) : 0); }) };
+  const lean = (q) => Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]) * 180 / Math.PI, q = Calc.gel(pic); assert.ok(Math.abs(lean(q)) > 0.1);
+  try { Calc.K.even = 0.15; close(lean(q) + Calc.evened(pic, q, false), 0, 0.08, 'angle'); } finally { Calc.K.even = was; }
+});
 test('straightening follows the angle of the bands', () => {
   const { pic } = protein, W = pic.w, H = pic.h, q = [[W * 0.1, H * 0.1], [W * 0.9, H * 0.1], [W * 0.9, H * 0.9], [W * 0.1, H * 0.9]];
   for (const extra of [-4, 0, 4]) close(Calc.slant(Calc.cut(pic, Calc.turnPoints(q, extra, Calc.middle(q)), 900)), 2.58 - extra, 0.7);

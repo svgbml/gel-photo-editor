@@ -88,10 +88,10 @@ function setKind(g, kind) {
 }
 // The edges of a gel tell its angle less exactly than its wells: uneven light or a cut that is not square pulls at them. A certain row of wells straightens the frame.
 function straight(g) {
-  const w = wellsOf(g), was = g.quad, deg = Calc.K.wells && w.sure ? Wells.level(viewOf(g), was, w) : 0;
+  const { K } = Calc, v = viewOf(g), w = wellsOf(g), was = g.quad, level = K.wells && w.sure ? Wells.level(v, was, w) : 0, deg = level || (K.even && !w.sure ? Calc.evened(v, was, g.tone.dark) : 0);
   if (!deg) return;
   g.quad = Calc.turnPoints(was, deg, Calc.middle(was)); setTone(g, true);
-  if (!wellsOf(g).sure) { g.quad = was; setTone(g, true); }
+  if (level && !wellsOf(g).sure) { g.quad = was; setTone(g, true); }
 }
 // The gel in the photo, turned along with it. Undo gives the whole photo back.
 function findGel(g, usual = false) {
