@@ -505,7 +505,8 @@ const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter((
 const clearHalf = (g, l) => { const [a, b] = Calc.borders(g.lanes.map((k) => k.x), l.x), mid = (a + b) / 2; return l.x <= Math.min(...g.lanes.map((k) => k.x)) ? [mid, b] : [a, mid]; }; // by place: the user can change the order
 const lineOf = (g, l) => (l.ruled ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : profileOf(g, l)); // ruled: the ladder was only found on that half, so its marks stay with it
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
-function guessLadder(g, other = null, half = false) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
+function guessLadder(g, other = null, half = false) { readLadder(g, other, half); sameBands(g); }
+function readLadder(g, other, half) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
   const profiles = g.lanes.map((l) => profileOf(g, l)), outer = (i) => i === 0 || i === g.lanes.length - 1, away = (i) => Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, g.lanes[i])), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
   // With dark bands the lanes that look like a ladder come first, and only those say which ladder it is: a sample can fit some ladder just as well.
   let near = null, none = false;
@@ -598,6 +599,13 @@ function amongMine(g) {
   g.ladder = q.key; g.others = [];
   g.lanes.forEach((l, i) => Object.assign(l, q.marks[i] ? { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: q.marks[i] } : {}));
   flatTops(g); toMiddle(g); g.auto = JSON.stringify(g.lanes);
+}
+// A lane with the same bands at the same heights as a ladder lane is that ladder too.
+function sameBands(g) {
+  if (g.kind !== 'dna' || g.picked || g.upside || g.two || !g.lanes.some((l) => l.ladder)) return;
+  const [least, part, n] = Calc.K.sameBands, lists = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * least).sort((p, q) => p.y - q.y); });
+  const more = g.lanes.filter((l, i) => !l.ladder && g.lanes.some((k, j) => { if (!k.ladder) return false; const q = Calc.matched(lists[j], lists[i]); return q.n >= n && q.part >= part; }));
+  for (const l of more) { Object.assign(l, { ladder: true, name: 'M' }); if (certain(g)) findLadder(g, l); }
 }
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
@@ -840,7 +848,7 @@ function reportText(l = lang) {
     if (tone.gamma !== 1) out.push(t('rep_gamma', { v: num(tone.gamma, 2) }));
     if (tone.invert) out.push(t('rep_invert'));
     for (const n of g.notes.filter((k) => k.kind === 'zoom')) out.push(t('rep_zoom', { x: num(Math.abs(n.x2 - n.x) * 100, 0), y: num(Math.abs(n.y2 - n.y) * 100, 0) }));
-    if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? 'rep_near')); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
+    if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? (g.kind === 'protein' && g.type !== 'native' ? 'rep_nearProtein' : 'rep_near'))); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
     if (stripsOf(g).length) out.push(t('rep_strips', { list: stripsOf(g).map((s) => `${num(s.a * 100, 0)}–${num(s.b * 100, 0)}${s.name ? ` (${Figure.plain(s.name)})` : ''}`).join(', ') }));
     out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
     const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = leftOut(g);
