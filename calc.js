@@ -14,6 +14,7 @@ const K = {
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
+  sameBands: [0.08, 0.87, 8], // a lane is a ladder like another: from which part of the strongest band a band counts, which part of the bands lies at the same height, and how many at least
   twins: [5, 0.75, 0.06, 0.06, 1.5, 0.45], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, how weak a band may be against the strongest, and the limits for wide and like: bands at even distances come back by chance
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
@@ -426,6 +427,16 @@ const Calc = {
     const part = [6, 5, 4, 3, 2].map((k) => found.filter((r) => Math.abs(r.p * k / first[1].p - 1) < 0.07).map((q) => [vote(q), q]).sort((a, b) => b[0] - a[0])[0]).find((x) => x && x[0] > Math.max(K.min, first[0] * K.part));
     const win = part ?? first, near = found.filter((r) => Math.abs(r.p / win[1].p - 1) < 0.05).sort((a, b) => b.v - a.v);
     return { pitch: Calc.at(Calc.sort(near.slice(0, 5).map((r) => r.p)), 0.5), sure: near[0].v / 2, votes: win[0], row: near[0].row };
+  },
+  // How alike the bands of two lanes lie, with one lane a little higher or lower: how many bands lie at the same height, and which part of all bands that is.
+  matched(a, b) {
+    let best = { n: 0, part: 0 };
+    if (Math.min(a.length, b.length) < 5 || Math.max(a.length, b.length) > 25) return best; // so many bands is noise
+    for (let t = -0.04; t < 0.041; t += 0.002) {
+      let n = 0, j = 0; for (const p of a) { while (j < b.length && b[j].y < p.y + t - 0.006) j++; if (j < b.length && b[j].y <= p.y + t + 0.006) { n++; j++; } }
+      const part = 2 * n / (a.length + b.length); if (part * n > best.part * best.n) best = { n, part };
+    }
+    return best;
   },
   // The same ladder twice in one lane, the second time lower: then the gel has two rows, also where no wells are visible. peaks: the bands of a lane from top to bottom, { y, rise }. Returns { n, part, at, wide, like }: how many bands come back at the same distance, which part of all bands that is, a height between the two rows, how wide the space there is against the widest in a row, and how much the strength of the same band differs.
   again(peaks) {

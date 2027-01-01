@@ -1179,3 +1179,8 @@ test('the same ladder twice in one lane: two rows, but not for evenly spaced ban
   assert.equal(two(ladder), 0); assert.equal(two(Array.from({ length: 14 }, (_, i) => [0.1 + i * 0.06, 0.3])), 0, 'a ruler or an even ladder');
   assert.equal(two([...ladder, ...low.map(([y, r], i) => [y, i % 2 ? r * 4 : r / 4])]), 0, 'other strengths');
 });
+test('two lanes with the same bands: also a little higher or lower, but not with other bands', () => {
+  const [, part, n] = Calc.K.sameBands, lane = (ys) => ys.map((y) => ({ y, rise: 0.2 })), same = (a, b) => { const q = Calc.matched(lane(a), lane(b)); return q.n >= n && q.part >= part; }, ys = [0.1, 0.13, 0.17, 0.22, 0.28, 0.36, 0.46, 0.58, 0.73];
+  assert.ok(same(ys, ys)); assert.ok(same(ys, ys.map((y) => y + 0.03)), 'a slanted gel'); assert.ok(same(ys, [...ys.slice(0, 4), ...ys.slice(5)]), 'one band missing');
+  assert.ok(!same(ys, ys.map((y) => 0.8 * y + 0.1)), 'another ladder'); assert.ok(!same(ys.slice(0, 5), ys.slice(0, 5)), 'too few bands'); assert.ok(!same(ys, Array.from({ length: 40 }, (_, i) => i / 40)), 'noise');
+});
