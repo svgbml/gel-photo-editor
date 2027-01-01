@@ -616,7 +616,8 @@ function setRole(g, l, role) {
 // Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
 const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder, !!l.ruled])}`, () => {
   const all = g.lanes.map((l) => Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = ({ y, rise }) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015 && (g.tone.dark || p.rise > rise * 0.1))).length >= g.lanes.length * 0.8; // ripples in the other lanes do not make a strong band a row of wells; with dark bands the torn wells differ more
-  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y)).map((list, i) => [g.lanes[i].x, list]));
+  const found = Trouble.bands(all.map((list) => list.filter((p) => !well(p))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y));
+  return Object.assign(new Map(found.map((list, i) => [g.lanes[i].x, list])), { low: found.low });
 });
 // An outer lane with a ruler in it: Trouble.bands trusts nothing there. The half away from the ruler still shows the clear bands. Not at the edge of the gel and not at the wells.
 function besideRuler(g, l, gap, strong) {
@@ -627,7 +628,8 @@ function besideRuler(g, l, gap, strong) {
 }
 // weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel (protein: down to 5% in any case). For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
 function bandsIn(g, l, weak = false) {
-  const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
+  const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, most = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
+  const strong = most < all.low * 0.1 ? all.low : most; // nothing but noise beside the front or the low band that the lanes share: then that one is the measure
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));

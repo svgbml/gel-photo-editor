@@ -32,7 +32,8 @@ const Trouble = {
     const clear = all.map((l) => l.filter((p) => p.rise > Math.max(...l.map((q) => q.rise)) / 3)); // ripples do not count
     const ruler = (l) => l.some((p) => l.some((q) => { const d = q.y - p.y; return d > 0.05 && l.filter((a) => l.some((b) => Math.abs(b.y - a.y - d) < d * 0.12)).length >= 5; }));
     const front = (y) => protein && y > 0.7 && clear.filter((l) => l.some((p) => Math.abs(p.y - y) < 0.02)).length >= all.length * 0.5;
-    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.flatMap((p) => (!front(p.y) ? [p] : !ladder[i] && across(i, p) < Calc.K.front ? [{ ...p, shared: true }] : []))));
+    const out = all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.flatMap((p) => (!front(p.y) ? [p] : !ladder[i] && across(i, p) < Calc.K.front ? [{ ...p, shared: true }] : []))));
+    return Object.assign(out, { low: Calc.at(Calc.sort(all.flatMap((l) => Math.max(0, ...l.filter((p) => front(p.y)).map((p) => p.rise)) || [])), 0.5) || 0 }); // low: how strong that front or shared band is in the middle lane
   },
   // The names of what stands out, most telling first.
   name(m, dna = true) {
