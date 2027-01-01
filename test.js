@@ -83,6 +83,14 @@ test('the name of a ladder above the sizes: a number stays with its unit, and th
   for (const [i, x] of ['100 bp', '1 kb', '(bp)'].entries()) assert.ok(lines.some((l) => (i < 2 ? l.includes(x) : l === x)), `${x} not in ${lines}`);
   for (const x of ['bp', 'kb', '1']) assert.ok(!lines.includes(x), `${x} stands alone in ${lines}`);
 });
+test('a bright photo does not move the sizes of a ladder that the user picked', () => { // 3000 is cut off at white, the largest bands have run together, and there is a speck between 1000 and 500
+  const at = (s) => 0.1 + 0.7 / (1 + (s / 1100) ** 0.8), rise = { 10000: 0.08, 8000: 0.1, 6000: 0.1, 5000: 0.1, 4000: 0.1, 3000: 0.15, 2000: 0.5, 1500: 0.5, 1000: 0.5, 500: 0.4 };
+  for (const gone of [[10000, 8000], [10000, 6000], [10000, 8000, 5000], [10000, 8000, 6000]]) {
+    const seen = Object.keys(rise).map(Number).filter((s) => !gone.includes(s)).map((s) => ({ y: at(s), rise: rise[s] })), peaks = [...seen, { y: at(1000) + (at(500) - at(1000)) * 0.45, rise: 0.05 }].sort((a, b) => a.y - b.y);
+    const marks = Calc.ladder(peaks, Ladders.neb1k.sizes, Ladders.neb1k.bright, Calc.CURVE.dna);
+    for (const s of [3000, 2000, 1500, 1000, 500]) close(marks.find((m) => m.size === s)?.y ?? 9, at(s), 0.001, `${s} without ${gone}`);
+  }
+});
 test('a known ladder tells where the bands of the other ladders lie', () => {
   const at = (size) => 0.02 + 0.8 / (1 + (size / 1100) ** 0.8), bands = (key, skip = []) => Ladders[key].sizes.filter((s) => !skip.includes(s)).map((s) => ({ y: at(s), rise: Ladders[key].bright.includes(s) ? 60 : 30 }));
   const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), marks = Ladders.neb100.sizes.map((size) => ({ y: at(size), size }));
