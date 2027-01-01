@@ -98,6 +98,16 @@ test('the strongest band above 500 of a 100 bp ladder is 1000', () => {
   for (const list of [[band(1000, 0.38, 0.1), band(800, 0.4, 0.2)], [band(900, 0.38, 0.05), band(700, 0.42, 0.2)], [band(1200, 0.35, 0.19), band(800, 0.4, 0.2)]]) assert.deepEqual(name([...list, ...low]), [...list, ...low].map((m) => m.size), 'not clear: nothing changes');
   const plain = [band(800, 0.4, 0.2), ...low]; assert.deepEqual(Calc.thousand(plain, plain, Ladders.gr100.bright), plain, 'here 1000 is not a strong band');
 });
+test('an overexposed band has a flat top: the bright size goes in the middle of it', () => {
+  const sizes = Ladders.neb100.sizes, bright = Ladders.neb100.bright, n = 1000, lane = (from, to) => Float32Array.from({ length: n }, (_, y) => (y >= from && y <= to ? 1 : 0.5));
+  const marks = [[0.5, 1200], [0.56, 900], [0.6, 800]].map(([y, size]) => ({ y, size })), got = (P, list = marks) => Calc.flat(list, P, sizes, bright), find = (list) => list.find((m) => m.size === 1000)?.y;
+  assert.ok(Math.abs(find(got(lane(525, 551))) - 0.5385) < 0.002, 'the middle of the flat stretch');
+  assert.deepEqual(got(lane(525, 551)).filter((m) => m.size !== 1000), marks, 'the other sizes stay');
+  assert.equal(find(got(lane(503, 515))), undefined, 'a stretch that lies elsewhere is not it');
+  assert.equal(find(got(lane(535, 541))), undefined, 'a narrow one is not a thick band');
+  assert.equal(find(got(lane(525, 551), marks.slice(1))), undefined, 'without the size above it the place is not known');
+  const own = [...marks, { y: 0.53, size: 1000 }]; assert.equal(got(lane(525, 551), own), own, 'a size that is there stays where it is');
+});
 test('a known ladder tells where the bands of the other ladders lie', () => {
   const at = (size) => 0.02 + 0.8 / (1 + (size / 1100) ** 0.8), bands = (key, skip = []) => Ladders[key].sizes.filter((s) => !skip.includes(s)).map((s) => ({ y: at(s), rise: Ladders[key].bright.includes(s) ? 60 : 30 }));
   const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), marks = Ladders.neb100.sizes.map((size) => ({ y: at(size), size }));

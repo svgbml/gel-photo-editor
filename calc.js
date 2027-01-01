@@ -955,6 +955,20 @@ const Calc = {
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
   ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.thousand(Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna), peaks, bright) : []; },
+  // An overexposed band has a flat top, and so no peak. If a size that the maker loads more of has no band, and its neighbours do, it is the flat stretch at its place between them. Only adds a size.
+  flat(marks, profile, sizes, bright) {
+    const n = profile.length, at = (i) => marks.find((m) => m.size === sizes[i]), add = [];
+    for (const size of bright) {
+      const i = sizes.indexOf(size), a = at(i - 1), b = at(i + 1) ?? at(i + 2); if (i < 1 || at(i) || !a || !b || b.y <= a.y) continue;
+      const wide = b.y - a.y, y = a.y + wide * Math.log(a.size / size) / Math.log(a.size / b.size), from = Math.ceil(a.y * n), to = Math.floor(b.y * n); let top = 0, up = Math.round(y * n), down = up;
+      for (let k = from; k <= to; k++) top = Math.max(top, profile[k]);
+      if (!(profile[up] >= 0.95 * top)) continue;
+      while (up > from && profile[up - 1] >= 0.95 * top) up--;
+      while (down < to && profile[down + 1] >= 0.95 * top) down++;
+      const mid = (up + down + 1) / 2 / n; if ((down - up) / n >= wide / 4 && Math.abs(mid - y) <= 0.15 * wide) add.push({ y: mid, size });
+    }
+    return add.length ? [...marks, ...add].sort((p, q) => p.y - q.y) : marks;
+  },
   // In some 100 bp ladders the strongest band above 500 is 1000. If no band has that size, and the highest of the smaller ones is by far the strongest, that is the one. What lies above it is then a guess.
   thousand(marks, peaks, bright) {
     if (bright.over !== 500 || !bright.includes(1000) || marks.some((m) => m.size === 1000)) return marks;
