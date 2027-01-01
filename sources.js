@@ -152,10 +152,11 @@ const Sources = {
 
   // ---------- several photos of one blot ----------
   // How much of the range the bands use and how much of the frame is at its limit. plane: values from 0 to 1 of what the camera can give.
-  exposure(plane, dark) {
+  // ends: whether the lowest and the highest value are the end of the scale, scale: the part of the scale that the photo uses; see Calc.picture.
+  exposure(plane, dark, ends = [true, true], scale = 1) {
     const s = Calc.sample(plane), at = (p) => s[Math.min(s.length - 1, Math.floor(p * s.length))]; let n = 0;
-    for (const v of plane) if (dark ? v <= 0.004 : v >= 0.996) n++;
-    return { full: n / plane.length, signal: dark ? at(0.5) - at(0.002) : at(0.998) - at(0.5) };
+    if (ends[dark ? 0 : 1]) for (const v of plane) if (dark ? v <= 0.004 : v >= 0.996) n++;
+    return { full: n / plane.length, signal: (dark ? at(0.5) - at(0.002) : at(0.998) - at(0.5)) * scale };
   },
   // The strongest signal of the photos without overexposed bands; if they all are, the one with the fewest.
   bestExposure(list, most) { const good = list.filter((e) => e.full <= most); return list.indexOf(good.length ? good.reduce((a, b) => (b.signal > a.signal ? b : a)) : list.reduce((a, b) => (b.full < a.full ? b : a))); },

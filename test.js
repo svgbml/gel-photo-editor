@@ -1077,3 +1077,10 @@ test('two sizes that the user points out are enough for the others', () => {
 test('every source file can be read by the browser', () => { // app.js and the other files of the page are not loaded by this test, so a leftover of a merge would go unseen
   for (const f of require('node:fs').readdirSync(__dirname).filter((n) => n.endsWith('.js'))) assert.doesNotThrow(() => new (require('node:vm').Script)(`(function(){${require('node:fs').readFileSync(`${__dirname}/${f}`, 'utf8')}\n})`), f);
 });
+test('overexposed: in a 16-bit photo only if the light really was cut off', () => {
+  const pic = (f) => Calc.picture({ w: 200, h: 200, channels: 1, bits: 16, float: false, data: Uint16Array.from({ length: 40000 }, (_, i) => f(i)) }), tone = { channel: 'grey', dark: false }, share = (p, dark = false) => Calc.overexposed(p, { ...tone, dark }, p.ends).share;
+  const light = (top) => (i) => Math.min(top, 300 + (i % 200 < 40 ? 4700 + (i * 7919) % 97 / 8 : (i * 31) % 50)); // broad bands of about 5000
+  assert.equal(share(pic(light(65535))), 0, 'bands far below the end'); assert.ok(share(pic(light(4095))) > 0.15, 'a camera with 12 bits'); assert.equal(share(pic((i) => 6000 - light(65535)(i)), true), 0, 'dark bands above 0');
+  const shot = (top) => { const p = pic(light(top)); return Sources.exposure(p.data, false, p.ends, (p.hi - p.lo) / p.top); };
+  assert.equal(shot(65535).full, 0); assert.ok(shot(4095).full > 0.15); assert.equal(Sources.bestExposure([shot(4095), shot(65535)], 0.0005), 1);
+});

@@ -39,7 +39,14 @@ const Calc = {
     const out = new Float32Array(src.length), k = 1 / (hi - lo);
     for (let i = 0; i < out.length; i++) out[i] = (src[i] - lo) * k;
     if (float) for (let i = 0; i < out.length; i++) if (!Number.isFinite(src[i])) out[i] = src[i] === Infinity ? 1 : 0; // a TIFF with fractions can have pixels without a value
-    return { w, h, ch, data: out, lo, hi, bits, top: float ? null : 2 ** bits - 1 };
+    const top = float ? null : 2 ** bits - 1;
+    return { w, h, ch, data: out, lo, hi, bits, top, ends: bits === 8 && !float ? [true, true] : [lo === 0 || Calc.cutOff(src, lo, 1), hi >= top * 0.996 && top !== null || Calc.cutOff(src, hi, -1)] };
+  },
+  // Is the last value of a photo a limit that light was cut off at? Then far more pixels have it than the value next to it. A camera with 12 bits stops at 4095, also in a file with room for 65535.
+  cutOff(src, end, way) {
+    let next = way * Infinity, n = 0, m = 0;
+    for (const v of src) if (v === end) n++; else if (way * v < way * next) { next = v; m = 1; } else if (v === next) m++;
+    return n >= 20 && n > 3 * m;
   },
 
   // ---------- turning, straightening and cutting ----------
@@ -378,9 +385,11 @@ const Calc = {
     return { black: lo / n, white: hi / n };
   },
   // Pixels that were already at the end of the scale in the photo: there the difference between strong bands is gone.
-  overexposed(pic, tone) {
+  // ends: whether the lowest and the highest value of the photo are the end of the scale; in a 16-bit photo they often are not.
+  overexposed(pic, tone, ends = [true, true]) {
     const p = Calc.plane(pic, tone.channel === 'colour' ? 'grey' : tone.channel), out = new Uint8Array(p.length);
     let n = 0;
+    if (!ends[tone.dark ? 0 : 1]) return { mask: out, share: 0 };
     for (let i = 0; i < p.length; i++) if (tone.dark ? p[i] <= 0.004 : p[i] >= 0.996) { out[i] = 1; n++; }
     return { mask: out, share: n / p.length };
   },

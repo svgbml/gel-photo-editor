@@ -37,8 +37,8 @@ async function usePage(page) {
 function exposuresOf(g) { // the photos that can take each other's place, with how well exposed they are inside the frame
   const p = photos.get(g.id), all = [p, ...p.more ?? []].map((s, i) => ({ s, i })).filter(({ s }) => sameSize(s.pic, shotOf(g).pic));
   return all.map(({ s, i }) => ({ i, name: s.name, ...kept(`exposure ${g.id} ${i} ${g.turn} ${g.flip} ${g.quad.flat().map(Math.round)} ${g.tone.dark}`, () => {
-    const cut = Calc.cut(Calc.turn(s.pic, g.turn, g.flip), g.quad, 700), plane = Calc.plane(cut, 'grey'), { lo, hi, top } = s.pic;
-    return Sources.exposure(top ? plane.map((v) => (lo + v * (hi - lo)) / top) : plane, g.tone.dark);
+    const cut = Calc.cut(Calc.turn(s.pic, g.turn, g.flip), g.quad, 700), plane = Calc.plane(cut, 'grey'), { lo, hi, top, ends } = s.pic;
+    return Sources.exposure(plane, g.tone.dark, ends, top ? (hi - lo) / top : 1);
   }) }));
 }
 function shotsPanel(g) {

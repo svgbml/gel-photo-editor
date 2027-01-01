@@ -48,7 +48,7 @@ const flatKey = (g, most) => `${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.t
 const flatOf = (g, most = PREVIEW) => kept('flat ' + flatKey(g, most), () => Calc.cut(viewOf(g), g.quad, most));
 const toneKey = ({ channel, flat, dark }) => `${channel} ${flat} ${dark}`;
 const baseOf = (g, most = PREVIEW) => kept(`base ${toneKey(g.tone)} ${flatKey(g, most)}`, () => Calc.base(flatOf(g, most), g.tone));
-const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone));
+const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone, picOf(g).ends));
 const PLAIN = { black: 0, white: 1, gamma: 1, invert: false };
 const planesOf = (pic) => ({ w: pic.w, h: pic.h, planes: pic.ch === 3 ? ['r', 'g', 'b'].map((c) => Calc.plane(pic, c)) : [pic.data] });
 function toCanvas(canvas, rgba, w, h) { canvas.width = w; canvas.height = h; canvas.getContext('2d').putImageData(new ImageData(rgba, w, h), 0, 0); return canvas; }
