@@ -76,10 +76,10 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     assert.equal(await look(() => S.gels.length), 2, 'a clear second row is split by itself');
     // a second row that is less clear: split if both halves have the same ladder, otherwise the program asks and nothing has changed
     assert.deepEqual(await look(() => {
-      const own = [S.gels, now, past, future], [darker, which] = [Wells.darker, Calc.which], raw = photos.get(S.gels[0].id), out = [];
+      const own = [S.gels, now, past, future], [darker, both, which] = [Wells.darker, Wells.both, Calc.which], raw = photos.get(S.gels[0].id), out = [];
       for (const same of [true, false]) {
         const id = nextId++, g = { ...structuredClone(S.gels[0]), id, quad: null, lanes: [], pair: 0, single: false, done: false, loose: null, others: [], two: 0, auto: '', away: [], seen: [] }; photos.set(id, raw); g.quad = whole(g); g.shot = id; S.gels = [g]; now = id;
-        cache.clear(); Wells.darker = () => false; if (!same) Calc.which = (...a) => ({ ...which(...a), others: ['gr1k'] }); const next = nextId, said = ready(g); Wells.darker = darker; Calc.which = which;
+        cache.clear(); Wells.darker = Wells.both = () => false; if (!same) Calc.which = (...a) => ({ ...which(...a), others: ['gr1k'] }); const next = nextId, said = ready(g); Wells.darker = darker; Wells.both = both; Calc.which = which;
         out.push([S.gels.length, said[0], !!S.gels[0].two, S.gels[0] === g, nextId - next, photos.has(next), now === id]); for (const k of S.gels) photos.delete(k.id); S.gels = own[0]; now = own[1];
       }
       cache.clear(); [S.gels, now, past, future] = own; return out;
