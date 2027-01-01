@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.29',      // the release gets the same number, with a v in front
+  version: '1.15.31',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -1316,7 +1316,7 @@ const K = {
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
-  clean: 6, within: 0.5, lone: 0.03, // a weak band that stands by itself: how many times the noise of its lane, up to which part it may go on between the lanes, and how far from a stronger one
+  clean: 6, alone: 15, within: 0.5, lone: 0.03, // a weak band that stands by itself: how many times the noise of its lane (alone: in a DNA gel), up to which part it may go on between the lanes, and how far from a stronger one
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
@@ -2653,10 +2653,10 @@ const Wells = {
     let best = { gain: 0 };
     for (const slope of [-0.02, -0.01, 0, 0.01, 0.02]) Wells.lines(s, slope, (c, y) => {
       const sum = (a, b) => c[Calc.clamp(Math.round(b), 0, W)] - c[Calc.clamp(Math.round(a), 0, W)];
-      for (let p = 8.5; p < 46; p += 0.5) for (let x0 = 0; x0 < p; x0++) for (let x = x0, run = 0, from = x0; x < W; x += p) {
+      for (let p = 8.5; p < 46; p += 0.5) for (let x0 = 0; x0 < p; x0++) for (let x = x0, run = 0, from = x0, first = 0; x < W; x += p) {
         const well = sum(x - 0.3 * p, x + 0.3 * p);
-        if (run <= 0) { run = well; from = x; } else run += well - sum(x - 0.6 * p, x - 0.4 * p);
-        if (run > best.gain) best = { gain: run, p, from, to: x, y, slope };
+        if (run <= 0) { run = first = well; from = x; } else run += well - sum(x - 0.6 * p, x - 0.4 * p);
+        if (run > best.gain) best = { gain: run, p, from, to: x, y, slope, ends: [first, well].map((v) => v / 0.6 / p) };
       }
     });
     return best;
@@ -2679,6 +2679,12 @@ const Wells = {
   second(w, from) { if (w.two || !w.maybe) return w.two; const y = from(); return y && Math.abs(y - w.maybe) < 0.06 ? y : 0; },
   // Two rows without asking: the second row is a strong row by itself, halfway down the gel, and the picture of the first wells comes back at the same place. With dark bands the row must be clear as well.
   both(w, from, dark) { if (!w.two || w.strong < 4.4 || Math.abs(w.two - 0.53) >= 0.09 || dark && !w.clear) return false; const y = from(); return y > 0 && Math.abs(y - w.two) < 0.06; },
+  COMBS: [8, 15, 20], // the usual numbers of wells
+  // One well more than a usual comb has, and the last one hardly looks like a well and holds no clear band: that is not a well. Gives its place, or -1. rises: the strongest band per lane, ends: how clear the first and the last well are next to the whole row.
+  spare(rises, ends = []) {
+    const n = rises.length, end = [0, n - 1].filter((_, i) => ends[i] < 0.3).sort((i, j) => rises[i] - rises[j])[0];
+    return Wells.COMBS.includes(n - 1) && rises[end] < Math.max(...rises) / 2 ? end : -1;
+  },
   HIGH: 0.3, // wells above this height of the frame lie at the top of the gel
   // Does the gel lie on its side? up: the row that find() gives upright; row(n): the same after a quarter turn to the right (1) or left (-1), only asked if it can matter; wide: width by height. 1: turn right, -1: turn left, 0: leave it.
   aside(wide, up, row) {
@@ -2712,7 +2718,7 @@ const Wells = {
         }
       }
     }
-    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, strong, clear, top: own(top, H) });
+    return Object.assign(Array.from({ length: r.n }, (_, i) => own(r.from + i * r.p, W)), { pitch: r.p / W * (1 + 2 * M) || 0, score: r.score, sure, two, maybe, strong, clear, top: own(top, H), ends: (r.ends ?? []).map((v) => v / r.score) });
   },
 };
 globalThis.Wells = Wells;
@@ -6327,7 +6333,7 @@ function findGel(g, usual = false) {
     g.quad = [[a, 0], [b, 0], [b, 1], [a, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
     setTone(g, true);
     const back = Calc.project(g.quad), mid = 0.1; // the same wells, seen from the new frame
-    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, strong: w.strong, clear: w.clear, top: w.top }));
+    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, strong: w.strong, clear: w.clear, top: w.top, ends: w.ends }));
   }
   const [p0, p1, , p3] = g.quad, shape = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
   let side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
@@ -6646,6 +6652,7 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
   }
   const base = baseOf(g), { dark } = g.tone, wells = count ? [] : wellsOf(g), inside = wells.sure ? wells.filter((x) => x > 0 && x < 1) : [], old = natural(g);
   const found = count ? fitted ?? countedLanes(g, count) : kept(`steady ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.steady(base, dark)), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
+  if (!dark && inside.length && inside.length === wells.length) { const at = Wells.spare(inside.map((x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, Calc.borders(inside, x))).map((p) => p.rise))), wells.ends); if (at >= 0) inside.splice(at, 1); }
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
@@ -6829,11 +6836,10 @@ function amongMine(g) {
   g.lanes.forEach((l, i) => Object.assign(l, q.marks[i] ? { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: q.marks[i] } : {}));
   flatTops(g); toMiddle(g); g.auto = JSON.stringify(g.lanes);
 }
-const bandLists = (g) => g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * Calc.K.sameBands[0]).sort((p, q) => p.y - q.y); });
 // A lane with the same bands at the same heights as a ladder lane is that ladder too.
 function sameBands(g) {
   if (g.kind !== 'dna' || g.picked || g.upside || g.two || !g.lanes.some((l) => l.ladder)) return;
-  const [, part, n] = Calc.K.sameBands, lists = bandLists(g);
+  const [least, part, n] = Calc.K.sameBands, lists = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * least).sort((p, q) => p.y - q.y); });
   const more = g.lanes.filter((l, i) => !l.ladder && g.lanes.some((k, j) => { if (!k.ladder) return false; const q = Calc.matched(lists[j], lists[i]); return q.n >= n && q.part >= part; }));
   for (const l of more) { Object.assign(l, { ladder: true, name: 'M' }); if (certain(g)) findLadder(g, l); }
 }
@@ -6914,7 +6920,7 @@ function bandsIn(g, l, weak = false) {
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
-  const extra = weak && !l.ladder && g.kind === 'protein' ? Calc.lone(baseOf(g), g.tone.dark, xs, l.x, gap, strong, all.get(l.x), one) : [];
+  const extra = weak && !l.ladder && ['dna', 'protein'].includes(g.kind) ? Calc.lone(baseOf(g), g.tone.dark, xs, l.x, gap, strong, all.get(l.x), one).filter((p) => g.kind === 'protein' || (p.clear >= Calc.K.alone && !(wellsOf(g).sure && p.y < wellsOf(g).top + 0.1))) : []; // in DNA gels dust, specks and the edges of wells look like it: there only what is very clear
   const found = Calc.whole(lineOf(g, l), [...one, ...extra].sort((p, q) => p.y - q.y)).filter((p) => !Calc.grainy(p, g.kind === 'protein')); // only now: ripples on the flat top of an overexposed band hold its two edges together
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
   if (weak && !l.ladder && g.kind === 'dna') found.push(...Calc.broad(baseOf(g), g.tone.dark, xs, l.x, gap, lineOf(g, l), strong, found));
