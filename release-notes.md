@@ -1,3 +1,2 @@
-- Geen groottes bij de ladder? Klik op Lanen twee banden van de ladder aan en kies hun grootte. Het programma vult daarna andere groottes in. Eerder deed klikken op zo'n band niets.
-- Het scherm zegt welke banden het handigst zijn. Bij een 100 bp-ladder klik je de banden boven 1.000 bp zelf aan.
-- Vergelijk de groottes altijd met het etiket van je ladder.
+- Ontbreken de grote maten van een ladder, dan zegt het scherm Lanen dat nu. Je kunt die banden zelf aanklikken en hun grootte kiezen.
+- Bij een 100 bp-ladder zonder maten boven 500 stond er ten onrechte dat het programma de rest zou invullen. Dat is hersteld.
