@@ -537,6 +537,12 @@ function lookAgain(g) {
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
 }
+// No ladder found, and the user ticked these two: a lane that looks like one of them very much is marked after all, without sizes. The user says which ladder it is, or that it is none.
+function maybeLadder(g) {
+  const own = ownLadders('dna'); if (g.kind !== 'dna' || g.tone.dark || g.picked || g.two || g.upside || g.lanes.some((l) => l.ladder) || !Order.keys.every((k) => own.includes(k))) return;
+  const s = Order.lane(g.lanes.map((l) => profileOf(g, l))); if (!s) return;
+  g.ladder = s.key; g.others = [s.next]; Object.assign(g.lanes[s.i], { ladder: true, name: 'M' }); g.auto = JSON.stringify(g.lanes);
+}
 // The program asks which ladder it is, and the user ticked these two: then the one that the lane looks like most goes first, also if it was not offered yet. The question and the other answers stay.
 function likelyFirst(g) {
   const all = [g.ladder, ...g.others], own = ownLadders('dna'), lanes = g.lanes.filter((l) => l.ladder);
