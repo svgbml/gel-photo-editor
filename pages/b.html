@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.31',      // the release gets the same number, with a v in front
+  version: '1.15.32',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -5776,7 +5776,7 @@ function settle(g) {
   if (rows.some((k) => !k.lanes.length || k.two || (k.unsure && !k.seen.includes(`lanes ${k.lanes.length}`)))) return;
   if (rows.some((k) => k.loose)) return;
   const loose = rows.map((k) => k.quad);
-  if (tighten(g)) { rows.forEach((k, i) => { k.loose = loose[i]; k.tightened = k.quad; k.mine = false; }); if (rows.length < 2) lookAgain(g); }
+  if (tighten(g)) { rows.forEach((k, i) => { k.loose = loose[i]; k.tightened = k.quad; k.mine = false; }); if (rows.length < 2) { lookAgain(g); wholeComb(g); } }
   rows.forEach(amongMine);
 }
 function crops(g) { // the button for it, also when the user has changed the crop
@@ -5811,7 +5811,7 @@ const sameLadder = (a, b) => {
 };
 function ready(g) { // gives the message about it, or null if there was nothing to do
   if (!g || g.done || g.lanes.length) return null;
-  const said = prepare(g); settle(g); g.done = true;
+  const said = prepare(g); settle(g); g.done = true; if (said[1]?.n) said[1].n = g.lanes.length;
   const both = g.two && !g.picked && !g.chosen ? twoLadders(g) : 0;
   if (g.two && (!g.tone.dark || both || wellsOf(g).clear) && !g.picked) { // a clear second row; one click makes it one row again
     const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g), seen = Wells.both(wellsOf(g), () => Calc.wellRows(baseOf(g), g.tone.dark), g.tone.dark);
@@ -6850,6 +6850,14 @@ function lookAgain(g) {
   guessLadder(g);
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
+}
+// The crop can show the row of wells better than the first frame did. If it then has as many wells as a usual comb and the lanes do not, the wells count. A lane on a well stays as it is.
+function wholeComb(g) {
+  const w = wellsOf(g), row = w.sure ? w.filter((x) => x > 0 && x < 1) : [], usual = (list) => Wells.COMBS.includes(list.length);
+  if (g.tone.dark || g.kind !== 'dna' || g.picked || g.pair || g.two || g.upside || !usual(row) || usual(g.lanes) || JSON.stringify(g.lanes) !== g.auto) return;
+  const near = (x, l) => Math.abs(l.x - x) < w.pitch * 0.3, high = g.lanes.map((l) => Math.max(0, ...Calc.fine(lineOf(g, l)).map((p) => p.rise))), top = Calc.K.loud * Math.max(...high);
+  if (g.lanes.some((l, i) => (l.ladder || high[i] > top) && !row.some((x) => near(x, l)))) return;
+  g.lanes = row.map((x) => g.lanes.find((l) => near(x, l)) ?? { x, name: '', show: true, ladder: false, marks: [] }); sameBands(g); g.auto = JSON.stringify(g.lanes);
 }
 // No ladder found, and the user ticked these two: a lane that looks like one of them very much is marked after all, without sizes. The user says which ladder it is, or that it is none.
 function maybeLadder(g) {
