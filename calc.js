@@ -6,6 +6,7 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
+  square: 1, // a turned frame at the edge of the photo stays a rectangle; 0: each corner moves into the photo
   max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, flat: 1.01 / 255, turned: [2, 1, 1], evident: 0.5, apart: 0.012, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, bothRows: 7.5, bothOwn: 4, tall: 1.3, over: 1.25, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
@@ -101,6 +102,16 @@ const Calc = {
     const r = degrees * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
     return q.map(([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]);
   },
+  // A frame that sticks out of the photo. Moving each corner into it would bend a turned frame, and then the bands at one side lie too high. So whole sides move, until their middle lies in the photo; a corner may stick out.
+  within(q, { w, h }) {
+    if (!K.square) return q.map(([x, y]) => [Calc.clamp(x, 0, w), Calc.clamp(y, 0, h)]);
+    const size = [w, h], out = q.map((p) => [...p]);
+    for (const [a, b, c, d] of [[0, 3, 1, 2], [1, 2, 0, 3], [0, 1, 3, 2], [3, 2, 0, 1]]) { // a side and the one across from it
+      const m = [0, 1].map((i) => (out[a][i] + out[b][i]) / 2), way = [0, 1].map((i) => (out[c][i] + out[d][i]) / 2 - m[i]), i = +(Math.abs(way[1]) > Math.abs(way[0])), t = (Calc.clamp(m[i], 0, size[i]) - m[i]) / way[i];
+      if (t > 0 && t < 1) for (const p of [a, b]) out[p] = [out[p][0] + t * way[0], out[p][1] + t * way[1]];
+    }
+    return out;
+  },
   grow(q, k) { const m = Calc.middle(q); return q.map(([x, y]) => [m[0] + (x - m[0]) * k, m[1] + (y - m[1]) * k]); },
   middle: (q) => [q.reduce((t, p) => t + p[0], 0) / 4, q.reduce((t, p) => t + p[1], 0) / 4],
   // How far the bands are from horizontal, in degrees, from the direction of the edges of the bands. Null if there is no clear direction.
@@ -161,7 +172,7 @@ const Calc = {
           const xs = was.map((c) => c[0]), ys = was.map((c) => c[1]), by = [(Math.min(...xs) - l) / w, (Math.min(...ys) - t) / h, (r - Math.max(...xs)) / w, (b - Math.max(...ys)) / h];
           if (Math.min(...by) > -0.03 && by.filter((d) => d < 0.03).length > 1) return was;
         }
-        return Object.assign(q.map(([x, y]) => [x + l, y + t]), { leans: !!q.leans });
+        const back = ([x, y]) => [x + l, y + t]; return Object.assign(q.map(back), { leans: !!q.leans, square: q.square?.map(back) });
       }
     }
     const all = [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]], N = 420, small = Calc.cut(pic, all, N), { w, h } = small, k = pic.w / w, g = Float32Array.from(Calc.plane(small, 'grey')), rim = [];
@@ -259,8 +270,8 @@ const Calc = {
     if (again && Calc.frameSize(again).reduce((a, b) => a * b) < K.whole * pic.w * pic.h && (dim() || apart(again))) return again;
     if (!box) return null;
     const { l, r, t, b } = box, e = (q) => (q.rim ? 0 : K.edge), q = [[l.at + 1 + e(l), t.at + 1 + e(t)], [r.at - e(r), t.at + 1 + e(t)], [r.at - e(r), b.at - e(b)], [l.at + 1 + e(l), b.at - e(b)]];
-    const found = Calc.turnPoints(q, deg, mid).map(([x, y]) => [Calc.clamp(x * k, 0, pic.w), Calc.clamp(y * k, 0, pic.h)]);
-    return Calc.partly(pic, found) ? null : Object.assign(found, { leans: leans(deg) });
+    const exact = Calc.turnPoints(q, deg, mid).map(([x, y]) => [x * k, y * k]), found = exact.map(([x, y]) => [Calc.clamp(x, 0, pic.w), Calc.clamp(y, 0, pic.h)]);
+    return Calc.partly(pic, found) ? null : Object.assign(found, { leans: leans(deg), square: Calc.within(exact, pic) }); // square: the same frame, still a rectangle
   },
   // A narrow frame with dark bands going on beside it at the same heights holds a few lanes and not the gel. Unless it is very narrow, the shade must go on as well: a gel on a tray has another shade than what lies beside it.
   partly(pic, q) {

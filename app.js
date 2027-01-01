@@ -88,14 +88,15 @@ function setKind(g, kind) {
 }
 // The gel in the photo, turned along with it. Undo gives the whole photo back.
 function findGel(g, usual = false) {
-  const q = Calc.gel(viewOf(g), 0, false, usual); g.leans = !!q?.leans;
+  let q = Calc.gel(viewOf(g), 0, false, usual); g.leans = !!q?.leans;
   if (!q) { g.framed = String(g.quad); return null; }
-  g.quad = q;
+  g.quad = Calc.K.square && q.square || q;
   setTone(g, true);
+  q = g.quad;
   const w = wellsOf(g), a = Math.min(0, w[0] - w.pitch / 2), b = Math.max(1, w.at(-1) + w.pitch / 2), wide = b - a;
   if (w.sure && wide > 1) { // the frame may not cut through the outer lanes
     const to = Calc.project(q), v = viewOf(g);
-    g.quad = [[a, 0], [b, 0], [b, 1], [a, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
+    g.quad = Calc.within([[a, 0], [b, 0], [b, 1], [a, 1]].map(([x, y]) => to(x, y)), v);
     setTone(g, true);
     const back = Calc.project(g.quad), mid = 0.1; // the same wells, seen from the new frame
     kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, clear: w.clear, top: w.top }));
@@ -117,7 +118,7 @@ function widen(g) {
     const to = Calc.project(g.quad), v = viewOf(g), [l, r] = end ? [0, far + p * 0.6] : [far - p * 0.6, 1], inside = ([x, y]) => x > -v.w * 0.01 && x < v.w * 1.01 && y > -v.h * 0.05 && y < v.h * 1.05;
     const quad = [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y));
     if (![to(far, 0.5), to(end ? far + p * 0.35 : far - p * 0.35, 0.5)].every(inside)) break;
-    const t = structuredClone(g); t.lanes = []; t.quad = quad.map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]); setTone(t);
+    const t = structuredClone(g); t.lanes = []; t.quad = Calc.within(quad, v); setTone(t);
     const back = Calc.project(t.quad), seen = kept(`steady ${toneKey(t.tone)} ${flatKey(t, PREVIEW)}`, () => Calc.steady(baseOf(t), true)), here = (x) => back.back(...to(x, 0.5))[0], step = Math.abs(here(far) - here(own)), x = seen.find((q) => Math.abs(q - here(far)) < step * 0.3);
     if (x === undefined) break;
     const bands = (q) => Calc.fine(Calc.profile(baseOf(t), true, [q - step / 2, q + step / 2])).map((b) => b.rise), all = bands(x), top = Math.max(0, ...all), most = Math.max(...xs.map((q) => Math.max(0, ...bands(here(q))))), clear = all.filter((q) => q > top / 3).length;
@@ -133,7 +134,7 @@ function stretch(g) {
   const { dark } = g.tone;
   if (g.framed !== String(g.quad) || wellsOf(g).sure || !g.lanes.length) return;
   const to = Calc.project(g.quad), v = viewOf(g), a = Math.min(0, to.back(0, to(0, 0.5)[1])[0]), b = Math.max(1, to.back(v.w, to(1, 0.5)[1])[0]), size = b - a; if (size < 1.05) return;
-  const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)), inside = (quad) => quad.map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
+  const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)), inside = (quad) => Calc.within(quad, v);
   const seen = Wells.tracks.find(v, across(a, b), dark, Wells.wide), row = seen.map((x) => a + x * size), p = seen.pitch * size; if (!seen.sure) return;
   const t = structuredClone(g); t.lanes = []; t.quad = inside(across(a, b)); setTone(t);
   const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], rise = (x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, [here(x - p / 2), here(x + p / 2)])).map((q) => q.rise));
@@ -159,7 +160,7 @@ function wholePhoto(g) {
   const lost = String(g.quad) === String(whole(g)) ? 1 : 0.5; // without an edge of the gel to go by, lanes may not become fewer
   if (!(sure || g.unsure && !wellsOf(g).sure) || seen.length < now.length * lost || !(seen.worth(seen) > seen.worth(now) + Calc.K.worthMore)) { if (sure && Calc.alike(seen, now) === 1) g.unsure = false; return; } // two ways to the same lanes
   const old = g.lanes.map((l) => to(l.x, 0.5)), row = seen.map((x) => [x * v.w, y]), us = row.map((p) => to.back(...p)[0]), step = seen.pitch * v.w / Math.hypot(to(1, 0.5)[0] - to(0, 0.5)[0], to(1, 0.5)[1] - to(0, 0.5)[1]), l = Math.min(0, us[0] - 0.6 * step), r = Math.max(1, us.at(-1) + 0.6 * step);
-  g.quad = [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, z]) => to(x, z)).map(([x, z]) => [Calc.clamp(x, 0, v.w), Calc.clamp(z, 0, v.h)]); setTone(g);
+  g.quad = Calc.within([[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, z]) => to(x, z)), v); setTone(g);
   const here = Calc.project(g.quad), at = (p) => here.back(...p)[0];
   g.lanes = row.map((p) => ({ x: at(p), name: '', show: true, ladder: false, marks: [] })); waits = old.map(at); g.unsure = !sure; g.framed = String(g.quad);
 }

@@ -27,6 +27,12 @@ test('a frame on a slanted photo: there and back again', () => {
   close(to(1, 1)[0], 99, 1e-9); close(to(0, 1)[1], 70, 1e-9);
   assert.ok(!Calc.convex([[0, 0], [10, 10], [10, 0], [0, 10]]));
 });
+test('a turned gel that fills the photo keeps a frame with square corners; a level one only loses what lies outside', () => {
+  const pic = { w: 900, h: 600 }, q = Calc.turnPoints([[5, 5], [895, 5], [895, 595], [5, 595]], 2, [450, 300]), s = Calc.within(q, pic), dir = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI;
+  for (const d of [dir(s[0], s[1]), dir(s[3], s[2]), dir(s[0], s[3]) - 90, dir(s[1], s[2]) - 90]) close(d, 2, 1e-6);
+  for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) { const x = (s[a][0] + s[b][0]) / 2, y = (s[a][1] + s[b][1]) / 2; assert.ok(x > -1e-6 && x < 900 + 1e-6 && y > -1e-6 && y < 600 + 1e-6); }
+  assert.deepEqual(Calc.within([[-7, -3], [910, -3], [910, 590], [-7, 590]], pic).map((p) => p.map(Math.round)), [[0, 0], [900, 0], [900, 590], [0, 590]]);
+});
 test('straightening follows the angle of the bands', () => {
   const { pic } = protein, W = pic.w, H = pic.h, q = [[W * 0.1, H * 0.1], [W * 0.9, H * 0.1], [W * 0.9, H * 0.9], [W * 0.1, H * 0.9]];
   for (const extra of [-4, 0, 4]) close(Calc.slant(Calc.cut(pic, Calc.turnPoints(q, extra, Calc.middle(q)), 900)), 2.58 - extra, 0.7);
