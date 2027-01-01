@@ -95,14 +95,23 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
   };
   // a ruler over the outer half of the last lane: its marks are no bands, a band in the other half still is
   const ruled = async () => {
-    const page = await open({ viewport: { width: 1360, height: 860 } }), make = (band) => page.evaluate(async (band) => {
+    const page = await open({ viewport: { width: 1360, height: 860 } }), make = (band, line = 0, n = 7) => page.evaluate(async ([band, line, n]) => {
       const w = 900, h = 1000, data = new Uint8Array(w * h * 3), grey = new Float32Array(w * h).fill(40), box = (x, y, high, a, half) => { for (let j = -18; j <= 18; j++) for (let i = -half - 8; i <= half + 8; i++) if (x + i >= 0 && x + i < w) grey[(y + j) * w + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.2)) / (1 + Math.exp((Math.abs(i) - half) / 1.5)); };
-      for (let k = 0; k < 7; k++) box(90 + 110 * k, 400 + 30 * (k % 4), 5, 120, 36); if (band) box(860, 620, 5, 40, 48); for (let y = 95; y < 960; y += 53) box(892, y, 2, 180, 20);
+      for (let k = 0; k < 7; k++) box(90 + 110 * k, 400 + 30 * (k % 4), 5, 120, 36); if (band) box(860, 620, 5, 40, 48); for (let y = 95; y < 960; y += 53) box(892, y, 2, 180, 20); if (line) { box(420, 900, 5, 60, 36); box(line > 400 ? 450 : 420, 940, 3, 40, line); }
       grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3)); const g = await addPhoto('liniaal.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = [];
       g.quad = [[0, 0], [w, 0], [w, h], [0, h]]; g.lanes = Array.from({ length: 8 }, (_, k) => ({ x: (90 + 110 * k) / w, name: '', show: true, ladder: false, marks: [] }));
-      return [peaksOf(g).get(g.lanes[7].x).length, ...bandsIn(g, g.lanes[7], true).map((b) => Math.round(b.y * 100))];
-    }, band);
+      return [peaksOf(g).get(g.lanes[n].x).length, ...bandsIn(g, g.lanes[n], true).map((b) => Math.round(b.y * 100))];
+    }, [band, line, n]);
     assert.deepEqual(await make(true), [0, 62], 'the band beside the ruler'); assert.deepEqual(await make(false), [0], 'only the ruler');
+    assert.deepEqual((await make(false, 440, 3)).slice(1), [49, 90], 'the edge of the gel is no band, a band just above it is'); assert.deepEqual((await make(false, 150, 3)).slice(1), [49, 90, 94], 'bands that touch those of the neighbours are bands');
+    // The same low band in every lane. Protein with noise and nothing else: that band is then the measure. DNA with the first lane further off: between the lanes it is dark, so it is no edge.
+    const same = (kind, xs, y, noise) => page.evaluate(async ([kind, xs, y, noise]) => {
+      const w = 900, h = 1000, data = new Uint8Array(w * h * 3); let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const near = xs.some((x) => Math.abs(x * w - i) < 24), v = 50 + (near && Math.abs(j - y * h) < 6 ? 110 : 0) + (near && kind === 'dna' && Math.abs(j - 400) < 6 ? 110 : 0) + noise * (rnd() + rnd() - 1); data.fill(Calc.clamp(kind === 'dna' ? v : 255 - v, 0, 255), (j * w + i) * 3, (j * w + i) * 3 + 3); }
+      const g = await addPhoto('zelfde.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = []; g.kind = kind; g.tone.dark = kind !== 'dna'; g.quad = [[0, 0], [w, 0], [w, h], [0, h]]; g.lanes = xs.map((x) => ({ x, name: '', show: true, ladder: false, marks: [] }));
+      return g.lanes.map((l) => bandsIn(g, l, true).map((b) => Math.round(b.y * 100)).join());
+    }, [kind, xs, y, noise]);
+    assert.deepEqual(await same('protein', Array.from({ length: 8 }, (_, k) => 0.1 + 0.11 * k), 0.8, 12), Array(8).fill('80'), 'noise is no band'); assert.deepEqual(await same('dna', [0.05, ...Array.from({ length: 9 }, (_, k) => 0.05 + 0.09 * (k + 1.5))], 0.88, 0), Array(10).fill('40,88'), 'primers in every lane are no edge');
     // the same for a ladder: its marks lie on its own bands, not on those of the ruler
     const off = await page.evaluate(async () => {
       localStorage.setItem(`${TOOL.id}:my-ladders`, JSON.stringify(['neb100', 'neb1k'])); const w = 900, h = 1000, data = new Uint8Array(w * h * 3), [mid, slope] = Calc.CURVE.dna, at = (s) => 180 + 720 / (1 + (s / mid) ** slope), grey = new Float32Array(w * h).fill(40), box = (x, y, high, a, half) => { for (let j = -12; j <= 12; j++) for (let i = -half - 8; i <= half + 8; i++) if (x + i >= 0 && x + i < w) grey[(Math.round(y) + j) * w + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.2)) / (1 + Math.exp((Math.abs(i) - half) / 1.5)); };

@@ -721,7 +721,7 @@ test('an overexposed band gets one mark, in a DNA gel as well', () => {
   const grey = Float32Array.from({ length: w * h }, (_, i) => { const x = (i % w + 0.5) / w, y = Math.floor(i / w), off = Math.min(...xs.map((v) => Math.abs(x - v))); return 0.1 + (off < 0.07 ? 0.85 / (1 + Math.exp((Math.abs(y - 270) - 16) / 1.5)) + 0.3 * Math.exp(-(((y - 420) / 6) ** 2)) : 0); });
   const base = { w, h, grey }, g = { kind: 'dna', tone: { dark: false }, lanes: xs.map((x) => ({ x, ladder: false })) }, line = (_, l) => Calc.profile(base, false, Calc.borders(xs, l.x)), all = new Map(xs.map((x) => [x, Calc.fine(line(g, { x }), 0).filter((p) => p.y > 0.06 && p.y < 0.96)]));
   for (const list of all.values()) { const [a, b] = list; list.splice(0, 2, a, ...[1, 2, 3].map((k) => ({ ...a, y: a.y + (b.y - a.y) * k / 4, rise: 0.02, clear: 1 })), b); } // ripples between the two edges
-  const bandsIn = new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, line, () => ({}), () => 0, Calc, Wells);
+  const bandsIn = new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'alongEdge', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, line, () => ({}), () => 0, () => false, Calc, Wells);
   for (const l of g.lanes) { const y = bandsIn(g, l, true).map((b) => b.y); assert.equal(y.length, 2, y.join()); close(y[0], 0.451, 0.003); close(y[1], 0.701, 0.003); }
 });
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
@@ -1151,4 +1151,12 @@ test('overexposed: in a 16-bit photo only if the light really was cut off', () =
   assert.equal(share(pic(light(65535))), 0, 'bands far below the end'); assert.ok(share(pic(light(4095))) > 0.15, 'a camera with 12 bits'); assert.equal(share(pic((i) => 6000 - light(65535)(i)), true), 0, 'dark bands above 0');
   const shot = (top) => { const p = pic(light(top)); return Sources.exposure(p.data, false, p.ends, (p.hi - p.lo) / p.top); };
   assert.equal(shot(65535).full, 0); assert.ok(shot(4095).full > 0.15); assert.equal(Sources.bestExposure([shot(4095), shot(65535)], 0.0005), 1);
+});
+test('the same ladder twice in one lane: two rows, but not for evenly spaced bands', () => {
+  const [n, part, , , wide, like] = Calc.K.twins, two = (list) => { const q = Calc.again(list.map(([y, rise]) => ({ y, rise }))); return q.n >= n && q.part >= part && q.wide >= wide && q.like <= like ? q.at : 0; };
+  const ladder = [[0.1, 0.3], [0.12, 0.2], [0.145, 0.5], [0.18, 0.2], [0.23, 0.3], [0.3, 0.25]], low = ladder.map(([y, r]) => [y + 0.5, r * 0.8]);
+  const at = two([...ladder, ...low]); assert.ok(at > 0.3 && at < 0.6, `${at}`);
+  assert.ok(two([...ladder, ...low.slice(1)]) > 0, 'one band may be missing');
+  assert.equal(two(ladder), 0); assert.equal(two(Array.from({ length: 14 }, (_, i) => [0.1 + i * 0.06, 0.3])), 0, 'a ruler or an even ladder');
+  assert.equal(two([...ladder, ...low.map(([y, r], i) => [y, i % 2 ? r * 4 : r / 4])]), 0, 'other strengths');
 });

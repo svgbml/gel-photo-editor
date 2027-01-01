@@ -247,6 +247,14 @@ function tiff({ w, h, data }) { // 16 bits, one strip
       Calc.which = real; Calc.isBlue = blue; Calc.wellRows = rows; Wells.second = second; Object.assign(gel(), JSON.parse(keep)); return out; });
     assert.deepEqual(marked, [[1, 0], [0, 2], [1, 0]]); // dark bands are mostly protein: there even a good fit has to be confirmed
   }
+  { // a question stays open: among the ladders that were ticked a fair fit with a clear lead is enough
+    const marked = await page.evaluate(() => { const real = Calc.which, keep = JSON.stringify(gel()), had = recall('my-ladders', []), out = [];
+      for (const [mine, score, ahead, more, rest = [score, 0]] of [[['neb100', 'neb1k'], 4.2, 2.1], [['neb100', 'neb1k'], 3.9, 2.1], [['neb100', 'neb1k'], 4.2, 1.9], [['neb100'], 4.2, 9], [['neb100', 'neb1k'], 4.2, 2.1, { picked: true }], [['neb100', 'neb1k'], 4.2, 2.1, { auto: 'changed' }], [['neb100', 'neb1k'], 4.2, 2.1, { two: 1 }], [['neb100', 'neb1k'], 4.2, 2.1, {}, [6, 0]], [['neb100', 'neb1k'], 4.2, 2.1, {}, [5, 4.5]]]) { const scores = [score, ...rest]; // rest: the best of all ladders, and the best of them upside down
+        remember('my-ladders', mine); const g = gel(); Object.assign(g, { kind: 'dna', chosen: false, picked: false, two: 0, upside: false, others: ['gr100'], ladder: 'neb1k' }, more); g.tone.dark = false; g.lanes.forEach((l) => Object.assign(l, { ladder: false, marks: [] })); g.lanes[0].ladder = true; if (more?.two) { g.two = 0; g.lanes[1].ladder = true; } g.auto = more?.auto ?? JSON.stringify(g.lanes);
+        Calc.which = (list) => ({ key: 'neb100', score: scores.shift(), ahead, speck: false, others: [], keys: list.map((_, i) => (i ? null : 'neb100')), marks: list.map((_, i) => (i ? null : [{ y: 0.3, size: 1000 }, { y: 0.5, size: 500 }])) }); amongMine(g); out.push([g.ladder, g.others.length, g.lanes[0].marks.length]); }
+      Calc.which = real; remember('my-ladders', had); Object.assign(gel(), JSON.parse(keep)); return out; });
+    assert.deepEqual(marked, [['neb100', 0, 2], ...Array(8).fill(['neb1k', 1, 0])]);
+  }
   { // My ladders: nothing ticked at first, ticks are kept and used, and what the user changed stays
     const was = await page.evaluate(() => [step, recall('ladder-dna'), recall('ladder-protein')]);
     await go('bands'); await page.click('summary[data-t=myLadders]');

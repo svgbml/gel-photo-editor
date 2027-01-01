@@ -150,6 +150,32 @@ function stretch(g) {
   if (g.lanes.length < many || g.lanes.length > Math.max(many + gel.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
+// The same comb goes on beside the frame: one lane further, or a few, there is a band like those in the lanes that were found. Then the frame gets wider and those lanes are added; the lanes found before stay as they are. Only with light bands: beside a protein gel is text or a border. And only without a clear row of wells: that row says better how many lanes there are.
+function onward(g) {
+  const { dark } = g.tone, xs = g.lanes.map((l) => l.x), gaps = Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), p = Calc.at(gaps, 0.5);
+  if (dark || g.framed !== String(g.quad) || wellsOf(g).sure || xs.length < 4 || gaps.filter((d) => Math.abs(d / p - 1) < 0.2).length < gaps.length * 0.7) return;
+  const to = Calc.project(g.quad), v = viewOf(g), a = Math.min(0, to.back(0, to(0, 0.5)[1])[0]), b = Math.max(1, to.back(v.w, to(1, 0.5)[1])[0]), size = b - a; if (a > xs[0] - p * 0.8 && b < xs.at(-1) + p * 0.8) return;
+  const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
+  const t = structuredClone(g); t.lanes = []; t.quad = across(a, b); setTone(t);
+  const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], gap = p * Math.abs(here(1) - here(0));
+  const bands = (x) => Calc.fine(Calc.profile(base, false, [here(x - p * 0.3), here(x + p * 0.3)])).filter((q) => q.y > 0.03 && q.y < 0.97 && Calc.stands(base, false, here(x), gap, q)), rise = (x) => { const b = bands(x); return b.length > Calc.K.noise ? 0 : Math.max(0, ...b.map((q) => q.rise)); };
+  const own = Calc.sort(xs.map(rise).filter((r) => r > 0)), least = Calc.K.onward * Calc.at(own, 0.5); if (own.length < Math.max(2, xs.length * 0.3)) return;
+  // The edge of the gel, a tray or a white border beside it: there the empty part of the picture changes more than anywhere between the lanes that were found.
+  const { w, h, grey } = base, floor = Float64Array.from({ length: w }, (_, i) => Calc.at(Float64Array.from({ length: 60 }, (_, j) => grey[Math.round((0.1 + 0.8 * j / 60) * h) * w + i]).sort(), 0.3)), level = Calc.smooth(floor, Math.max(1, Math.round(gap * w * 0.05)));
+  const change = (l, r) => { const part = level.subarray(Calc.clamp(Math.round(here(l) * w), 0, w - 1), Calc.clamp(Math.round(here(r) * w), 1, w)); return part.length ? Math.max(...part) - Math.min(...part) : 0; }, calm = Calc.K.calm[0] * Math.max(Calc.K.calm[1], Calc.at(Calc.sort(xs.slice(1).map((x, i) => change(xs[i], x))), 0.5));
+  const more = [];
+  for (const way of [-1, 1]) for (let x = way < 0 ? xs[0] : xs.at(-1), miss = 0, wait = []; miss < 3;) {
+    x += way * p; if (x - p * 0.35 < a || x + p * 0.35 > b || change(...[x - way * p * 1.8, x + way * p * 0.4].sort((q, r) => q - r)) > calm) break;
+    const near = [-0.2, -0.1, 0, 0.1, 0.2].map((d) => x + d * p), high = near.map(rise), top = Math.max(...high);
+    if (top > least) { const same = near.filter((_, i) => high[i] > top * 0.9); x = same[same.length >> 1]; more.push(...wait, x); wait = []; miss = 0; } else { wait.push(x); miss++; }
+  }
+  if (!more.length || more.length > 2 * xs.length) return;
+  const from = Math.min(...more, ...xs), till = Math.max(...more, ...xs), places = more.map((x) => to(x, 0.5));
+  moveFrame(g, across(Math.max(a, Math.min(0, from - 0.6 * p)), Math.min(b, Math.max(1, till + 0.6 * p)))); setTone(g);
+  const now = Calc.project(g.quad);
+  g.lanes = [...g.lanes, ...places.map((q) => ({ x: now.back(...q)[0], name: '', show: true, ladder: false, marks: [] }))].filter((l) => l.x > 0 && l.x < 1).sort((k, l) => k.x - l.x);
+  g.framed = String(g.quad);
+}
 // A network reads the whole photo as well. If its lanes explain the photo clearly better than the lanes found so far, they count. The lanes are uncertain unless that row is clear.
 function wholePhoto(g) {
   if (!g.tone.dark || g.framed !== String(g.quad)) return;
@@ -350,6 +376,10 @@ const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? g.customName || t('c
 const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind === ladderKind(g)).map(([k, l]) => [k, l.name]), ...ownList().filter((o) => o.kind === g.kind).map((o) => [`own:${o.name}`, o.name]), ['custom', t('customLadder')]];
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
+const twoLadders = (g) => { // a ladder that stands twice in the same lane: two rows, also if no wells are visible. Where the second starts, or 0
+  const [n, part, , weak, wide, like] = Calc.K.twins, at = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)), top = Math.max(0, ...all.map((p) => p.rise)); return Calc.again(all.filter((p) => p.rise > top * weak)); }).filter((q) => q.n >= n && q.part >= part && q.wide >= wide && q.like <= like).map((q) => q.at);
+  return at.length ? Calc.at(Calc.sort(at), 0.5) : 0;
+};
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder
 // So many lanes on a gel with dark bands, starting from the lanes that were found: new ones in the gaps first and then at the sides, or the least clear ones away. null if they do not fit.
 function fittedLanes(g, count, lanes) {
@@ -496,6 +526,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   g.two = twice || (!g.single && kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0); // a protein gel has one row
   const rows = g.two ? Calc.twoRows(profiles, laddersFor('dna'), Calc.CURVE.dna, g.two) : [];
   if (g.tone.dark && !g.chosen && !g.picked && !twice && !rows.some(Boolean)) g.two = 0; // dark bands are mostly a protein gel or a blot, so there a DNA ladder must confirm it
+  if (!g.two && !g.single && !g.chosen && !g.picked) g.two = twoLadders(g);
   if (g.two && !g.picked) { // ladder lanes, but no sizes: those differ per row
     g.others = []; g.upside = surelyOver = false;
     if (g.kind !== 'dna') setKind(g, 'dna');
@@ -557,6 +588,17 @@ const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && 
 const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
   for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') { const P = Calc.fine(profileOf(g, l), Calc.K.faintest), top = (y) => P.filter((p) => Math.abs(p.y - y) < 0.015).reduce((p, q) => (p && p.rise >= q.rise ? p : q), null)?.y ?? y; const own = l.marks; l.marks = Calc.lower(again ? own.map((m) => ({ ...m, y: top(m.y) })) : own, P).map((m) => (m.size > 37 ? own.find((k) => k.size === m.size) : m)); } // above 37 nothing moves: there two bands can lie within one reach of top()
 };
+// Still open which ladder it is, often because of one the lab does not have. If the user ticked several, only those compete: a fair fit that leads clearly then counts.
+function amongMine(g) {
+  const mine = Object.fromEntries(Object.entries(laddersFor('dna')).filter(([, l]) => l.own).map(([k, l]) => [k, { ...l, only: false }]));
+  if (!g.others.length || g.upside || g.two || g.picked || g.tone.dark || g.kind !== 'dna' || Object.keys(mine).length < 2 || JSON.stringify(g.lanes) !== g.auto || rowsOfGel(g).length > 1) return; // what the user changed stays; with two rows one row can contradict the other
+  const lanes = g.lanes.map((l) => profileOf(g, l)), q = Calc.which(lanes, mine, Calc.CURVE.dna, true);
+  if (!q.key || q.others.length || q.speck || q.score < Calc.K.mine || q.ahead < 2 || g.lanes.some((l, i) => l.ladder && !q.marks[i])) return; // a ladder lane that does not fit in: the question stays
+  const any = laddersFor('dna'); if (Calc.which(lanes, any, Calc.CURVE.dna, true).score > q.score + Calc.K.own || Calc.which(lanes.map((p) => p.slice().reverse()), any, Calc.CURVE.dna, true).score > q.score) return; // one that is not ticked fits far better, or the gel lies upside down
+  g.ladder = q.key; g.others = [];
+  g.lanes.forEach((l, i) => Object.assign(l, q.marks[i] ? { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: q.marks[i] } : {}));
+  flatTops(g); toMiddle(g); g.auto = JSON.stringify(g.lanes);
+}
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
   if (g.tone.dark || g.picked || g.pair || g.two || g.upside || g.kind !== 'dna' || !g.others.length || !g.lanes.some((l) => l.ladder) || JSON.stringify(g.lanes) !== g.auto) return; // what the user changed stays
@@ -620,6 +662,13 @@ function besideRuler(g, l, gap, strong) {
   const bands = Calc.whole(profile, all.filter((p) => p.y > row && p.y < 0.92 && p.clear >= 20 && p.rise > least && Calc.stands(baseOf(g), g.tone.dark, (half[0] + half[1]) / 2, gap * 0.45, p, true))), places = Calc.amid(profile, bands.map((p) => p.y));
   return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
 }
+// Between the lanes, over the whole width: what is there at one height runs on past the lanes.
+const betweenLanes = (g, gap) => kept(`between ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.lanes.map((l) => l.x)}`, () => { const xs = natural(g).map((l) => l.x), at = xs.slice(1).map((x, i) => (x + xs[i]) / 2); for (let x = xs[0] - gap / 2; x > 0.02; x -= gap) at.unshift(x); for (let x = xs.at(-1) + gap / 2; x < 0.98; x += gap) at.push(x); return at.map((x) => ({ x, P: Calc.fine(Calc.profile(baseOf(g), g.tone.dark, [Math.max(0, x - gap * 0.08), Math.min(1, x + gap * 0.08)]), 0) })); });
+function alongEdge(g, l, gap, p) { // a line low in the gel that goes on from side to side is the edge of the gel, not a band
+  if (g.kind !== 'dna' || p.y <= 0.8 || g.lanes.length < 3) return false;
+  const all = betweenLanes(g, gap), follow = (list) => { let y = p.y, n = 0; for (const { P } of list) { const q = P.filter((k) => Math.abs(k.y - y) < 0.008 && k.rise > 0.35 * p.rise).sort((a, b) => b.rise - a.rise)[0]; if (q) { y = q.y; n++; } } return n; };
+  return follow(all.filter((k) => k.x < l.x).reverse()) + follow(all.filter((k) => k.x >= l.x)) >= all.length * 0.9;
+}
 // weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel (protein: down to 5% in any case). For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
 function bandsIn(g, l, weak = false) {
   const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, most = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
@@ -631,7 +680,7 @@ function bandsIn(g, l, weak = false) {
   const found = Calc.whole(lineOf(g, l), [...one, ...extra].sort((p, q) => p.y - q.y)).filter((p) => !Calc.grainy(p, g.kind === 'protein')); // only now: ripples on the flat top of an overexposed band hold its two edges together
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
   if (weak && !l.ladder && g.kind === 'dna') found.push(...Calc.broad(baseOf(g), g.tone.dark, xs, l.x, gap, lineOf(g, l), strong, found));
-  const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => (p.y > row || p.rise > strong / 2) && (l.ladder || !Calc.drawn(baseOf(g), g.tone.dark, xs, l.x, p.y))).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
+  const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => (p.y > row || p.rise > strong / 2) && (l.ladder || !Calc.drawn(baseOf(g), g.tone.dark, xs, l.x, p.y)) && !alongEdge(g, l, gap, p)).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
   const places = Calc.amid(lineOf(g, l), bands.map((p) => p.y));
   return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
 }
@@ -837,12 +886,12 @@ function render() {
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null, true);
-  stretch(g); widen(g); wholePhoto(g); n = g.lanes.length || n;
+  stretch(g); widen(g); onward(g); wholePhoto(g); n = g.lanes.length || n;
   if (g.leans && g.framed === String(g.quad) && !g.unsure) { // a gel that lies turned can have two frames. If they do not give the same number of lanes, the user has to check them
     const t = structuredClone(g), rest = waits, v = viewOf(g);
-    if (String(Calc.gel(v)) !== String(Calc.gel(v, 0, false, true))) { t.quad = whole(t); t.lanes = []; findGel(t, true); findLanes(t, null, true); stretch(t); widen(t); wholePhoto(t); g.unsure = t.lanes.length !== g.lanes.length; waits = rest; }
+    if (String(Calc.gel(v)) !== String(Calc.gel(v, 0, false, true))) { t.quad = whole(t); t.lanes = []; findGel(t, true); findLanes(t, null, true); stretch(t); widen(t); onward(t); wholePhoto(t); g.unsure = t.lanes.length !== g.lanes.length; waits = rest; }
   }
-  guessLadder(g, waits); g.auto = JSON.stringify(g.lanes);
+  guessLadder(g, waits);   g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then
     const asItWas = JSON.stringify(g), before = n;
@@ -1358,7 +1407,7 @@ $('myLadders').onchange = (e) => {
   const at = e.target.value;
   if (!e.target.checked) remember('ladders-chosen', { ...recall('ladders-chosen', {}), [at]: false });
   remember('my-ladders', [...$('myLadders').querySelectorAll('input:checked')].map((c) => c.value));
-  change(() => { const g = gel(); if (!g.picked && JSON.stringify(g.lanes) === g.auto) { guessLadder(g); g.auto = JSON.stringify(g.lanes); } }); // what the user changed stays
+  change(() => { const g = gel(); if (!g.picked && JSON.stringify(g.lanes) === g.auto) { guessLadder(g); g.auto = JSON.stringify(g.lanes); amongMine(g); } }); // what the user changed stays
   $('myLadders').querySelector(`[value="${at}"]`).focus();
 };
 $('custom').onchange = () => { const g = gel(); change(() => { g.custom = $('custom').value; keepOwn(g); findLadder(g); }); };
