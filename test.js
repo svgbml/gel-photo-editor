@@ -4,7 +4,7 @@ const assert = require('node:assert').strict; // the loose deepEqual lets any va
 const fs = require('node:fs');
 const { execFileSync } = require('node:child_process');
 const TOOL = require('./tool.js');
-for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'trouble', 'figure', 'extras', 'example', 'learn', 'text', 'words', 'read', 'sources', 'bench', 'office', 'pack', 'terms']) require(`./${f}.js`);
+for (const f of ['kit-text', 'kit', 'tiff', 'scn', 'ladders', 'calc', 'wells', 'order', 'trouble', 'figure', 'extras', 'example', 'learn', 'text', 'words', 'read', 'sources', 'bench', 'office', 'pack', 'terms']) require(`./${f}.js`);
 const read = (f) => fs.readFileSync(`${__dirname}/${f}`, 'utf8');
 
 const close = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m ?? ''} ${a} instead of ${b}`);
@@ -505,6 +505,13 @@ test('a protein gel with bands much narrower than an uncertain row: the row is w
   } finally { Calc.comb = wells; }
 });
 
+test('the order of the question: an invented 100 bp lane and an invented 1 kb lane each get their own ladder first', () => {
+  const lane = (key, { top = 0.15, k = 0.9, width = 0.004, cut = 1, n = 1300 } = {}) => { const { sizes, bright } = Ladders[key]; return Float64Array.from({ length: n }, (_, i) => Math.min(cut, sizes.reduce((t, s) => t + (bright.includes(s) ? 1 : 0.4) * Math.exp(-0.5 * (((i + 0.5) / n - top - k / (1 + (s / 850) ** 0.8)) / width) ** 2), 0))); };
+  assert.equal(atob(Order.weights).length, 22635);
+  for (const key of Order.keys) for (const how of [{}, { k: 0.6 }, { k: 1.2, top: 0.05 }, { width: 0.007 }, { cut: 0.5 }, { n: 700 }]) assert.equal(Order.first([lane(key, how)]), key, `${key} ${JSON.stringify(how)}`);
+  const sum = Order.like(lane('neb100')).reduce((a, b) => a + b, 0); close(sum, 1, 1e-9);
+  assert.equal(Order.first([new Float64Array(1300), lane('neb1k')]), 'neb1k', 'the clearest lane decides'); assert.ok(Order.like(new Float64Array(1300)).every(Number.isFinite), 'an empty lane gives no error');
+});
 test('two rows of wells: found where the wells come back halfway, and not from bands in the same lanes', () => {
   const W = 700, H = 900;
   const draw = (rows, dark = false) => {
