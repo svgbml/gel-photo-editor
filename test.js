@@ -695,6 +695,12 @@ test('a weak band in a gel with few bands counts if it stands by itself, a line 
   const more = Calc.lone(base, false, xs, 0.5, 0.2, strong, list, have); assert.ok(near(more, 0.6)); assert.ok(!near(more, 0.8), 'goes on between the lanes'); assert.ok(!near(more, 0.3) && !near(more, 0.318), 'not one it already had, and no shoulder of it');
   assert.equal(Calc.lone(base, false, xs, 0.5, 0.2, strong, list.map((p) => ({ ...p, clear: 5 })), have).length, 0, 'not far enough above the noise');
 });
+test('the scan lines of a noisy DNA photo are no bands', () => {
+  const w = 300, h = 1000, lane = (band) => Float32Array.from({ length: w * h }, (_, i) => { const y = Math.floor(i / w); return 0.2 + 0.02 * Math.sin(y / 10 * 2 * Math.PI) + (band ? 0.2 * Math.exp(-(((y - 600) / 6) ** 2)) : 0); }), peaks = (band) => Calc.fine(Calc.profile({ w, h, grey: lane(band) }, false, [0.3, 0.7]), 0);
+  assert.ok(peaks(false).length > 50); assert.ok(peaks(false).every((p) => Calc.grainy(p, false)), 'every line is as strong as the noise');
+  const left = peaks(true).filter((p) => !Calc.grainy(p, false)); assert.equal(left.length, 1); close(left[0].y, 0.6, 0.005);
+  assert.ok(peaks(false).every((p) => !Calc.grainy(p, true)), 'a protein lane can be full of bands');
+});
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
   put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain
