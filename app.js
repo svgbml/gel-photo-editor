@@ -150,6 +150,22 @@ function stretch(g) {
   if (g.lanes.length < many || g.lanes.length > Math.max(many + gel.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
+// A clear row of wells goes on beside the frame: the same row, read again in a frame that is a little wider, holds more wells. Then those lanes are added. Only with light bands.
+function along(g) {
+  for (let turn = 0; turn < 12; turn++) {
+    const w = wellsOf(g); if (g.tone.dark || g.framed !== String(g.quad) || !w.sure || w.length < 4 || Math.abs(g.lanes.length - w.length) > 1) return;
+    const to = Calc.project(g.quad), v = viewOf(g), a = Math.max(-0.15, Math.min(0, to.back(0, to(0, w.top)[1])[0])), b = Math.min(1.15, Math.max(1, to.back(v.w, to(1, w.top)[1])[0])), size = b - a; if (size < 1 + w.pitch * 0.5) return;
+    const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
+    const wide = Wells.find(v, across(a, b), false), xs = [...wide].map((x) => a + x * size), p = wide.pitch * size, had = [...w].filter((x) => x > 0 && x < 1);
+    if (!wide.sure || Math.abs(wide.top - w.top) > 0.05 || Math.abs(p / w.pitch - 1) > 0.05 || had.some((x) => !xs.some((q) => Math.abs(q - x) < p * 0.25))) return;
+    const lanes = g.lanes.map((l) => l.x), more = xs.filter((x) => (x < Math.min(...lanes) - p * 0.7 || x > Math.max(...lanes) + p * 0.7) && x - p * 0.3 > a && x + p * 0.3 < b); if (!more.length) return;
+    const places = more.map((x) => to(x, 0.5));
+    moveFrame(g, across(Math.max(a, Math.min(0, Math.min(...more) - 0.6 * p)), Math.min(b, Math.max(1, Math.max(...more) + 0.6 * p)))); setTone(g);
+    const now = Calc.project(g.quad);
+    g.lanes = [...g.lanes, ...places.map((q) => ({ x: now.back(...q)[0], name: '', show: true, ladder: false, marks: [] }))].filter((l) => l.x > 0 && l.x < 1).sort((k, l) => k.x - l.x);
+    g.framed = String(g.quad);
+  }
+}
 // The same comb goes on beside the frame: one lane further, or a few, there is a band like those in the lanes that were found. Then the frame gets wider and those lanes are added; the lanes found before stay as they are. Only with light bands: beside a protein gel is text or a border. And only without a clear row of wells: that row says better how many lanes there are.
 function onward(g) {
   const { dark } = g.tone, xs = g.lanes.map((l) => l.x), gaps = Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), p = Calc.at(gaps, 0.5);
@@ -886,10 +902,10 @@ function render() {
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null, true);
-  stretch(g); widen(g); onward(g); wholePhoto(g); n = g.lanes.length || n;
+  stretch(g); widen(g); along(g); onward(g); wholePhoto(g); n = g.lanes.length || n;
   if (g.leans && g.framed === String(g.quad) && !g.unsure) { // a gel that lies turned can have two frames. If they do not give the same number of lanes, the user has to check them
     const t = structuredClone(g), rest = waits, v = viewOf(g);
-    if (String(Calc.gel(v)) !== String(Calc.gel(v, 0, false, true))) { t.quad = whole(t); t.lanes = []; findGel(t, true); findLanes(t, null, true); stretch(t); widen(t); onward(t); wholePhoto(t); g.unsure = t.lanes.length !== g.lanes.length; waits = rest; }
+    if (String(Calc.gel(v)) !== String(Calc.gel(v, 0, false, true))) { t.quad = whole(t); t.lanes = []; findGel(t, true); findLanes(t, null, true); stretch(t); widen(t); along(t); onward(t); wholePhoto(t); g.unsure = t.lanes.length !== g.lanes.length; waits = rest; }
   }
   guessLadder(g, waits);   g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
