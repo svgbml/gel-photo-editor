@@ -1084,13 +1084,17 @@ const Calc = {
     const use = ladders.filter((l) => l.marks.filter((k) => k.size > 0).length > 1).sort((a, b) => a.x - b.x), left = use.filter((l) => l.x <= x).at(-1), right = use.find((l) => l.x > x);
     const a = left && Calc.sizeAt(left.marks, y), b = right && Calc.sizeAt(right.marks, y);
     if (!a || !b) return a || b || null;
-    if (!a.limit !== !b.limit) { const m = Calc.between(left, right, x); if (m.length > 1) return Calc.sizeAt(m, y); }
-    if (a.limit || b.limit) return a.limit ? (b.limit ? a : b) : a;
+    if (a.limit || b.limit) return a.limit && b.limit ? a : Calc.sizeAt(a.limit ? Calc.between(right, left, x) : Calc.between(left, right, x), y);
     const u = (x - left.x) / (right.x - left.x);
     return { limit: '', size: Math.exp(Math.log(a.size) * (1 - u) + Math.log(b.size) * u) };
   },
-  // Two ladders in a slanted gel do not end at the same height. Near the ends only one of them covers a place, and that one alone would give a size as if the gel were straight. So: where the bands that both have would lie at x.
-  between(left, right, x) { const u = (x - left.x) / (right.x - left.x); return left.marks.flatMap((m) => { const k = m.size > 0 && right.marks.find((r) => r.size === m.size); return k ? [{ size: m.size, y: m.y * (1 - u) + k.y * u }] : []; }); },
+  // Two ladders in a slanted gel do not end at the same height. Near the ends only one of them covers a place, and that one alone would give a size as if the gel were straight. So: its bands as they would lie at x, by what the bands that both have are apart. Two different ladders share only a few bands; further on the last shared one counts.
+  between(own, other, x) {
+    const both = own.marks.filter((m) => m.size > 0).flatMap((m) => { const k = other.marks.find((r) => r.size === m.size); return k ? [[m.y, k.y - m.y]] : []; }).sort((a, b) => a[0] - b[0]), part = (x - own.x) / (other.x - own.x);
+    if (both.length < 2) return own.marks;
+    const off = (y) => { const i = both.findIndex((p) => p[0] >= y); if (i < 1) return both.at(i)[1]; const [p, q] = [both[i - 1], both[i]]; return p[1] + (q[1] - p[1]) * (y - p[0]) / (q[0] - p[0]); };
+    return own.marks.map((m) => ({ ...m, y: m.y + off(m.y) * part }));
+  },
   round: (size) => Number(size.toPrecision(2)), // a gel does not give more than two reliable digits
 
   // ---------- which parts of the gel are in the figure ----------

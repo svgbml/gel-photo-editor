@@ -816,6 +816,9 @@ test('near the end of a slanted gel, where only one of two ladders still reaches
     assert.equal(s.limit, ''); assert.ok(Math.abs(s.size / size - 1) < 0.03, `${size} at ${x}: ${s.size}`); assert.ok(Math.abs(Read.size(ladders, x, y).size - s.size) < 1e-6);
   }
   assert.ok(one > 4, 'some of these places lie beyond one of the ladders');
+  // two different ladders: they share only 500, 1000 and a few more, and below 500 and above 1517 one of them counts
+  const two = [['neb100', 0.05], ['neb1k', 0.95]].map(([key, x]) => ({ x, marks: Ladders[key].sizes.map((size) => ({ size, y: at(size, x) })) })), worst = (size) => Calc.sizeIn(two, 0.5, at(size, 0.5)).size / size - 1;
+  for (const size of [150, 250, 420, 2500, 3500, 5500]) assert.ok(Math.abs(worst(size)) < 0.1, `${size}: ${worst(size)}`);
   assert.equal(Calc.sizeIn(ladders, 0.5, at(60, 0.5)).limit, '<'); assert.equal(Calc.sizeIn(ladders, 0.5, at(2500, 0.5)).limit, '>');
 });
 test('the calibration curve is a straight line through log10(size)', () => {
