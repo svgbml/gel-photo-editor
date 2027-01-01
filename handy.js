@@ -150,6 +150,7 @@ $('copyDo').onclick = () => {
   let n = 0;
   change(() => {
     if (!other.lanes.length) findLanes(other, null);
+    if (g.kind === 'dna' && other.kind === 'dna' && g.unit !== other.unit) setUnit(other, g.unit === 'kb' ? 'kb' : baseUnit(other)); // the expected sizes are copied as typed
     const from = natural(g), to = natural(other);
     other.rows = [...g.rows]; if (g.kind === other.kind) other.expect = g.expect;
     from.forEach((l, i) => {
@@ -185,7 +186,7 @@ function takeOwn(g, value) { // from the list to the gel; returns the key of the
 }
 function keepOwn(g) {
   for (const k of ['custom', 'customName']) remember(`${k}-${g.kind}`, g[k]);
-  if (g.customName && sizeList(g.custom).length > 1) remember('own-ladders', [...ownList().filter((o) => o.kind !== g.kind || o.name !== g.customName), { kind: g.kind, name: g.customName, sizes: g.custom }]);
+  if (g.customName && sizeList(g.custom, g.kind === 'dna').length > 1) remember('own-ladders', [...ownList().filter((o) => o.kind !== g.kind || o.name !== g.customName), { kind: g.kind, name: g.customName, sizes: g.custom }]);
 }
 $('customName').onchange = () => change(() => { const g = gel(); g.customName = $('customName').value.trim(); keepOwn(g); });
 $('customForget').onclick = () => { const g = gel(); remember('own-ladders', ownList().filter((o) => o.kind !== g.kind || o.name !== g.customName)); render(); };

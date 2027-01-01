@@ -178,11 +178,11 @@ async function decode(name, bytes) {
 }
 async function open(files) {
   say('busy');
-  const old = snapshot(), problems = [], done = [], fresh = [], first = !S.gels.length;
-  const queue = [...files];
+  let old = snapshot(), first = !S.gels.length;
+  const problems = [], done = [], fresh = [], project = (f) => /\.gelproject$/i.test(f.name), queue = [...files].sort((a, b) => project(b) - project(a)); // a project first, so that photos opened along with it are added to it
   for (let file; (file = queue.shift());) {
     try {
-      if (/\.gelproject$/i.test(file.name)) { await openProject(await file.text(), file.name); return; }
+      if (project(file)) { await openProject(await file.text(), file.name); if (!queue.length) return; old = snapshot(); first = !S.gels.length; continue; }
       if (/\.gelstyle$/i.test(file.name)) { takeStyle(await file.text(), file.name); if (files.length === 1) return; continue; }
       const bytes = await file.arrayBuffer(); if (holder(new Uint8Array(bytes))) { queue.unshift(...await inside(file.name, bytes)); continue; }
       const raw = await decode(file.name, bytes), g = await addPhoto(file.name, raw, bytes);
@@ -205,6 +205,7 @@ async function open(files) {
 }
 
 // ---------- project ----------
+// A project takes the place of what was open. Work that was not saved yet comes back with Undo.
 const base64 = (bytes) => { let s = ''; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 // Files are named after the gel: its title, or else the name of the photo.
@@ -241,11 +242,11 @@ async function unpack(p) {
 }
 async function openProject(text, name) {
   try {
-    const p = JSON.parse(text), fresh = await unpack(p);
+    const p = JSON.parse(text), fresh = await unpack(p), lost = unsaved() ? snapshot() : null;
     const own = p.state.caption; S = { gels: fresh, fig: cleanFig(p.state.fig, S.fig), caption: typeof own?.auto === 'string' && typeof own.text === 'string' ? { auto: own.auto, text: own.text } : null };
-    past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'paper' : 'photo'; home = false; lanePick = null; for (const g of S.gels) ready(g); safe = snapshot();
+    past = lost ? [lost] : []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'paper' : 'photo'; home = false; lanePick = null; for (const g of S.gels) ready(g); safe = snapshot();
     render();
-    say('opened', { name }); keepRecent(name, text);
+    say(lost ? 'openedOver' : 'opened', { name }); keepRecent(name, text);
   } catch { render(); say('badProject', { name }); }
 }
 // A project file can come from someone else: only known fields of the right type are taken over.
@@ -268,8 +269,12 @@ function tidy(g, own) {
   const q = Array.isArray(g.quad) && g.quad.length === 4 ? g.quad.map((p) => [nr(p?.[0]), nr(p?.[1])]) : null;
   out.quad = q && Calc.convex(q) ? q : whole(out);
   const ys = (list) => (Array.isArray(list) ? list : []).filter((y) => Number.isFinite(y)).slice(0, 60), few = (l) => Object.fromEntries(['not', 'more'].map((k) => [k, ys(l[k])]).filter(([, v]) => v.length));
-  const lanesFrom = (list, a, b) => (Array.isArray(list) ? list : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), a, b), name: String(l.name ?? ''), show: l.show !== false, role: ROLES.includes(l.role) ? l.role : '', expect: String(l.expect ?? ''), group: String(l.group ?? ''), vals: out.rows.map((_, i) => String(l.vals?.[i] ?? '')), ladder: !!l.ladder, key: typeof l.key === 'string' && (l.key === 'custom' || Object.hasOwn(Ladders, l.key)) ? l.key : '', marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => ({ y: Calc.clamp(nr(m.y), 0, 1), ...(m.size > 0 ? { size: Number(m.size) } : {}), ...(typeof m.form === 'string' && /^(sc|lin|oc|\d\dS)$/.test(m.form) ? { form: m.form } : {}) })), ...few(l), ...(Array.isArray(l.off) && l.off.length ? { off: l.off.filter((m) => Number.isFinite(m?.y)).slice(0, 60).map((m) => ({ y: m.y, ...(m.size > 0 ? { size: Number(m.size) } : {}) })) } : {}) }));
+  const mark = (m, y) => ({ y, ...(m?.size > 0 ? { size: Number(m.size) } : {}), ...(typeof m?.form === 'string' && /^(sc|lin|oc|\d\dS)$/.test(m.form) ? { form: m.form } : {}) });
+  const lanesFrom = (list, a, b) => (Array.isArray(list) ? list : []).slice(0, 60).map((l) => ({ x: Calc.clamp(nr(l.x, 0.5), a, b), name: String(l.name ?? ''), show: l.show !== false, role: ROLES.includes(l.role) ? l.role : '', expect: String(l.expect ?? ''), group: String(l.group ?? ''), vals: out.rows.map((_, i) => String(l.vals?.[i] ?? '')), ladder: !!l.ladder, ...(l.ruled === true ? { ruled: true } : {}), key: typeof l.key === 'string' && (l.key === 'custom' || Object.hasOwn(Ladders, l.key)) ? l.key : '', marks: (Array.isArray(l.marks) ? l.marks : []).slice(0, 60).map((m) => mark(m, Calc.clamp(nr(m?.y), 0, 1))), ...few(l), ...(Array.isArray(l.off) && l.off.length ? { off: l.off.filter((m) => Number.isFinite(m?.y)).slice(0, 60).map((m) => mark(m, m.y)) } : {}) }));
   out.lanes = lanesFrom(g.lanes, 0, 1); out.away = lanesFrom(g.away, -9, 9); out.seen = (Array.isArray(g.seen) ? g.seen : []).filter((k) => typeof k === 'string').slice(-100).map((k) => k.slice(0, 2000));
+  // What the program knew of its own find: a gel that is upside down gets no sizes, and lanes that nobody touched may still be found again.
+  out.upside = g.upside === true; if (typeof g.framed === 'string') out.framed = g.framed.slice(0, 400); if (g.leans === true) out.leans = true;
+  if (Array.isArray(g.lanes) && JSON.stringify(g.lanes) === g.auto) out.auto = JSON.stringify(out.lanes);
   const loose = Array.isArray(g.loose) && g.loose.length === 4 ? g.loose.map((p) => [nr(p?.[0]), nr(p?.[1])]) : null; if (loose && Calc.convex(loose) && String(g.tightened) === String(g.quad)) { out.loose = loose; out.tightened = out.quad; out.mine = g.mine === true; }
   out.notes = (Array.isArray(g.notes) ? g.notes : []).slice(0, 100).filter((n) => PENS.includes(n.kind)).map((n) => ({ kind: n.kind, ...(n.about ? { about: String(n.about) } : {}), x: nr(n.x), y: nr(n.y), x2: nr(n.x2, n.x), y2: nr(n.y2, n.y), text: String(n.text ?? '') }));
   if (!COLOURS[out.noteColour] && out.noteColour !== 'auto') out.noteColour = 'auto';
@@ -304,7 +309,7 @@ function tighten(gelNow) {
   return true;
 }
 function tightBox(g) {
-  const w = wellsOf(g), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder).map((k) => k.x));
+  const w = wellsOf(g), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder && !k.ruled).map((k) => k.x)); // lines beside a ladder on a ruler are those of the ruler
   const ys = [...g.lanes.flatMap((k) => k.marks.map((m) => m.y)), ...g.notes.flatMap((k) => [k.y, k.y2])], xs = g.notes.flatMap((k) => [k.x, k.x2]);
   return [Math.min(l, ...xs), Math.min(t, ...ys.map((y) => y - 0.02)), Math.max(r, ...xs), Math.max(b, ...ys.map((y) => y + 0.02))].map((v) => Calc.clamp(v, 0, 1));
 }
@@ -340,7 +345,7 @@ const spotOf = (g, l) => offsetOf(g) + natural(g).indexOf(l) + 1; // from left t
 // The number of a lane, the same on every screen and in the figure: ladders have none and are called M, all other lanes count from left to right on the gel, also those that are left out of the figure. A lane that is moved keeps its number.
 const numberOf = (g, l) => (l.ladder ? ladderSets(g).find((s) => s.lanes.includes(l)).mark : rowsOfGel(g).flatMap(natural).filter((k) => !k.ladder).indexOf(l) + 1);
 const ladderOf = (g, l) => l?.key || g.ladder; // a lane can have another ladder than the rest of the gel
-const sizesOf = (g, l) => (ladderOf(g, l) === 'custom' ? [...new Set(sizeList(g.custom))].sort((a, b) => b - a) : Ladders[ladderOf(g, l)]?.sizes ?? []);
+const sizesOf = (g, l) => (ladderOf(g, l) === 'custom' ? [...new Set(sizeList(g.custom, g.kind === 'dna'))].sort((a, b) => b - a) : Ladders[ladderOf(g, l)]?.sizes ?? []);
 const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? g.customName || t('customLadder') : Ladders[ladderOf(g, l)]?.name ?? '');
 const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind === ladderKind(g)).map(([k, l]) => [k, l.name]), ...ownList().filter((o) => o.kind === g.kind).map((o) => [`own:${o.name}`, o.name]), ['custom', t('customLadder')]];
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
@@ -410,7 +415,8 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
   return xs.length;
 }
 // Two rows of one gel nearly always hold the same ladder. Where a row leaves it open, the scores of both are added. Only a ladder that the user ticked can win that way: added scores alone name a wrong one too easily.
-function bothRows(pair) {
+// sure: the ladder of each row that was certain before the rows were compared.
+function bothRows(pair, sure = []) {
   const mine = ownLadders('dna'), of = laddersFor('dna'); if (!mine.length || pair.every((k) => certain(k) && laddersOf(k).length)) return;
   const best = pair.map((k) => { // per ladder the lane that fits it best, from the lanes that look like a ladder already
     const marked = k.lanes.filter((l) => l.ladder), peaks = (marked.length ? marked : k.lanes).map((l) => [l, Calc.fine(profileOf(k, l), Calc.K.least)]).filter(([, P]) => P.length > 4);
@@ -418,7 +424,7 @@ function bothRows(pair) {
   });
   const all = Calc.among(of, (key) => best[0][key].score + best[1][key].score).map((key) => { const sum = best[0][key].score + best[1][key].score; return { key, sum, v: sum + (mine.includes(key) ? Calc.K.own : 0) }; }).sort((p, q) => q.v - p.v), [first, next] = all;
   if (!mine.includes(first.key) || first.sum < Calc.K.bothRows || first.v - next.v < Calc.K.close || best.some((b) => !b[first.key].l)) return;
-  if (pair.some((k) => certain(k) && laddersOf(k).length && k.ladder !== first.key)) return; // a row that is certain of another one
+  if (sure.some((key) => key && key !== first.key)) return; // a row that is certain of another one
   pair.forEach((k, i) => {
     if (certain(k) && laddersOf(k).length) return;
     const l = best[i][first.key].l; if (k.kind !== 'dna') setKind(k, 'dna');
@@ -440,10 +446,10 @@ function splitRows(g) {
   };
   const id = nextId++;
   photos.set(id, photos.get(g.id));
-  const pair = [copy(g.id, 0, at), copy(id, at, 1)], [a, b] = pair, has = (k) => k.lanes.some((l) => l.ladder);
+  const pair = [copy(g.id, 0, at), copy(id, at, 1)], [a, b] = pair, has = (k) => k.lanes.some((l) => l.ladder), sure = pair.map((k) => (certain(k) && laddersOf(k).length ? k.ladder : ''));
   if (!g.picked && has(a) && has(b)) { // one gel, so nearly always one ladder
     if (a.ladder === b.ladder) { // the same in both: then judge them together
-      const which = (of) => Calc.which(of.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => profileOf(k, l))), laddersFor('dna'), Calc.CURVE.dna), r = which(pair), each = pair.map((k) => which([k]));
+      const which = (of) => Calc.which(of.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => lineOf(k, l))), laddersFor('dna'), Calc.CURVE.dna), r = which(pair), each = pair.map((k) => which([k]));
       if (each.some((q) => q.speck && !firm('dna', q))) for (const k of pair) { k.others = k.others.length ? k.others : [r.next]; for (const l of k.lanes) l.marks = []; } // it does not fit one of the two, so the other may be chance
       else if (r.key === a.ladder && !r.others.length && firm('dna', r)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
     } else if (certain(a) || certain(b)) { // one of the two may well be wrong: the user chooses
@@ -452,7 +458,7 @@ function splitRows(g) {
     }
     for (const k of pair) k.auto = JSON.stringify(k.lanes);
   }
-  if (!g.picked) bothRows(pair);
+  if (!g.picked) bothRows(pair, sure);
   loosen(g); a.pair = b.pair = g.id;
   S.gels.splice(S.gels.indexOf(g), 1, ...pair);
   now = g.id;
@@ -465,9 +471,12 @@ const certain = (g) => !g.others.length && !g.upside; // wrong sizes are worse t
 // Many ladders look alike. Those the lab has settle a close call, and if none are ticked the protein ladder that was chosen last does. Not so for DNA: many labs use a 100 bp and a 1 kb ladder in turn.
 const ownLadders = (kind) => { const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === kind); return mine.length || kind === 'dna' ? mine : [recall('ladder-protein', 'pp')]; };
 const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind).map(([k, l]) => { const mine = ownLadders(kind), own = mine.includes(k); return [k, { ...l, own, only: own && kind === 'dna' && mine.length > 1 }]; })); // only: the user ticked which DNA ladders the lab has
+// An outer lane often has a ruler in it. This is the half away from it.
+const clearHalf = (g, l) => { const [a, b] = Calc.borders(g.lanes.map((k) => k.x), l.x), mid = (a + b) / 2; return l.x <= Math.min(...g.lanes.map((k) => k.x)) ? [mid, b] : [a, mid]; }; // by place: the user can change the order
+const lineOf = (g, l) => (l.ruled ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : profileOf(g, l)); // ruled: the ladder was only found on that half, so its marks stay with it
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null, half = false) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
-  const profiles = g.lanes.map((l) => profileOf(g, l)), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
+  const profiles = g.lanes.map((l) => profileOf(g, l)), outer = (i) => i === 0 || i === g.lanes.length - 1, away = (i) => Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, g.lanes[i])), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
   // With dark bands the lanes that look like a ladder come first, and only those say which ladder it is: a sample can fit some ladder just as well.
   let near = null, none = false;
   const looks = g.tone.dark && !g.picked && !half && kinds.includes('protein') && profiles.length > 2, seen = (list) => Calc.ladderLanes(list, laddersFor('protein'), Calc.CURVE.protein), over = profiles.map((p) => p.slice().reverse()), only = (list, on = near) => (on ? list.map((p, i) => (on[i] ? p : new Float64Array(p.length))) : list);
@@ -481,7 +490,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   const w = wellsOf(g), rightWay = w.sure && w.top >= 0 && w.top <= Wells.HIGH; // a clear row of wells at the top: then it does not lie upside down, whatever the ladder looks like
   if (rightWay) g.upside = false;
   else if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const back = near ?? (none ? seen(over) : null), o = none && !back ? { score: 0 } : fit(only(over, back), ['protein'])[0]; g.upside = o.score - Math.max(r.score, blue && !none ? fit(only(profiles), ['dna'])[0].score : 0) >= Calc.K.upside; /* the gel must fit badly this way up, by any ladder */ surelyOver = g.upside && o.sure; }
-  for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; }
+  for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; delete l.ruled; }
   g.others = r.others;
   const twice = g.tone.dark && !g.single && !g.chosen && !g.picked && w.sure && w.clear ? w.two : 0; // a clear second row of wells: a protein gel has only one
   g.two = twice || (!g.single && kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0); // a protein gel has one row
@@ -500,6 +509,10 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   }
   if (none && high && ownLadders('dna').length && g.kind !== 'dna') setKind(g, 'dna'); // the user works with DNA ladders
   if (none) return; // no lane looks like a ladder: a sample that fits one by chance is no ladder either
+  if ((!r.key || r.kind === 'dna' && (r.others.length || !firm('dna', r))) && !half && !g.tone.dark && !g.two && !g.picked && g.lanes.length > 1 && kinds.includes('dna')) { // a ruler in an outer lane spoils the fit: once more without that half, and then only a firm fit with a ladder the lab has
+    const q = Calc.which(profiles.map((p, i) => (outer(i) ? away(i) : p)), laddersFor('dna'), Calc.CURVE.dna, true);
+    if (q.key && !q.others.length && firm('dna', q) && ownLadders('dna').includes(q.key)) { if (g.kind !== 'dna') setKind(g, 'dna'); g.ladder = q.key; g.others = []; ahead = q.ahead ?? 0; q.marks.forEach((m, i) => { if (m && ownLadders('dna').includes(q.keys[i])) Object.assign(g.lanes[i], { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: m }, outer(i) ? { ruled: true } : {}); }); flatTops(g); toMiddle(g); return; }
+  }
   if (!r.key) { // marked without sizes: the user says which ladder it is
     const s = !half && !g.tone.dark && !g.two && !g.picked && kinds.includes('dna') && Calc.strong(profiles, laddersFor('dna'), Calc.CURVE.dna);
     if (s) { if (g.kind !== 'dna') setKind(g, 'dna'); g.ladder = s.key; g.others = [s.next]; Object.assign(g.lanes[s.i], { ladder: true, name: 'M' }); }
@@ -532,14 +545,15 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4), dna = laddersFor('dna'), most = Math.max(0, ...profiles.flatMap((p) => Calc.fine(p, Calc.K.least)).map((p) => p.rise));
   if (r.kind === 'dna' && !g.tone.dark && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
     if (l.ladder) return;
-    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key, most);
-    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest), dna[hit.key].bright, true) });
+    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), look = (p) => Calc.beside(by.marks, Calc.fine(p, Calc.K.least), dna, key, most);
+    let seen = profiles[i], hit = look(seen); if (!hit && outer(i)) { seen = away(i); hit = look(seen); if (hit && !ownLadders('dna').includes(hit.key)) hit = null; } // a ruler in an outer lane
+    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(seen, Calc.K.faintest), dna[hit.key].bright, true) }, seen === profiles[i] ? {} : { ruled: true });
   });
   smallEnd(g);
   flatTops(g);
   toMiddle(g);
 }
-const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) Calc.amid(profileOf(g, l), l.marks.map((m) => m.y)).forEach((y, i) => { l.marks[i] = { ...l.marks[i], y }; }); };
+const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) Calc.amid(lineOf(g, l), l.marks.map((m) => m.y)).forEach((y, i) => { l.marks[i] = { ...l.marks[i], y }; }); };
 const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
   for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') { const P = Calc.fine(profileOf(g, l), Calc.K.faintest), top = (y) => P.filter((p) => Math.abs(p.y - y) < 0.015).reduce((p, q) => (p && p.rise >= q.rise ? p : q), null)?.y ?? y; const own = l.marks; l.marks = Calc.lower(again ? own.map((m) => ({ ...m, y: top(m.y) })) : own, P).map((m) => (m.size > 37 ? own.find((k) => k.size === m.size) : m)); } // above 37 nothing moves: there two bands can lie within one reach of top()
 };
@@ -565,12 +579,12 @@ function likelyFirst(g) {
   if (key !== g.ladder) { g.others = all.filter((k) => k !== key); g.ladder = key; }
 }
 function findLadder(g, only = null) {
-  for (const l of g.lanes) if (l.ladder && (!only || l === only)) l.marks = Calc.ladder(Calc.fine(profileOf(g, l)), sizesOf(g, l), Ladders[ladderOf(g, l)]?.bright ?? [], Calc.CURVE[g.kind]);
+  for (const l of g.lanes) if (l.ladder && (!only || l === only)) l.marks = Calc.ladder(Calc.fine(lineOf(g, l)), sizesOf(g, l), Ladders[ladderOf(g, l)]?.bright ?? [], Calc.CURVE[g.kind]);
   flatTops(g, only);
   toMiddle(g, only);
 }
 const flatTops = (g, only = null) => { // overexposed bands, and large sizes that are one band off
-  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = profileOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright); }
+  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright); }
 };
 function shift(g, by) { // moves the values along the bands that were found
   for (const l of g.lanes) if (l.ladder) { const sizes = sizesOf(g, l); l.marks.sort((a, b) => a.y - b.y); l.marks = l.marks.map((m) => { const i = sizes.indexOf(m.size), s = i < 0 ? undefined : sizes[i + by]; return s ? { y: m.y, size: s } : { y: m.y }; }); }
@@ -594,13 +608,13 @@ function setRole(g, l, role) {
   if (was !== l.ladder) { l.marks = []; if (l.ladder && certain(g)) findLadder(g, l); }
 }
 // Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
-const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder])}`, () => {
-  const all = g.lanes.map((l) => Calc.fine(profileOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
+const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder, !!l.ruled])}`, () => {
+  const all = g.lanes.map((l) => Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
   return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder)).map((list, i) => [g.lanes[i].x, list]));
 });
 // An outer lane with a ruler in it: Trouble.bands trusts nothing there. The half away from the ruler still shows the clear bands. Not at the edge of the gel and not at the wells.
 function besideRuler(g, l, gap, strong) {
-  const [a, b] = Calc.borders(g.lanes.map((k) => k.x), l.x), mid = (a + b) / 2, half = l === g.lanes[0] ? [mid, b] : [a, mid], w = wellsOf(g), row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.03 : 0.06;
+  const half = clearHalf(g, l), w = wellsOf(g), row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.03 : 0.06;
   const profile = Calc.profile(baseOf(g), g.tone.dark, half), all = Calc.fine(profile), least = Math.max(strong * 0.15, 0.3 * Math.max(0, ...all.filter((p) => p.y > 0.06 && p.y < 0.96).map((p) => p.rise)));
   const bands = Calc.whole(profile, all.filter((p) => p.y > row && p.y < 0.92 && p.clear >= 20 && p.rise > least && Calc.stands(baseOf(g), g.tone.dark, (half[0] + half[1]) / 2, gap * 0.45, p, true))), places = Calc.amid(profile, bands.map((p) => p.y));
   return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
@@ -611,10 +625,10 @@ function bandsIn(g, l, weak = false) {
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
-  const found = Calc.whole(profileOf(g, l), one);
+  const found = Calc.whole(lineOf(g, l), one);
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
   const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => p.y > row || p.rise > strong / 2).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
-  const places = Calc.amid(profileOf(g, l), bands.map((p) => p.y));
+  const places = Calc.amid(lineOf(g, l), bands.map((p) => p.y));
   return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
 }
 // What stands out in this gel: { key, v (for the sentence), advice (which explanation belongs to it) }. Only remarks: the user judges.
@@ -629,7 +643,7 @@ function wideOf(g) {
 }
 function remarks(gelNow, known = true) {
   const g = wideOf(gelNow);
-  const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), hoped = [...new Set([...sizeList(g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)), ...g.lanes.flatMap((l) => wantsOf(g, l))])], sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
+  const out = [], add = (key, v = {}, advice = '') => out.push({ key, v, advice }), hoped = [...new Set([...expectedIn(g, g.expect), ...g.lanes.flatMap((l) => wantsOf(g, l))])], sized = laddersOf(g).length > 0, shown = natural(g).filter((l) => l.show), ms = measured(g), L = Trouble.LIMIT;
   const faint = g.lanes.length > 0 && [...ms.values()][0].scale < L.faint, found = shown.map((l) => [l, l.ladder ? [] : Trouble.name(ms.get(l.x), g.kind === 'dna').filter((f) => f !== 'smear' || !isRna(g))]), smears = found.filter(([, f]) => f.includes('smear')).length;
   if (!g.lanes.length) add('noLanes', {}, 'faint');
   if (overOf(g).share > L.over) add('over', { p: percent(overOf(g).share) }, 'over');
@@ -723,6 +737,7 @@ async function saveFigure(kind) {
   safe = snapshot();
   say('saved', { name });
 }
+const leftOut = (g) => (g.lanes.some((l) => l.show) ? natural(g).filter((l) => !l.show) : []); // without any lane to show, the whole gel is in the figure
 function captionText(list = S.gels) {
   const firsts = list.filter((g) => !list.includes(rowsOfGel(g)[0]) || rowsOfGel(g)[0] === g), letters = firsts.length > 1 && S.fig.letters;
   return firsts.map((first) => {
@@ -730,7 +745,7 @@ function captionText(list = S.gels) {
     if (head) out.push(head + '.');
     if (rows.length > 1) out.push(t('cap_rows'));
     for (const g of rows) for (const bit of captionBits(g)) if (!out.includes(bit)) out.push(bit);
-    const hidden = rows.flatMap((g) => natural(g).filter((l) => !l.show).map((l) => numberOf(g, l))), away = awayText(first);
+    const hidden = rows.flatMap((g) => leftOut(g).map((l) => numberOf(g, l))), away = awayText(first);
     if (hidden.length) out.push(t('cap_hidden', { list: hidden.join(', ') }));
     if (away) out.push(t('cap_away', { list: away }));
     return out.join(' ');
@@ -775,8 +790,8 @@ function reportText(l = lang) {
     if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? 'rep_near')); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
     if (stripsOf(g).length) out.push(t('rep_strips', { list: stripsOf(g).map((s) => `${num(s.a * 100, 0)}–${num(s.b * 100, 0)}${s.name ? ` (${Figure.plain(s.name)})` : ''}`).join(', ') }));
     out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
-    const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = natural(g).filter((l) => !l.show);
-    if (g.lanes.length) out.push(t('rep_lanes', { list: shown.map(list).join(', ') }));
+    const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = leftOut(g);
+    if (shown.length) out.push(t('rep_lanes', { list: shown.map(list).join(', ') }));
     if (hidden.length) out.push(t('rep_hidden', { list: hidden.map(list).join(', ') }));
     out.push('');
   }
@@ -1250,7 +1265,8 @@ function addBand(g, x, y) {
   const xs = g.lanes.map((l) => l.x), l = g.lanes.find((k) => { const [a, b] = Calc.borders(xs, k.x); return x >= a && x < b; });
   if (!l) return;
   change(() => {
-    const at = Calc.snap(profileOf(g, l), y), same = l.marks.find((m) => Math.abs(m.y - at) < 0.004);
+    if (!l.marks.length) l.marks.push(...(l.more ?? []).filter((k) => k >= 0 && k <= 1).map((k) => ({ y: k }))); // what the user added under Lanes stays
+    const at = Calc.snap(lineOf(g, l), y), same = l.marks.find((m) => Math.abs(m.y - at) < 0.004);
     if (!same) l.marks.push({ y: at });
   });
 }
@@ -1341,7 +1357,7 @@ $('myLadders').onchange = (e) => {
   $('myLadders').querySelector(`[value="${at}"]`).focus();
 };
 $('custom').onchange = () => { const g = gel(); change(() => { g.custom = $('custom').value; keepOwn(g); findLadder(g); }); };
-$('unit').onchange = () => change(() => { gel().unit = $('unit').value; });
+$('unit').onchange = () => change(() => setUnit(gel(), $('unit').value));
 $('findLadder').onclick = () => change(() => { gel().others = []; findLadder(gel()); });
 $('shiftUp').onclick = () => change(() => shift(gel(), 1));
 $('shiftDown').onclick = () => change(() => shift(gel(), -1));

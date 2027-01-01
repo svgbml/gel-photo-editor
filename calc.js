@@ -35,9 +35,10 @@ const Calc = {
       if (grey) { ch = 1; src = new Float32Array(w * h); for (let i = 0; i < src.length; i++) src[i] = data[i * 3]; }
     }
     let lo = 0, hi = 255;
-    if (bits !== 8 || float) { lo = Infinity; hi = -Infinity; for (const v of src) { if (v < lo) lo = v; if (v > hi) hi = v; } if (!(hi > lo)) hi = lo + 1; }
+    if (bits !== 8 || float) { lo = Infinity; hi = -Infinity; for (const v of src) if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } if (lo === Infinity) lo = 0; if (!(hi > lo)) hi = lo + 1; }
     const out = new Float32Array(src.length), k = 1 / (hi - lo);
     for (let i = 0; i < out.length; i++) out[i] = (src[i] - lo) * k;
+    if (float) for (let i = 0; i < out.length; i++) if (!Number.isFinite(src[i])) out[i] = src[i] === Infinity ? 1 : 0; // a TIFF with fractions can have pixels without a value
     return { w, h, ch, data: out, lo, hi, bits, top: float ? null : 2 ** bits - 1 };
   },
 
@@ -1099,10 +1100,10 @@ const Calc = {
 
   // ---------- which parts of the gel are in the figure ----------
   // lanes: [{ x, show }] in the order of the figure. Returns the pieces from left to right: { a, b, lanes }.
-  // Lanes that are next to each other on the gel stay one piece.
+  // Lanes that are next to each other on the gel stay one piece. If no lane is shown, the whole gel is there without names.
   pieces(lanes) {
     const shown = lanes.filter((l) => l.show), natural = [...lanes].sort((a, b) => a.x - b.x);
-    if (!lanes.length || (shown.length === lanes.length && shown.every((l, i) => l === natural[i]))) return [{ a: 0, b: 1, lanes: shown }];
+    if (!shown.length || (shown.length === lanes.length && shown.every((l, i) => l === natural[i]))) return [{ a: 0, b: 1, lanes: shown }];
     const xs = lanes.map((l) => l.x), out = [];
     for (const l of shown) {
       const [a, b] = Calc.borders(xs, l.x), last = out.at(-1);

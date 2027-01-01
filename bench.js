@@ -1,10 +1,12 @@
 'use strict';
 // Calculations around a gel: saved tests, parentage, series over the lanes, the check of a ladder, Ferguson plots, pipetting, and what can be wrong with a figure. No screen in here.
 const Bench = {
+  // A size in bp: 1.500 and 1,500 are both 1500, because that is how a size is written here and a part of a base pair does not exist.
+  whole(s) { return Kit.number(/^\d{1,2}[.,]\d{3}$/.test(String(s).trim()) ? String(s).replace(/[.,]/, '') : s); },
   // ---------- saved tests ----------
   // One line per band: "name; size", "name 655 bp" or only a size. A size in kb becomes bp.
-  targets(text) {
-    return String(text ?? '').split(/\r?\n/).map((line) => line.trim().match(/^(?:(.*?)[;\t\s]+)?(\d[\d.,]*)\s*(bp|kb|kda|nt)?$/i)).filter(Boolean).map(([, name = '', size, unit = '']) => ({ name: name.replace(/[;,:\s]+$/, '').trim(), size: Kit.number(size) * (/kb/i.test(unit) ? 1000 : 1) })).filter((k) => k.size > 0).slice(0, 60);
+  targets(text, bp = true) {
+    return String(text ?? '').split(/\r?\n/).map((line) => line.trim().match(/^(?:(.*?)[;\t\s]+)?(\d[\d.,]*)\s*(bp|kb|kda|nt)?$/i)).filter(Boolean).map(([, name = '', size, unit = '']) => ({ name: name.replace(/[;,:\s]+$/, '').trim(), size: /^k/i.test(unit) || (!unit && !bp) ? Kit.number(size) * (/kb/i.test(unit) ? 1000 : 1) : Bench.whole(size) })).filter((k) => k.size > 0).slice(0, 60);
   },
   // Which band belongs to which expected size: every band counts once, the nearest pair first. Returns for each expected size the place in sizes, or -1.
   // Two expected sizes that lie within 3% of each other may share a band, because a gel hardly separates those.

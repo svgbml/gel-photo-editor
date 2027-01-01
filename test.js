@@ -1026,6 +1026,10 @@ test('Excel and lab notebook: real files with the right parts, and names from a 
   assert.deepEqual(Pack.names([['Naam', 'Datum'], ['P1', '1-1'], ['P2', '2-1']]), ['P1', 'P2']);
   const sha = async (d) => require('node:crypto').createHash('sha256').update(d).digest('hex'), e = await Pack.eln({ name: 'test', title: 'T', text: 'x', keywords: '', version: '1', files: [{ name: 'a.txt', data: new Uint8Array([65]), about: 'x' }] }, sha), s = Buffer.from(e.bytes).toString('latin1'); assert.match(s, /ro-crate-metadata\.json/); assert.ok(s.includes(await sha(new Uint8Array([65]))));
 });
+test('a photo in fractions with pixels that have no value', () => {
+  const p = Calc.picture({ w: 3, h: 2, channels: 1, data: Float32Array.from([NaN, 2, 4, Infinity, -Infinity, 3]), bits: 32, float: true });
+  assert.deepEqual([...p.data], [0, 0, 1, 1, 0, 0.5]); assert.deepEqual([p.lo, p.hi], [2, 4]);
+});
 test('slide in steps: a gel in pieces that still make up the whole picture, one click per lane', () => {
   const scene = { w: 100, h: 60, images: {}, shapes: [{ kind: 'image', id: 'gel1', x: 10, y: 10, w: 60, h: 40, crop: [0, 0, 0, 0] }, { kind: 'text', key: 'gel1 lane 1', x: 40, y: 5, size: 3, runs: [] }] }, r = Pack.byLane(scene, [{ id: 'gel1', box: [10, 10, 60, 40], lanes: [{ i: 0, x: 20, stay: true }, { i: 1, x: 40 }, { i: 2, x: 60 }] }]), pics = r.shapes.filter((s) => s.kind === 'image');
   assert.equal(pics.length, 3); assert.equal(r.steps.length, 2); assert.equal(r.steps[0].length, 2); pics.slice(1).forEach((p, i) => assert.ok(pics[i].x + pics[i].w > p.x, 'no seam')); assert.equal(pics[0].x, 10); assert.ok(Math.abs(pics[2].x + pics[2].w - 70) < 1e-9); for (const p of pics) assert.ok(Math.abs((1 - p.crop[0] - p.crop[2]) * 60 - p.w) < 1e-6);
@@ -1069,4 +1073,7 @@ test('two sizes that the user points out are enough for the others', () => {
     }
     assert.ok(right > all * 0.99 && wrong < all * 0.002, `${name}: ${right} right and ${wrong} wrong of ${all}`);
   }
+});
+test('every source file can be read by the browser', () => { // app.js and the other files of the page are not loaded by this test, so a leftover of a merge would go unseen
+  for (const f of require('node:fs').readdirSync(__dirname).filter((n) => n.endsWith('.js'))) assert.doesNotThrow(() => new (require('node:vm').Script)(`(function(){${require('node:fs').readFileSync(`${__dirname}/${f}`, 'utf8')}\n})`), f);
 });

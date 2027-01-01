@@ -102,7 +102,24 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       g.quad = [[0, 0], [w, 0], [w, h], [0, h]]; g.lanes = Array.from({ length: 8 }, (_, k) => ({ x: (90 + 110 * k) / w, name: '', show: true, ladder: false, marks: [] }));
       return [peaksOf(g).get(g.lanes[7].x).length, ...bandsIn(g, g.lanes[7], true).map((b) => Math.round(b.y * 100))];
     }, band);
-    assert.deepEqual(await make(true), [0, 62], 'the band beside the ruler'); assert.deepEqual(await make(false), [0], 'only the ruler'); await page.context().close();
+    assert.deepEqual(await make(true), [0, 62], 'the band beside the ruler'); assert.deepEqual(await make(false), [0], 'only the ruler');
+    // the same for a ladder: its marks lie on its own bands, not on those of the ruler
+    const off = await page.evaluate(async () => {
+      localStorage.setItem(`${TOOL.id}:my-ladders`, JSON.stringify(['neb100', 'neb1k'])); const w = 900, h = 1000, data = new Uint8Array(w * h * 3), [mid, slope] = Calc.CURVE.dna, at = (s) => 180 + 720 / (1 + (s / mid) ** slope), grey = new Float32Array(w * h).fill(40), box = (x, y, high, a, half) => { for (let j = -12; j <= 12; j++) for (let i = -half - 8; i <= half + 8; i++) if (x + i >= 0 && x + i < w) grey[(Math.round(y) + j) * w + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.2)) / (1 + Math.exp((Math.abs(i) - half) / 1.5)); };
+      for (let k = 0; k < 7; k++) box(90 + 110 * k, 400 + 30 * (k % 4), 5, 90, 36); for (const s of Ladders.neb100.sizes) box(860, at(s), 2, [500, 1000].includes(s) ? 110 : 60, 46); for (let y = 95; y < 960; y += 31) box(892, y, 3, 215, 24);
+      grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3)); const g = await addPhoto('liniaal.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = [];
+      g.quad = [[0, 0], [w, 0], [w, h], [0, h]]; g.lanes = Array.from({ length: 8 }, (_, k) => ({ x: (90 + 110 * k) / w, name: '', show: true, ladder: false, marks: [] })); guessLadder(g); const l = g.lanes[7];
+      return [g.lanes.map((k) => +k.ladder).join(''), l.ladder && ladderOf(g, l), certain(g), l.marks.length, Math.max(0, ...l.marks.map((m) => Math.abs(m.y * h - at(m.size)))), tightBox(g)[3] - at(100) / h, await (async () => {
+        const far = () => Math.max(0, ...l.marks.map((m) => Math.abs(m.y * h - at(m.size)))), out = {}, high = Math.max(...peaksOf(g).get(l.x).map((p) => p.rise)), row = g.lanes;
+        out.noise = peaksOf(g).get(l.x).filter((p) => p.rise > high / 5 && !Ladders.neb100.sizes.some((s) => Math.abs(p.y * h - at(s)) < 8)).length; // lines of the ruler that count as bands
+        findLadder(g); out.again = l.marks.length >= 9 && far(); // the user picks the same ladder once more
+        g.lanes = [row[7], ...row.slice(0, 7)]; findLadder(g); out.moved = l.marks.length >= 9 && far(); g.lanes = row; // another order of the lanes
+        out.saved = tidy(JSON.parse(JSON.stringify(g)), g).lanes[7].ruled === true;
+        return out;
+      })()];
+    });
+    assert.deepEqual(off.slice(0, 3), ['00000001', 'neb100', true]); assert.ok(off[3] >= 9 && off[4] < 4, `${off}`); assert.ok(off[5] < 0.1, `the crop ends below the ladder, not below the ruler: ${off}`);
+    assert.equal(off[6].noise, 0, 'the ruler is no band'); assert.ok(off[6].saved, "kept in a project"); assert.ok(off[6].again && off[6].again < 4 && off[6].moved && off[6].moved < 4, `picked again: ${JSON.stringify(off[6])}`); await page.context().close();
   };
   // a tall gel with two kinds of ladder: it fits in the window, the numbers are those of the figure, and a ruler beside the last lane is not a band
   const tall = async () => {
