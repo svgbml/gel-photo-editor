@@ -651,7 +651,7 @@ function findLadder(g, only = null) {
   toMiddle(g, only);
 }
 const flatTops = (g, only = null) => { // overexposed bands, and large sizes that are one band off
-  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright); }
+  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.noCount(Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright), { sizes, bright }); }
 };
 function shift(g, by) { // moves the values along the bands that were found
   for (const l of g.lanes) if (l.ladder) { const sizes = sizesOf(g, l); l.marks.sort((a, b) => a.y - b.y); l.marks = l.marks.map((m) => { const i = sizes.indexOf(m.size), s = i < 0 ? undefined : sizes[i + by]; return s ? { y: m.y, size: s } : { y: m.y }; }); }
