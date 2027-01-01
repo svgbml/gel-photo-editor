@@ -777,9 +777,20 @@ const Calc = {
     const strips = [-0.2, 0, 0.2].map((d) => x + d * gap).filter((m) => m > 0.005 && m < 0.995).map((m) => crisp(m - gap * 0.1, m + gap * 0.1)), far = (p) => Math.min(...have.map((q) => Math.abs(q.y - p.y)));
     return crisp(from, to).filter((p) => far(p) > 0.009 && far(p) < 0.05 && strips.every((list) => list.some((q) => Math.abs(q.y - p.y) < 0.006 && q.rise > p.rise * 0.7)));
   },
-  snap(profile, y, reach = 0.02) { // the top of the band nearest to a click
-    const h = profile.length, near = Calc.peaks(profile, 0.01).filter((p) => Math.abs(p.y - y) <= reach).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
-    return near ? near.y : Calc.clamp(y, 0.5 / h, 1 - 0.5 / h);
+  // A strong band is thicker than the piece of lane that fine() looks at, so there it sees the edge. This puts every place in the middle of its band, at half its height. Bands that touch stay where they are. Returns the new places, in the same order.
+  amid(profile, places) {
+    const h = profile.length, far = Math.round(h * 0.06), up = (y) => { let i = Calc.clamp(Math.round(y * h - 0.5), 0, h - 1); for (let k = h * 0.01; k > 0; k--) i = profile[i - 1] > profile[i] ? i - 1 : profile[i + 1] > profile[i] ? i + 1 : i; return i; };
+    const band = (y) => {
+      const i = up(y), top = profile[i], foot = (way) => { let low = top; for (let j = i; j >= 0 && j < h && Math.abs(j - i) < far && profile[j] <= top + 0.02; j += way) low = Math.min(low, profile[j]); return low; }, half = (top + Math.max(foot(-1), foot(1))) / 2;
+      let a = i, b = i; while (a > 0 && profile[a - 1] > half) a--; while (b < h - 1 && profile[b + 1] > half) b++;
+      return a > 0 && b < h - 1 ? [a / h, (b + 1) / h] : [y, y];
+    };
+    const all = places.map(band), free = places.map((y, i) => y > all[i][0] && y < all[i][1] && all.every(([a, b], k) => k === i || (places[k] <= all[i][0] || places[k] >= all[i][1]) && (b <= all[i][0] || a >= all[i][1]))); // no other band in it
+    return places.map((y, i) => (free[i] ? (all[i][0] + all[i][1]) / 2 : y));
+  },
+  snap(profile, y, reach = 0.02) { // the middle of the band nearest to a click; of bands that touch, the top of the nearest one
+    const h = profile.length, all = Calc.peaks(profile, 0.01), near = all.filter((p) => Math.abs(p.y - y) <= reach).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+    return near ? Calc.amid(profile, all.map((p) => p.y))[all.indexOf(near)] : Calc.clamp(y, 0.5 / h, 1 - 0.5 / h);
   },
   // Which peak is which ladder band? In a gel the largest pieces stay close together and so do the smallest ones: place = top + length / (1 + (size / middle) ^ 0.8).
   // Tries every pair of bands as anchors with a range of middles and keeps the best fit.

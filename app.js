@@ -300,7 +300,7 @@ function tighten(gelNow) {
   const each = rows.map(tightBox), L = Math.min(...each.map((k) => k[0])), R = Math.max(...each.map((k) => k[2]));
   rows.forEach((g, i) => { const own = JSON.stringify(g.lanes) !== g.auto, to = Calc.project(g.quad), T = i ? 0 : each[i][1], B = i < rows.length - 1 ? 1 : each[i][3]; moveFrame(g, [to(L, T), to(R, T), to(R, B), to(L, B)]); if (!own) g.auto = JSON.stringify(g.lanes); });
   setTone(gelNow); if (rows.length > 1) for (const k of rows) k.tone = { ...gelNow.tone };
-  for (const g of rows) if (JSON.stringify(g.lanes) === g.auto) { smallEnd(g); g.auto = JSON.stringify(g.lanes); } // what was dark below the gel is gone now
+  for (const g of rows) if (JSON.stringify(g.lanes) === g.auto) { smallEnd(g, true); toMiddle(g); g.auto = JSON.stringify(g.lanes); } // what was dark below the gel is gone now
   return true;
 }
 function tightBox(g) {
@@ -537,8 +537,12 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   });
   smallEnd(g);
   flatTops(g);
+  toMiddle(g);
 }
-const smallEnd = (g) => { for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') l.marks = Calc.lower(l.marks, Calc.fine(profileOf(g, l), Calc.K.faintest)); };
+const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) Calc.amid(profileOf(g, l), l.marks.map((m) => m.y)).forEach((y, i) => { l.marks[i] = { ...l.marks[i], y }; }); };
+const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
+  for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') { const P = Calc.fine(profileOf(g, l), Calc.K.faintest), top = (y) => P.filter((p) => Math.abs(p.y - y) < 0.015).reduce((p, q) => (p && p.rise >= q.rise ? p : q), null)?.y ?? y; l.marks = Calc.lower(again ? l.marks.map((m) => ({ ...m, y: top(m.y) })) : l.marks, P); }
+};
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
   if (g.tone.dark || g.picked || g.pair || g.two || g.upside || g.kind !== 'dna' || !g.others.length || !g.lanes.some((l) => l.ladder) || JSON.stringify(g.lanes) !== g.auto) return; // what the user changed stays
@@ -563,6 +567,7 @@ function likelyFirst(g) {
 function findLadder(g, only = null) {
   for (const l of g.lanes) if (l.ladder && (!only || l === only)) l.marks = Calc.ladder(Calc.fine(profileOf(g, l)), sizesOf(g, l), Ladders[ladderOf(g, l)]?.bright ?? [], Calc.CURVE[g.kind]);
   flatTops(g, only);
+  toMiddle(g, only);
 }
 const flatTops = (g, only = null) => { // overexposed bands, and large sizes that are one band off
   for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = profileOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright); }
@@ -599,7 +604,8 @@ function bandsIn(g, l, weak = false) {
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   const found = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), found).filter((p) => p.rise > strong * 0.05));
-  return found.sort((a, b) => a.y - b.y).map((p) => ({ ...p, size: sizeAtOf(g, l.x, p.y) }));
+  const places = Calc.amid(profileOf(g, l), found.sort((a, b) => a.y - b.y).map((p) => p.y));
+  return found.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
 }
 // What stands out in this gel: { key, v (for the sentence), advice (which explanation belongs to it) }. Only remarks: the user judges.
 // known: the user has said what is in the lanes, so the controls can be judged too.

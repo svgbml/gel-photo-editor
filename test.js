@@ -269,6 +269,16 @@ test('ticked DNA ladders: only those compete, unless another one fits clearly be
   const r = Calc.which([p, lane([], 4)], Object.fromEntries(Object.entries(Ladders).filter(([, q]) => q.kind === 'dna').map(([k, q]) => [k, { ...q, own: own.includes(k), only: own.includes(k) }])), Calc.CURVE.dna);
   assert.ok(r.key === 'gr50' || !r.sure);
 });
+test('the place of a band is its middle, and bands that touch stay', () => {
+  const lane = (...bands) => Float64Array.from({ length: 1000 }, (_, i) => 0.1 + bands.reduce((t, [y, wide, high, tilt = 0]) => t + (Math.abs((i + 0.5) / 1000 - y) < wide / 2 ? high * (1 + tilt * ((i + 0.5) / 1000 - y) / wide) : 0), 0));
+  const near = (a, b) => a.forEach((v, i) => close(v, b[i], 0.0011));
+  near(Calc.amid(lane([0.3, 0.04, 0.5, 0.2], [0.6, 0.01, 0.4]), [0.317, 0.6]), [0.3, 0.6]);
+  const touch = lane([0.3, 0.03, 0.5, 0.2], [0.33, 0.03, 0.45, 0.2]), at = [0.31, 0.34];
+  assert.deepEqual([...Calc.amid(touch, at)], at, 'no dip in between: both stay');
+  assert.deepEqual([...Calc.amid(lane([0.99, 0.04, 0.5]), [0.985])], [0.985], 'runs off the gel: it stays');
+  near([Calc.snap(lane([0.3, 0.04, 0.5, 0.2], [0.6, 0.01, 0.4]), 0.31)], [0.3]); // a click gives the same place
+  const once = Calc.amid(lane([0.3, 0.04, 0.5, 0.2]), [0.317]); near(Calc.amid(lane([0.3, 0.04, 0.5, 0.2]), once), once);
+});
 test('Precision Plus, the small end: no clear band is passed over, and the dye front gets no size', () => {
   const big = [[0.1, 250], [0.15, 150], [0.21, 100], [0.27, 75], [0.37, 50], [0.47, 37]], low = [[0.62, 25], [0.7, 20], [0.76, 15]], front = 0.82, as = (list) => list.map(([y, size]) => ({ y, size })), band = (y, rise = 0.4) => ({ y, rise });
   const peaks = [...big, ...low].map(([y]) => band(y)), sizes = (marks, more = [band(front, 0.6)], on = peaks) => Calc.lower(marks, [...on, ...more].sort((p, q) => p.y - q.y)).map((m) => [m.y, m.size]);
