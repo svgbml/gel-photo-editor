@@ -255,6 +255,18 @@ test('a 1 kb ladder is not read with the strong 3000 band as 4000 or 5000', () =
   assert.ok(read({})); // all equally strong: says nothing
   assert.ok(read({ [i3 - 1]: 0.4 }, [{ y: at[i3] - 0.02, rise: 0.6 }])); // the top of 3000 is split
 });
+test('a DNA ladder that is read a band off, or is another ladder, has a kink, and then the user is asked', () => {
+  const at = (size, r, far) => 0.08 + 0.8 / (1 / r - (1 / r - 1) * Math.exp(-size / far)), lane = (sizes, names, r, far) => sizes.map((s, i) => ({ y: at(s, r, far), size: names[i] })); // places by another formula than the one of fit()
+  for (const [r, far] of [[0.26, 8500], [0.2, 6000], [0.14, 4000]]) for (const key of ['gr1k', 'gr1kp', 'neb1k', 'neb1kp', 'neb100', 'gr100p', 'gr100', 'gr50']) { const s = Ladders[key].sizes; assert.ok(Calc.kink(lane(s, s, r, far)) < Calc.K.kink, `${key} ${r}`); }
+  const neb = Ladders.neb100.sizes, plus = Ladders.gr100p.sizes, big = Ladders.neb1k.sizes;
+  const wrong = [lane(neb, [3000, 2000, 1500, 1200, 1000, 800, 700, 500, 400, 300, 200, 100], 0.16, 4500), lane([20000, 10000, 7000, 5000, 3000, 2000, 1500, 1000, 500], [1517, 1200, 1000, 900, 700, 600, 500, 400, 200], 0.2, 6000), lane(big, [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1200, 1000, 600], 0.2, 6000)];
+  for (const m of wrong) assert.ok(Calc.kink(m) > Calc.K.kink, `${Calc.kink(m)}`);
+  assert.equal(Calc.kink(wrong[0].slice(0, 4)), 0); // too few bands to tell
+  const source = read('app.js'), crooked = new Function('Calc', 'certain', 'laddersFor', `${source.slice(source.indexOf('function crooked('), source.indexOf('// The name was still open'))}; return crooked;`)(Calc, (g) => !g.others.length, () => Ladders);
+  const gel = (marks, more = {}) => { const g = { kind: 'dna', picked: false, ladder: 'gr100p', others: [], lanes: [{ ladder: true, marks }, { ladder: false, marks: [] }], ...more }; crooked(g, 'neb100'); return [g.others, g.lanes[0].marks.length]; };
+  assert.deepEqual(gel(wrong[0]), [['neb100'], 0]); assert.deepEqual(gel(wrong[0], { picked: true }), [[], 12]); // what the user chose stays
+  assert.deepEqual(gel(lane(plus, plus, 0.16, 4500)), [[], 14]);
+});
 test('a second ladder beside a known one is not made of faint stripes', () => {
   const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), y = (s) => 0.1 + 0.7 / (1 + (s / 1000) ** Calc.K.h);
   const marks = Ladders.neb100.sizes.map((size) => ({ y: y(size), size })), faint = Ladders.neb1k.sizes.map((s) => ({ y: y(s), rise: Ladders.neb1k.bright.includes(s) ? 0.12 : 0.05 }));

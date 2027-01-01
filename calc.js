@@ -11,7 +11,7 @@ const K = {
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, kink: 0.01, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -1060,6 +1060,19 @@ const Calc = {
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
   ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.thousand(Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna), peaks, bright) : []; },
+  // How far the DNA bands with a size lie from one smooth curve, as a part of the height of the ladder; also without the largest one, which can hide a kink. Every gel bends in its own way, so here the slope is free as well. Sizes that lie a band off, or another ladder, give a kink that no gel has.
+  kink(marks) {
+    const off = (list) => {
+      const n = list.length, mean = (a) => a.reduce((t, v) => t + v, 0) / n; if (n < 5) return 0;
+      const Y = list.map((m) => m.y), my = mean(Y), mid = Math.sqrt(list[0].size * list[n - 1].size); let best = Infinity;
+      for (let slope = 0.5; slope < 1.4; slope += 0.1) for (let c = mid / 8; c < mid * 8; c *= 1.2) {
+        const X = list.map((m) => 1 / (1 + (m.size / c) ** slope)), mx = mean(X), k = X.reduce((t, x, i) => t + (x - mx) * (Y[i] - my), 0) / X.reduce((t, x) => t + (x - mx) ** 2, 0);
+        if (k > 0) best = Math.min(best, Math.sqrt(mean(X.map((x, i) => (Y[i] - my - k * (x - mx)) ** 2))));
+      }
+      return best / (Y[n - 1] - Y[0]);
+    }, list = marks.filter((m) => m.size > 0).sort((a, b) => a.y - b.y);
+    return Math.max(off(list), off(list.slice(1)));
+  },
   // The largest DNA sizes lie close together, and the thick band below them can hide one. Then all of them are easily one size off. The distances between them show it: 10000 and 8000 lie close, then a gap, then 6000 and 5000. Only makes sizes larger.
   upper(marks, peaks, sizes, bright) {
     const anchor = Math.max(...bright), above = sizes.filter((s) => s > anchor), base = marks.find((m) => m.size === anchor), named = marks.filter((m) => m.size > anchor); if (anchor < 3000 || above.length < 5 || !base || !named.length) return marks;
