@@ -87,8 +87,8 @@ function setKind(g, kind) {
   for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
 // The gel in the photo, turned along with it. Undo gives the whole photo back.
-function findGel(g) {
-  const q = Calc.gel(viewOf(g));
+function findGel(g, usual = false) {
+  const q = Calc.gel(viewOf(g), 0, false, usual); g.leans = !!q?.leans;
   if (!q) { g.framed = String(g.quad); return null; }
   g.quad = q;
   setTone(g, true);
@@ -800,6 +800,10 @@ const turnedOver = new Set(); // gels that were turned over by the program: once
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null, true);
   stretch(g); widen(g); wholePhoto(g); n = g.lanes.length || n;
+  if (g.leans && g.framed === String(g.quad) && !g.unsure) { // a gel that lies turned can have two frames. If they do not give the same number of lanes, the user has to check them
+    const t = structuredClone(g), rest = waits, v = viewOf(g);
+    if (String(Calc.gel(v)) !== String(Calc.gel(v, 0, false, true))) { t.quad = whole(t); t.lanes = []; findGel(t, true); findLanes(t, null, true); stretch(t); widen(t); wholePhoto(t); g.unsure = t.lanes.length !== g.lanes.length; waits = rest; }
+  }
   guessLadder(g, waits); g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then

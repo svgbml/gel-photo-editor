@@ -6,7 +6,7 @@
 // Pieces of about this size run half as far as the smallest (bp in agarose, kDa in SDS-PAGE), how steep the curve is there, the usual length of the run, what a missing small band counts for (in SDS-PAGE those often end up in the dye front), what lying off the curve counts for, and what surplus bands count for (a protein extract has many, and some fit any ladder by chance) from which number, and how far a band that is filled in may lie from its place (a part of the distance to the next one).
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
-  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, flat: 1.01 / 255, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, bothRows: 7.5, bothOwn: 4, tall: 1.3, over: 1.25, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
+  max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, flat: 1.01 / 255, turned: [2, 1, 1], whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, bothRows: 7.5, bothOwn: 4, tall: 1.3, over: 1.25, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
@@ -131,24 +131,24 @@ const Calc = {
   },
   // Proposes a frame: the four corners of the gel, or null if there is no clear edge. A tray, its rulers and a lamp above it stay outside.
   // The sides of a gel are long straight edges. Of all boxes of such edges, the gel is the one with whole sides and no long upright edge inside.
-  gel(pic, soft = 0, bare = false) { // bare: without looking for a border
+  gel(pic, soft = 0, bare = false, usual = false) { // bare: without looking for a border; usual: a turned gel as any other
     const own = soft || bare ? null : Calc.inner(pic);
     if (own) { // the edge of the photo itself is no edge of a gel
       const [l, t, r, b] = own, w = r - l, h = b - t, data = new Float32Array(w * h), g = Calc.plane(pic, 'grey');
       for (let y = 0; y < h; y++) data.set(g.subarray((y + t) * pic.w + l, (y + t) * pic.w + r), y * w);
-      const found = Calc.gel({ w, h, ch: 1, data }, 0, true), q = found ?? [[0, 0], [w, 0], [w, h], [0, h]], part = [[], []], step = Math.max(1, Math.round(w / 300));
+      const found = Calc.gel({ w, h, ch: 1, data }, 0, true, usual), q = found ?? [[0, 0], [w, 0], [w, h], [0, h]], part = [[], []], step = Math.max(1, Math.round(w / 300));
       // Even dark around a gel looks like a border too, and then the gel's own edge is gone. So what lies beside the frame must look different from what is in it.
       for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) part[+q.every(([a, c], k) => { const [d, e] = q[(k + 1) % 4]; return (d - a) * (y - c) >= (e - c) * (x - a); })].push(data[y * w + x]);
       const [out, inside] = part.map(Calc.sort), all = Calc.sort(data), differ = out.length && inside.length && Math.abs(Calc.at(inside, 0.5) - Calc.at(out, 0.5)) > 0.1 * (Calc.at(all, 0.98) - Calc.at(all, 0.02));
       if (differ || Calc.frameSize(q).reduce((a, c) => a * c) > K.whole * w * h) {
         // Dark bands: the cut-out around the gel is often the gel itself, and a second look cuts the outer lane off. A frame that lies in the cut-out and follows two of its sides stays.
-        const dark = Calc.isDark(data, w), was = dark ? Calc.gel(pic, 0, true) : null;
+        const dark = Calc.isDark(data, w), was = dark ? Calc.gel(pic, 0, true, usual) : null;
         if (dark && !was && !found) return null;
         if (was) {
           const xs = was.map((c) => c[0]), ys = was.map((c) => c[1]), by = [(Math.min(...xs) - l) / w, (Math.min(...ys) - t) / h, (r - Math.max(...xs)) / w, (b - Math.max(...ys)) / h];
           if (Math.min(...by) > -0.03 && by.filter((d) => d < 0.03).length > 1) return was;
         }
-        return q.map(([x, y]) => [x + l, y + t]);
+        return Object.assign(q.map(([x, y]) => [x + l, y + t]), { leans: !!q.leans });
       }
     }
     const all = [[0, 0], [pic.w, 0], [pic.w, pic.h], [0, pic.h]], N = 420, small = Calc.cut(pic, all, N), { w, h } = small, k = pic.w / w, g = Float32Array.from(Calc.plane(small, 'grey')), rim = [];
@@ -183,7 +183,9 @@ const Calc = {
     for (let d = -K.max; d <= K.max; d += K.step) { const f = find(d), v = sum(f); if (!best || v > best.v) best = { ...f, v }; }
     for (const step of [0.8, 0.4, 0.2]) for (const d of [best.deg - step, best.deg + step]) { const f = find(d), v = sum(f); if (v > best.v) best = { ...f, v }; }
     const over = (l, a, b) => Math.max(0, Math.min(l.b, b) - Math.max(l.a, a)) / (b - a), rimLine = (at, sign, m) => ({ at, sign, v: 0, a: 0, b: m, rim: true });
-    const boxOf = ({ up, flat, T }, real) => { // real: only edges in the picture, not the sides of the photo
+    const leans = (deg) => !usual && !light && Math.abs(deg) >= K.turned[0];
+    const boxOf = ({ deg, up, flat, T }, real) => { // real: only edges in the picture, not the sides of the photo
+      const [within, area] = leans(deg) ? K.turned.slice(1) : [K.in, K.area]; // in a turned picture the sides of the photo are no sides of a gel, so a box that fills the photo counts for less
       // How full it is: running totals over the picture, and just outside every edge.
       const V = T.map((v) => (Number.isNaN(v) ? 0 : Math.exp(v) - K.eps)), total = new Float64Array((w + 1) * (h + 1)), W = w + 1;
       for (let y = 0; y < h; y++) for (let x = 0, t = 0; x < w; x++) { t += V[y * w + x]; total[(y + 1) * W + x + 1] = total[y * W + x + 1] + t; }
@@ -195,7 +197,7 @@ const Calc = {
       for (const l of and(up, rimLine(0, 1, h))) for (const r of and(up, rimLine(w - 1, -1, h))) if (r.at - l.at > w * 0.15) for (const t of and(flat.filter((q) => q.sign > 0), rimLine(0, 1, w))) for (const b of and(flat.filter((q) => q.sign < 0), rimLine(h - 1, -1, w))) if (b.at - t.at > h * 0.25) {
         // A row of bands or a full lane also gives an edge, but never as long as the whole side: hence the squares.
         const side = (q, a, z) => (q.rim ? K.rim : over(q, a, z) ** 2), inside = up.reduce((n, q) => n + (q.at > l.at + 4 && q.at < r.at - 4 ? over(q, t.at, b.at) ** K.p : 0), 0);
-        const v = side(l, t.at, b.at) + side(r, t.at, b.at) + side(t, l.at, r.at) + side(b, l.at, r.at) - (real ? 0 : K.in) * inside + K.area * (r.at - l.at) * (b.at - t.at) / (w * h);
+        const v = side(l, t.at, b.at) + side(r, t.at, b.at) + side(t, l.at, r.at) + side(b, l.at, r.at) - (real ? 0 : within) * inside + area * (r.at - l.at) * (b.at - t.at) / (w * h);
         if (box && v <= box.v) continue;
         const X = l.at, Y = t.at, Z = r.at, B = b.at, level = mean(X, Y, Z, B) || 1, most = v - K.beside * ((l.rim ? 0 : full(X - 6, Y, X - 3, B, level)) + (r.rim ? 0 : full(Z + 3, Y, Z + 6, B, level)) + (t.rim ? 0 : full(X, Y - 6, Z, Y - 3, level)) + (b.rim ? 0 : full(X, B + 3, Z, B + 6, level)));
         if (!box || most > box.v) box = { v: most, l, r, t, b };
@@ -240,12 +242,12 @@ const Calc = {
       g.forEach((v, i) => { const x = i % w * k, y = Math.floor(i / w) * k; if (inside(x, y)) part[1].push(v); else if (inside(mx + (x - mx) / 1.3, my + (y - my) / 1.3)) part[0].push(v); });
       return Calc.at(Calc.sort(part[1]), 0.9) < Calc.at(Calc.sort(part[0]), 0.25);
     };
-    const again = whole && !soft ? Calc.gel(pic, K.soft) : null;
+    const again = whole && !soft ? Calc.gel(pic, K.soft, false, usual) : null;
     if (again && Calc.frameSize(again).reduce((a, b) => a * b) < K.whole * pic.w * pic.h && (dim() || apart(again))) return again;
     if (!box) return null;
     const { l, r, t, b } = box, e = (q) => (q.rim ? 0 : K.edge), q = [[l.at + 1 + e(l), t.at + 1 + e(t)], [r.at - e(r), t.at + 1 + e(t)], [r.at - e(r), b.at - e(b)], [l.at + 1 + e(l), b.at - e(b)]];
     const found = Calc.turnPoints(q, deg, mid).map(([x, y]) => [Calc.clamp(x * k, 0, pic.w), Calc.clamp(y * k, 0, pic.h)]);
-    return Calc.partly(pic, found) ? null : found;
+    return Calc.partly(pic, found) ? null : Object.assign(found, { leans: leans(deg) });
   },
   // A narrow frame with dark bands going on beside it at the same heights holds a few lanes and not the gel. Unless it is very narrow, the shade must go on as well: a gel on a tray has another shade than what lies beside it.
   partly(pic, q) {
