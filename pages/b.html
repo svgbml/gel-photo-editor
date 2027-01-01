@@ -2721,12 +2721,12 @@ const Trouble = {
       return { peak: peak[i], mass: sum / base.w, haze: haze / base.w, quiet: Calc.at(Calc.sort(s), 0.3), scale };
     });
   },
-  // Takes away what is no band in the peaks of each lane: a ruler beside the gel (marks at even distances, only in an outer lane that is no ladder) and with protein the dye front (low in the gel, at the same height in most lanes). across(i, p): how much of the peak goes on beside lane i; many lanes can also share a real band low in the gel, and that one stops there.
+  // Takes away what is no band in the peaks of each lane: a ruler beside the gel (marks at even distances, only in an outer lane that is no ladder) and with protein the dye front (low in the gel, at the same height in most lanes). across(i, p): how much of the peak goes on beside lane i; many lanes can also share a real band low in the gel, and that one stops there. Such a band is marked as shared, so that it does not count for how strong a band must be.
   bands(all, protein, ladder = [], across = () => 1) {
     const clear = all.map((l) => l.filter((p) => p.rise > Math.max(...l.map((q) => q.rise)) / 3)); // ripples do not count
     const ruler = (l) => l.some((p) => l.some((q) => { const d = q.y - p.y; return d > 0.05 && l.filter((a) => l.some((b) => Math.abs(b.y - a.y - d) < d * 0.12)).length >= 5; }));
     const front = (y) => protein && y > 0.7 && clear.filter((l) => l.some((p) => Math.abs(p.y - y) < 0.02)).length >= all.length * 0.5;
-    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.filter((p) => !front(p.y) || (!ladder[i] && across(i, p) < Calc.K.front))));
+    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.flatMap((p) => (!front(p.y) ? [p] : !ladder[i] && across(i, p) < Calc.K.front ? [{ ...p, shared: true }] : []))));
   },
   // The names of what stands out, most telling first.
   name(m, dna = true) {
@@ -6782,7 +6782,7 @@ function besideRuler(g, l, gap, strong) {
 }
 // weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel (protein: down to 5% in any case). For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
 function bandsIn(g, l, weak = false) {
-  const all = peaksOf(g), usual = weak ? Calc.at(Calc.sort([...all.values()].flat().map((p) => p.rise)), 0.5) : 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
+  const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
