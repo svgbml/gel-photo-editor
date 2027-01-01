@@ -974,6 +974,7 @@ test('practice gels have answers that can be found, and the judging is right', (
   assert.deepEqual(Learn.puzzle(5), Learn.puzzle(5)); const at = [0, 1, 2, 3, 4, 5].map((i) => Learn.laneX(i, 6)); assert.deepEqual(Learn.judgeLanes(at, 6), { right: 6, wrong: 0, missed: 0 }); assert.deepEqual(Learn.judgeLanes([at[0], at[0] + 0.01, at[1] + 0.07], 6), { right: 1, wrong: 2, missed: 5 });
   assert.deepEqual([540, 551, 0, null].map((v) => Learn.judgeSize(v, 500)), [true, false, false, false]);
 });
+test('the explanation of a ladder says that larger pieces run less far', () => { assert.match(TEXT.nl.why.bands[0], /Hoe groter .* hoe minder ver/); assert.match(TEXT.en.why.bands[0], /larger .* less far/); assert.doesNotMatch(TEXT.nl.why.bands[0] + TEXT.en.why.bands[0], /evenredig|in proportion/); });
 test('every step says why it is there', () => { for (const T of [TEXT.nl, TEXT.en]) assert.deepEqual(Object.keys(T.why).sort(), ['bands', 'compare', 'crop', 'figure', 'fill', 'gels', 'lanes', 'light', 'notes', 'remarks']); });
 
 test('saved tests: names and sizes, which band is which, and a band just above', () => {
