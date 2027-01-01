@@ -67,6 +67,14 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       const ys = () => page.evaluate(() => foundIn(gel(), natural(gel())[1]).map((b) => Math.round(b.y * 100) / 100)); await page.evaluate(() => { lanePick = 1; addSeen(gel(), natural(gel())[1], 0.9); }); const was = await ys(); assert.equal(was.length, 2);
       await page.evaluate(() => $('measureAll').onclick()); assert.deepEqual(await ys(), was, 'all bands measured'); await page.evaluate(() => { $('undo').onclick(); addBand(gel(), natural(gel())[1].x, 0.3); }); assert.ok((await ys()).includes(was[1]), 'one band measured'); await page.context().close();
     },
+    // Opening a project over work that was not saved: the work is not lost. A photo that is opened together with a project is added to it.
+    replace: async () => {
+      const page = await open(); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] }); const file = { name: 'eerder.gelproject', mimeType: 'application/json', buffer: Buffer.from(await page.evaluate(() => { gel().title = 'eerder'; const text = projectText(); gel().title = ''; return text; })) };
+      const photo = { name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(() => projectText()).then((s) => JSON.parse(s).photos[0].bytes), 'base64') }, ready = () => page.waitForFunction(() => !/Bezig/.test($('status').textContent)), titles = () => page.evaluate(() => S.gels.map((g) => g.title));
+      await page.evaluate(() => change(() => { gel().title = 'nieuw'; })); await page.setInputFiles('#files', file); await page.waitForFunction(() => S.gels[0].title === 'eerder'); await ready(); assert.match(await page.innerText('#status'), /Ongedaan maken/);
+      await page.evaluate(() => $('undo').onclick()); assert.deepEqual(await titles(), ['nieuw'], 'the work is back'); assert.ok(await page.evaluate(() => photos.has(gel().id) && natural(gel()).length > 3));
+      await page.setInputFiles('#files', [photo, file]); await page.waitForFunction(() => S.gels.length === 2); await ready(); assert.deepEqual(await titles(), ['eerder', '']); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }

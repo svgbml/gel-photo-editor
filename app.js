@@ -178,11 +178,11 @@ async function decode(name, bytes) {
 }
 async function open(files) {
   say('busy');
-  const old = snapshot(), problems = [], done = [], fresh = [], first = !S.gels.length;
-  const queue = [...files];
+  let old = snapshot(), first = !S.gels.length;
+  const problems = [], done = [], fresh = [], project = (f) => /\.gelproject$/i.test(f.name), queue = [...files].sort((a, b) => project(b) - project(a)); // a project first, so that photos opened along with it are added to it
   for (let file; (file = queue.shift());) {
     try {
-      if (/\.gelproject$/i.test(file.name)) { await openProject(await file.text(), file.name); return; }
+      if (project(file)) { await openProject(await file.text(), file.name); if (!queue.length) return; old = snapshot(); first = !S.gels.length; continue; }
       if (/\.gelstyle$/i.test(file.name)) { takeStyle(await file.text(), file.name); if (files.length === 1) return; continue; }
       const bytes = await file.arrayBuffer(); if (holder(new Uint8Array(bytes))) { queue.unshift(...await inside(file.name, bytes)); continue; }
       const raw = await decode(file.name, bytes), g = await addPhoto(file.name, raw, bytes);
@@ -205,6 +205,7 @@ async function open(files) {
 }
 
 // ---------- project ----------
+// A project takes the place of what was open. Work that was not saved yet comes back with Undo.
 const base64 = (bytes) => { let s = ''; const b = new Uint8Array(bytes); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
 const fromBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
 // Files are named after the gel: its title, or else the name of the photo.
@@ -241,11 +242,11 @@ async function unpack(p) {
 }
 async function openProject(text, name) {
   try {
-    const p = JSON.parse(text), fresh = await unpack(p);
+    const p = JSON.parse(text), fresh = await unpack(p), lost = unsaved() ? snapshot() : null;
     const own = p.state.caption; S = { gels: fresh, fig: cleanFig(p.state.fig, S.fig), caption: typeof own?.auto === 'string' && typeof own.text === 'string' ? { auto: own.auto, text: own.text } : null };
-    past = []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'paper' : 'photo'; home = false; lanePick = null; for (const g of S.gels) ready(g); safe = snapshot();
+    past = lost ? [lost] : []; future = []; now = S.gels[0]?.id ?? null; step = S.gels.length ? 'paper' : 'photo'; home = false; lanePick = null; for (const g of S.gels) ready(g); safe = snapshot();
     render();
-    say('opened', { name }); keepRecent(name, text);
+    say(lost ? 'openedOver' : 'opened', { name }); keepRecent(name, text);
   } catch { render(); say('badProject', { name }); }
 }
 // A project file can come from someone else: only known fields of the right type are taken over.
