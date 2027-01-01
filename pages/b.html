@@ -5769,7 +5769,7 @@ function settle(g) {
   if (rows.some((k) => k.loose)) return;
   const loose = rows.map((k) => k.quad);
   if (tighten(g)) { rows.forEach((k, i) => { k.loose = loose[i]; k.tightened = k.quad; k.mine = false; }); if (rows.length < 2) lookAgain(g); }
-  rows.forEach(amongMine); rows.forEach(sameBands);
+  rows.forEach(amongMine);
 }
 function crops(g) { // the button for it, also when the user has changed the crop
   const { rows } = unitOf(g), had = rows.every(hasLoose), was = rows.map((k) => k.quad); if (!tighten(g)) return false;
@@ -6732,7 +6732,8 @@ const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter((
 const clearHalf = (g, l) => { const [a, b] = Calc.borders(g.lanes.map((k) => k.x), l.x), mid = (a + b) / 2; return l.x <= Math.min(...g.lanes.map((k) => k.x)) ? [mid, b] : [a, mid]; }; // by place: the user can change the order
 const lineOf = (g, l) => (l.ruled ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : profileOf(g, l)); // ruled: the ladder was only found on that half, so its marks stay with it
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
-function guessLadder(g, other = null, half = false) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
+function guessLadder(g, other = null, half = false) { readLadder(g, other, half); sameBands(g); }
+function readLadder(g, other, half) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
   const profiles = g.lanes.map((l) => profileOf(g, l)), outer = (i) => i === 0 || i === g.lanes.length - 1, away = (i) => Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, g.lanes[i])), blue = !g.chosen && !g.picked && g.tone.dark && Calc.isBlue(flatOf(g)), kinds = g.chosen || g.picked ? [g.kind] : blue ? ['protein'] : ['protein', 'dna']; // light bands: nearly always DNA, so a protein ladder must be a clear one
   // With dark bands the lanes that look like a ladder come first, and only those say which ladder it is: a sample can fit some ladder just as well.
   let near = null, none = false;
@@ -6828,11 +6829,10 @@ function amongMine(g) {
 }
 // A lane with the same bands at the same heights as a ladder lane is that ladder too.
 function sameBands(g) {
-  if (g.kind !== 'dna' || g.picked || g.upside || !laddersOf(g).length || JSON.stringify(g.lanes) !== g.auto) return;
+  if (g.kind !== 'dna' || g.picked || g.upside || g.two || !g.lanes.some((l) => l.ladder)) return;
   const [least, part, n] = Calc.K.sameBands, lists = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * least); });
   const more = g.lanes.filter((l, i) => !l.ladder && g.lanes.some((k, j) => { if (!k.ladder) return false; const q = Calc.matched(lists[j], lists[i]); return q.n >= n && q.part >= part; }));
   for (const l of more) { Object.assign(l, { ladder: true, name: 'M' }); if (certain(g)) findLadder(g, l); }
-  if (more.length) g.auto = JSON.stringify(g.lanes);
 }
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
