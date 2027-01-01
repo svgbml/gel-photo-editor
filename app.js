@@ -856,7 +856,7 @@ function reportText(l = lang) {
     if (tone.gamma !== 1) out.push(t('rep_gamma', { v: num(tone.gamma, 2) }));
     if (tone.invert) out.push(t('rep_invert'));
     for (const n of g.notes.filter((k) => k.kind === 'zoom')) out.push(t('rep_zoom', { x: num(Math.abs(n.x2 - n.x) * 100, 0), y: num(Math.abs(n.y2 - n.y) * 100, 0) }));
-    if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? 'rep_near')); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
+    if (laddersOf(g).length) out.push(t({ line: 'rep_line', curve: 'rep_curve' }[g.method] ?? (g.kind === 'protein' && g.type !== 'native' ? 'rep_nearProtein' : 'rep_near'))); if (Read.bend(g.bend)) out.push(t('rep_bend', { n: g.bend.length }));
     if (stripsOf(g).length) out.push(t('rep_strips', { list: stripsOf(g).map((s) => `${num(s.a * 100, 0)}–${num(s.b * 100, 0)}${s.name ? ` (${Figure.plain(s.name)})` : ''}`).join(', ') }));
     out.push(t('rep_lost', { p: percent(lost.black + lost.white) }), t('rep_over', { p: percent(overOf(g).share) }));
     const shown = Calc.pieces(g.lanes).flatMap((q) => q.lanes), hidden = leftOut(g);

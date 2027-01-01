@@ -1159,12 +1159,14 @@ const Calc = {
     return best.hits;
   },
   // Size at a height: a straight line between the logarithms of the two nearest ladder bands. Outside the ladder only a limit.
-  sizeAt(marks, y) {
+  // curve: one of CURVE. Then the line between those two bands is straight on that running curve instead of on the logarithm.
+  sizeAt(marks, y, curve = null) {
     const m = marks.filter((k) => k.size > 0).sort((a, b) => a.y - b.y);
     if (m.length < 2) return null;
     if (y < m[0].y - 0.002) return { limit: '>', size: m[0].size };
     if (y > m.at(-1).y + 0.002) return { limit: '<', size: m.at(-1).size };
     const i = Math.max(1, m.findIndex((k) => k.y >= y)), [p, q] = m.at(-1).y < y ? m.slice(-2) : [m[i - 1], m[i]], u = Calc.clamp((y - p.y) / (q.y - p.y || 1), 0, 1);
+    if (curve && u > 0 && u < 1) { const [c, h] = curve, way = (s) => 1 / (1 + (s / c) ** h), v = way(p.size) * (1 - u) + way(q.size) * u; return { limit: '', size: c * (1 / v - 1) ** (1 / h) }; }
     return { limit: '', size: Math.exp(Math.log(p.size) * (1 - u) + Math.log(q.size) * u) };
   },
   // With a ladder on both sides of a lane, the result shifts gradually from one to the other; that takes a slanted front into account.

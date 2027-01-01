@@ -63,6 +63,25 @@ test('sizes: a straight line in the logarithm, and no number outside the ladder'
   assert.equal(Calc.sizeAt([marks[0]], 0.4), null);
   assert.deepEqual([1480, 316.2, 28.6, 9.44].map(Calc.round), [1500, 320, 29, 9.4]);
 });
+test('a protein size follows the running curve between the two nearest bands; DNA and the chosen lines do not', () => {
+  const [c, h] = Calc.CURVE.protein, at = (s) => 0.05 + 0.9 / (1 + (s / c) ** h), marks = Ladders.pp.sizes.map((size) => ({ size, y: at(size) })), size = (m, y, how = {}) => Read.size([{ x: 0, marks: m }], 0.5, y, { kind: 'protein', ...how });
+  for (const s of [200, 120, 60, 30, 12]) close(size(marks, at(s)).size, s, 1e-6);
+  assert.ok(Read.size([{ x: 0, marks }], 0.5, at(200)).size > 205, 'the logarithm is further off there');
+  const shaken = marks.map((m, i) => ({ ...m, y: m.y + [0, 0.004, -0.003][i % 3] }));
+  for (const m of [marks, shaken, marks.slice(2, 4), [marks[0], marks.at(-1)]]) {
+    for (const k of m) close(size(m, k.y).size, k.size, 1e-9, 'at a mark');
+    let last = Infinity; for (let i = 0; i <= 2000; i++) { const s = size(m, m[0].y + (m.at(-1).y - m[0].y) * i / 2000); assert.equal(s.limit, ''); assert.ok(s.size < last, `${s.size} under ${last}`); last = s.size; }
+    for (const y of [-0.1, m[0].y - 0.003, m[0].y - 0.001, m.at(-1).y + 0.001, m.at(-1).y + 0.003, 1.1]) assert.deepEqual(size(m, y), Read.size([{ x: 0, marks: m }], 0.5, y), 'the ends stay as they were');
+  }
+  for (const gap of [0, 1e-15, 1e-9]) { const m = [{ y: 0.2, size: 100 }, { y: 0.5, size: 50 }, { y: 0.5 + gap, size: 37 }, { y: 0.8, size: 25 }]; for (let i = 0; i <= 600; i++) { const s = size(m, 0.2 + i / 1000).size; assert.ok(s >= 25 - 1e-9 && s <= 100 + 1e-9, `${gap} ${s}`); } }
+  assert.equal(size([marks[0]], 0.4), null);
+  const two = [{ x: 0, marks }, { x: 1, marks: marks.map((m) => ({ ...m, y: m.y + 0.02 })) }]; close(Read.size(two, 0.5, at(60) + 0.01, { kind: 'protein' }).size, 60, 0.5);
+  for (let y = 0; y <= 1; y += 0.01) {
+    for (const method of ['line', 'curve']) assert.deepEqual(size(marks, y, { method }), Read.size([{ x: 0, marks }], 0.5, y, { method }), method);
+    assert.deepEqual(size(marks.slice(0, 2), y, { method: 'line' }), Calc.sizeAt(marks.slice(0, 2), y), 'also where the line falls back on two bands');
+    assert.deepEqual(size(marks, y, { kind: 'dna' }), Calc.sizeAt(marks, y), 'DNA');
+  }
+});
 test('lanes left out or moved always give separate pieces', () => {
   const lane = (x, show = true) => ({ x, show }), [a, b, c] = [lane(0.2), lane(0.5), lane(0.8)];
   assert.equal(Calc.pieces([a, b, c]).length, 1);
