@@ -1,4 +1,3 @@
-- Nieuwe schermen: foto, lanen en figuur. Bij een laan staat meteen wat erin zit en wat er gevonden is, en de controles zeggen wat je nog moet nakijken voordat je opslaat.
-- De uitsnede geldt overal, met op elk scherm dezelfde verhouding.
-- Twee rijen lanen onder elkaar blijven één gel: elke rij krijgt eigen lanen en een eigen ladder.
-- Alle andere onderdelen vind je met Gereedschap zoeken (Ctrl+K).
+- Geen groottes bij de ladder? Klik op Lanen twee banden van de ladder aan en kies hun grootte. Het programma vult daarna andere groottes in. Eerder deed klikken op zo'n band niets.
+- Het scherm zegt welke banden het handigst zijn. Bij een 100 bp-ladder klik je de banden boven 1.000 bp zelf aan.
+- Vergelijk de groottes altijd met het etiket van je ladder.
