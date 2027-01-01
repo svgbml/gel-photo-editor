@@ -10,6 +10,7 @@ const K = {
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
+  front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
@@ -818,6 +819,13 @@ const Calc = {
     };
     const all = places.map(band), free = places.map((y, i) => y > all[i][0] && y < all[i][1] && all.every(([a, b], k) => k === i || (places[k] <= all[i][0] || places[k] >= all[i][1]) && (b <= all[i][0] || a >= all[i][1]))); // no other band in it
     return places.map((y, i) => (free[i] ? (all[i][0] + all[i][1]) / 2 : y));
+  },
+  // How much of a peak at height y goes on between the lanes, on the side where it is least: about 0 for a band, about 1 for the dye front or a line over the gel.
+  across(base, dark, xs, x, y) {
+    const order = [...xs].sort((p, q) => p - q), gap = order.length > 1 ? Calc.at(Calc.sort(order.slice(1).map((v, i) => v - order[i])), 0.5) : 0.2, [a, b] = Calc.borders(xs, x);
+    const strip = (m, r) => { const s = Calc.profile(base, dark, [Math.max(0, m - r / 0.6), Math.min(1, m + r / 0.6)]); return Calc.smooth(Calc.smooth(s, s.length / 1000), s.length / 1000); };
+    const lift = (s, near) => { const h = s.length, at = Math.round(y * h - 0.5), n = Math.max(1, Math.round(h * near)), far = Math.round(h * 0.08); let t = Calc.clamp(at - n, 0, h - 1); for (let i = t; i <= Math.min(h - 1, at + n); i++) if (s[i] > s[t]) t = i; return s[t] - Math.max(Math.min(...s.subarray(Math.max(0, t - far), t + 1)), Math.min(...s.subarray(t, t + far + 1))); };
+    return Math.min(...[a, b].map((m) => lift(strip(m, gap * 0.04), 0.01))) / Math.max(lift(strip((a + b) / 2, gap * 0.1), 0.004), 1e-6);
   },
   // A very strong band has a flat top, and then fine() sees its two edges. Edges without a dip between them become one band again. bands: from top to bottom.
   whole(profile, bands) {
