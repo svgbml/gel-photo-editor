@@ -55,7 +55,7 @@ Installeren is niet nodig. Op het startscherm staat een verzonnen voorbeeld, met
 - Een ijklijn met vergelijking en R², tegen Rf als je de slots en het kleurstoffront aanwijst, op te slaan als PNG, SVG of CSV
 - Een bijlage als PDF met de hele, onbijgesneden foto, de laannamen, de laddermaten en de SHA-256 van het bestand, zoals [PLOS ONE](https://journals.plos.org/plosone/s/figures) vraagt
 - Kiezen wat voor gel het is: agarose, RNA, DNA in polyacrylamide, Southern, Northern, SDS-PAGE, native PAGE of western blot, met drie RNA-ladders. Op een native gel zet het geen massa's
-- Ongeknipt plasmide een eigen rol geven: de banden heten dan OC, L en SC en krijgen geen grootte. Bij RNA krijgen de twee sterkste banden de namen 28S en 18S, met hun verhouding
+- Ongeknipt plasmide een eigen rol geven: de banden heten dan OC, L en SC en krijgen geen grootte. Bij RNA krijgen de twee sterkste banden de namen 28S en 18S, met een melding als 28S zwakker is dan 18S of als een van beide is overbelicht
 - Kromme banden (smile) corrigeren in de groottes, zonder de foto te veranderen
 - Groottes berekenen tussen de twee dichtstbijzijnde ladderbanden of met een lijn door de hele ladder, met een marge (±)
 - Verwachte groottes uitrekenen: knippen met een van 72 restrictie-enzymen, een PCR-product uit een sequentie en twee primers, of de massa van een eiwit; en welk gelpercentage daarbij past
@@ -153,6 +153,7 @@ De opbouw van .1sc-bestanden komt uit de [beschrijving van Matthew Clapp](https:
 - De controle van het figuur waarschuwt alleen. Een kopie van een laan in een andere foto vindt het alleen als de korrel nog gelijk is, dus niet na draaien, vergroten of sterk samenpersen. Bij heel veel lanen (meer dan 3.000 paren) vergelijkt het de rest niet.
 - De nagebootste gel is een vereenvoudigd model om mee te leren en voorspelt jouw gel niet. Het bereik per percentage komt van Qiagen; dat een gel van 5 V/cm na 90 minuten vol is, heeft Claude gekozen.
 - De laatste vijf projecten staan met foto en al in de opslag van je browser. Zet dat op een gedeelde computer uit op het startscherm.
+- Het programma geeft geen hoeveelheden: geen bandvolume, aandeel van de laan of ng. De enige verhouding die het noemt is 28S tegen 18S, en die is geen maat voor de kwaliteit van RNA: [Schroeder 2006](https://pmc.ncbi.nlm.nih.gov/articles/PMC1413964) vond maar een zwak verband. Op verzonnen gels was die verhouding meestal minder dan 5% fout bij een lineaire foto zonder overbelichting, en ongeveer 16% te laag bij een foto met gamma 0,45, zoals van een telefoon. Op 25 openbare foto's van andere gels gaven de manieren van ImageJ (rechte basislijn en *rolling ball*) in 14% van de lanen een andere uitkomst dan dit programma op de vraag welke van twee losse banden het sterkst is, en onderling ook in 14%. Zie de melding dus als een reden om te kijken.
 - Wil je banden meten (densitometrie), gebruik dan [Blotmeter](https://github.com/svgbml/western-blot-measurer) op de originele foto, niet op dit figuur.
 
 ## Waarop het is getest

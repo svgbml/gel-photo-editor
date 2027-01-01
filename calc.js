@@ -755,6 +755,27 @@ const Calc = {
     const noise = Calc.at(Calc.sort(d.map(Math.abs)), 0.5) || 1e-9, half = (p, way) => { const y = Math.floor(p.y * h); let i = y; while (i > 0 && i < h - 1 && d[i] > d[y] - p.rise / 2) i += way; return Math.abs(i - y); };
     return found.filter((p) => p.rise > floor).map((p) => ({ ...p, clear: p.rise / noise, get thick() { return (half(p, -1) + half(p, 1)) / h; } })); // clear: times the noise of this lane, thick: height of the band at half its rise
   },
+  // The area of the band at y above a straight line between its two feet. The feet lie at 2.6 times the half width, so a wide band counts as fully as a narrow one; never past the lowest point towards another band.
+  area(profile, y, others = []) {
+    const h = profile.length, s = Calc.smooth(Calc.smooth(profile, h / 500), h / 500), near = Math.max(1, Math.round(h * 0.01)); let c = Calc.clamp(Math.floor(y * h), 0, h - 1);
+    for (let n = 0; n < near; n++) { const up = [c - 1, c + 1].filter((i) => s[i] > s[c]).sort((i, k) => s[k] - s[i])[0]; if (up === undefined) break; c = up; } // to the top of this band, not onto a stronger one beside it
+    const deep = (way) => { let m = s[c]; for (let i = c; i >= 0 && i < h && s[i] <= s[c] + 1e-6; i += way) m = Math.min(m, s[i]); return m; }; // the top of an overexposed band is flat
+    const half = (s[c] + Math.max(deep(-1), deep(1))) / 2, foot = (way) => {
+      const other = others.map((v) => Math.floor(v * h)).filter((v) => (v - c) * way > near).sort((a, b) => (a - b) * way)[0], stop = other ?? (way < 0 ? 0 : h - 1); let low = c, i = c;
+      for (let k = c; k !== stop + way; k += way) if (s[k] < s[low]) low = k;
+      while (i !== stop && s[i] > half) i += way;
+      const to = c + way * Math.max(3, Math.ceil(Math.abs(i - c) * 2.6));
+      return other !== undefined && (to - low) * way > 0 ? low : Calc.clamp(to, 0, h - 1);
+    }, a = foot(-1), b = foot(1);
+    let sum = 0; for (let i = a; i <= b; i++) sum += profile[i] - (s[a] + (s[b] - s[a]) * (i - a) / (b - a || 1));
+    return { sum: Math.max(0, sum), a, b };
+  },
+  // Share of the pixels of a band, from row a to b in the middle of the lane, that are at the end of the scale.
+  atEnd(mask, w, [l, r], a, b) {
+    const m = (l + r) / 2, k = (r - l) * 0.3, x0 = Calc.clamp(Math.floor((m - k) * w), 0, w - 1), x1 = Calc.clamp(Math.ceil((m + k) * w), x0 + 1, w); let n = 0;
+    for (let y = a; y <= b; y++) for (let x = x0; x < x1; x++) n += mask[y * w + x];
+    return n / ((b - a + 1) * (x1 - x0));
+  },
   rise(s, y) { // how deep it goes down on both sides before something higher comes
     let l = s[y], r = s[y];
     for (let i = y; i >= 0 && s[i] <= s[y]; i--) l = Math.min(l, s[i]);

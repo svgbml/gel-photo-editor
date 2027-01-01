@@ -1077,6 +1077,16 @@ test('two sizes that the user points out are enough for the others', () => {
 test('every source file can be read by the browser', () => { // app.js and the other files of the page are not loaded by this test, so a leftover of a merge would go unseen
   for (const f of require('node:fs').readdirSync(__dirname).filter((n) => n.endsWith('.js'))) assert.doesNotThrow(() => new (require('node:vm').Script)(`(function(){${require('node:fs').readFileSync(`${__dirname}/${f}`, 'utf8')}\n})`), f);
 });
+test('28S against 18S: a wide band counts as fully as a narrow one, and a band that is cut off says so', () => {
+  const body = read('study.js').match(/^function rnaRatio[\s\S]*?^}/m)[0], w = 300, h = 1000, y = [0.4, 0.6], lane = { x: 0.5, marks: [{ y: y[0], form: '28S' }, { y: y[1], form: '18S' }] };
+  const ratio = (wide, gain = 1) => { // 28S holds 1.5 times as much as 18S
+    const data = Float32Array.from({ length: w * h }, (_, i) => { const v = (Math.floor(i / w) + 0.5) / h; return Math.min(1, gain * (0.05 + 0.3 * 1.5 * 0.007 / wide[0] * Math.exp(-(((v - y[0]) / wide[0]) ** 2) / 2) + 0.3 * 0.007 / wide[1] * Math.exp(-(((v - y[1]) / wide[1]) ** 2) / 2))); });
+    const tone = { channel: 'grey', dark: false }, base = Calc.base({ w, h, ch: 1, data }, tone), over = Calc.overexposed({ w, h, ch: 1, data }, tone), make = new Function('profileOf', 'overOf', 'baseOf', `${body}; return rnaRatio`);
+    return make((g, l) => Calc.profile(base, false, Calc.borders([0.5], l.x)), () => over, () => base)({ lanes: [lane] }, lane);
+  };
+  for (const wide of [[0.007, 0.007], [0.014, 0.007], [0.007, 0.014], [0.018, 0.018]]) { const v = ratio(wide); close(v.r, 1.5, 0.05, wide.join()); assert.equal(v.over, 0); }
+  assert.ok(ratio([0.007, 0.007], 4).over > 0.05);
+});
 test('overexposed: in a 16-bit photo only if the light really was cut off', () => {
   const pic = (f) => Calc.picture({ w: 200, h: 200, channels: 1, bits: 16, float: false, data: Uint16Array.from({ length: 40000 }, (_, i) => f(i)) }), tone = { channel: 'grey', dark: false }, share = (p, dark = false) => Calc.overexposed(p, { ...tone, dark }, p.ends).share;
   const light = (top) => (i) => Math.min(top, 300 + (i % 200 < 40 ? 4700 + (i * 7919) % 97 / 8 : (i * 31) % 50)); // broad bands of about 5000
