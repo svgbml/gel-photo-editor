@@ -1087,7 +1087,7 @@ test('a band low in the gel that most lanes share stays, the dye front goes', ()
   for (const x of xs) { line(180, x - 0.06, x + 0.06, 0.5); line(480, x - 0.06, x + 0.06, 0.4); } line(540, 0, 1, 0.3);
   const base = Calc.base({ w, h, ch: 1, data: px }, { channel: 'grey', dark: false, light: false }), lanes = xs.map((x) => Calc.fine(Calc.profile(base, false, [x - 0.06, x + 0.06]))), across = (i, p) => Calc.across(base, false, xs, xs[i], p.y), near = (l, y) => l.some((p) => Math.abs(p.y - y) < 0.01);
   assert.ok(across(2, { y: 0.801 }) < 0.1 && across(2, { y: 0.901 }) > 0.8, `${across(2, { y: 0.801 })} ${across(2, { y: 0.901 })}`);
-  for (const l of Trouble.bands(lanes, true, [], across)) { assert.ok(near(l, 0.3) && near(l, 0.8), 'both bands'); assert.ok(!near(l, 0.9), 'not the dye front'); }
+  for (const l of Trouble.bands(lanes, true, [], across)) { assert.ok(near(l, 0.3) && near(l, 0.8), 'both bands'); assert.ok(!near(l, 0.9), 'not the dye front'); assert.deepEqual(l.map((p) => !!p.shared), l.map((p) => Math.abs(p.y - 0.8) < 0.01), 'the low band is no measure for the others'); }
   assert.ok(!near(Trouble.bands(lanes, true)[2], 0.8), 'without that look the band went too');
 });
 test('every source file can be read by the browser', () => { // app.js and the other files of the page are not loaded by this test, so a leftover of a merge would go unseen
