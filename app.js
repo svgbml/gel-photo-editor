@@ -600,10 +600,11 @@ function amongMine(g) {
   g.lanes.forEach((l, i) => Object.assign(l, q.marks[i] ? { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: q.marks[i] } : {}));
   flatTops(g); toMiddle(g); g.auto = JSON.stringify(g.lanes);
 }
+const bandLists = (g) => g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * 0.08).sort((p, q) => p.y - q.y); });
 // A lane with the same bands at the same heights as a ladder lane is that ladder too.
 function sameBands(g) {
   if (g.kind !== 'dna' || g.picked || g.upside || g.two || !g.lanes.some((l) => l.ladder)) return;
-  const [least, part, n] = Calc.K.sameBands, lists = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.04 && p.y < 0.97), top = Math.max(0, ...all.map((p) => p.rise)); return all.filter((p) => p.rise > top * least).sort((p, q) => p.y - q.y); });
+  const [part, n] = Calc.K.sameBands, lists = bandLists(g);
   const more = g.lanes.filter((l, i) => !l.ladder && g.lanes.some((k, j) => { if (!k.ladder) return false; const q = Calc.matched(lists[j], lists[i]); return q.n >= n && q.part >= part; }));
   for (const l of more) { Object.assign(l, { ladder: true, name: 'M' }); if (certain(g)) findLadder(g, l); }
 }
@@ -618,7 +619,12 @@ function lookAgain(g) {
 // No ladder found, and the user ticked these two: a lane that looks like one of them very much is marked after all, without sizes. The user says which ladder it is, or that it is none.
 function maybeLadder(g) {
   const own = ownLadders('dna'); if (g.kind !== 'dna' || g.tone.dark || g.picked || g.two || g.upside || g.lanes.some((l) => l.ladder) || !Order.keys.every((k) => own.includes(k))) return;
-  const s = Order.lane(g.lanes.map((l) => profileOf(g, l))); if (!s) return;
+  const s = Order.lane(g.lanes.map((l) => profileOf(g, l)));
+  if (!s) { // two lanes with the same many bands, and no others like them: that is how a ladder on both sides looks
+    const lists = bandLists(g), [n, part] = Calc.K.pair, like = lists.map((a, i) => lists.flatMap((b, j) => { if (i === j) return []; const q = Calc.matched(a, b); return q.n >= n && q.part >= part ? [j] : []; })), two = like.findIndex((list) => list.length); if (two < 0 || like.filter((list) => list.length).length > Math.max(2, g.lanes.length / 4)) return;
+    const pair = [two, ...like[two]]; g.ladder = Order.first(pair.map((i) => profileOf(g, g.lanes[i]))); g.others = Order.keys.filter((k) => k !== g.ladder);
+    for (const i of pair) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); g.auto = JSON.stringify(g.lanes); return;
+  }
   g.ladder = s.key; g.others = [s.next]; Object.assign(g.lanes[s.i], { ladder: true, name: 'M' }); g.auto = JSON.stringify(g.lanes);
 }
 // The program asks which ladder it is, and the user ticked these two: then the one that the lane looks like most goes first, also if it was not offered yet. The question and the other answers stay.
