@@ -713,6 +713,16 @@ test('a line or frame over the photo is no band, bands of lanes that touch are',
   for (let i = 0; i < w; i++) { const off = Math.min(...xs.map((x) => Math.abs((i + 0.5) / w - x))); for (let y = 0; y < h; y++) grey[y * w + i] -= 0.4 * Math.exp(-(((y - 400) / 7) ** 2)) * (1 - 0.22 * (off / 0.1) ** 4) + 0.4 * Math.exp(-(((y - 600) / 7) ** 2)) * (off < 0.07 ? 1 : 0) + (Math.abs(y - 800) < 3 ? 0.5 : 0); }
   const base = { w, h, grey }, line = (y, x = 0.5) => Calc.drawn(base, true, xs, x, y);
   assert.ok(Calc.across(base, true, xs, 0.5, 0.4) > 0.7, 'the lanes touch'); assert.ok(!line(0.4)); assert.ok(!line(0.6)); for (const x of xs) assert.ok(line(0.8, x), `lane ${x}`);
+  const virtual = Float32Array.from({ length: w * h }, (_, i) => { const lane = Math.min(4, Math.floor(i % w / w * 5)), y = Math.floor(i / w); return 0.9 - (Math.abs(y - 300) < 4 ? [0.5, 0.3, 0.1, 0.1, 0.1][lane] : 0) - (Math.abs(y - 500) < 4 ? 0.5 : 0); }), on = (y, x) => Calc.drawn({ w, h, grey: virtual }, true, xs, x, y);
+  assert.ok(!on(0.3, 0.9) && !on(0.3, 0.7), 'lanes without a gap: the same band is stronger in other lanes'); assert.ok(on(0.5, 0.7), 'as strong in all lanes');
+});
+test('an overexposed band gets one mark, in a DNA gel as well', () => {
+  const body = read('app.js').match(/^function bandsIn[\s\S]*?^}/m)[0], w = 500, h = 600, xs = [0.1, 0.3, 0.5, 0.7, 0.9];
+  const grey = Float32Array.from({ length: w * h }, (_, i) => { const x = (i % w + 0.5) / w, y = Math.floor(i / w), off = Math.min(...xs.map((v) => Math.abs(x - v))); return 0.1 + (off < 0.07 ? 0.85 / (1 + Math.exp((Math.abs(y - 270) - 16) / 1.5)) + 0.3 * Math.exp(-(((y - 420) / 6) ** 2)) : 0); });
+  const base = { w, h, grey }, g = { kind: 'dna', tone: { dark: false }, lanes: xs.map((x) => ({ x, ladder: false })) }, line = (_, l) => Calc.profile(base, false, Calc.borders(xs, l.x)), all = new Map(xs.map((x) => [x, Calc.fine(line(g, { x }), 0).filter((p) => p.y > 0.06 && p.y < 0.96)]));
+  for (const list of all.values()) { const [a, b] = list; list.splice(0, 2, a, ...[1, 2, 3].map((k) => ({ ...a, y: a.y + (b.y - a.y) * k / 4, rise: 0.02, clear: 1 })), b); } // ripples between the two edges
+  const bandsIn = new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, line, () => ({}), () => 0, Calc, Wells);
+  for (const l of g.lanes) { const y = bandsIn(g, l, true).map((b) => b.y); assert.equal(y.length, 2, y.join()); close(y[0], 0.451, 0.003); close(y[1], 0.701, 0.003); }
 });
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };

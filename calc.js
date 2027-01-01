@@ -13,7 +13,7 @@ const K = {
   clean: 6, within: 0.5, lone: 0.03, // a weak band that stands by itself: how many times the noise of its lane, up to which part it may go on between the lanes, and how far from a stronger one
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
-  drawn: [0.7, 0.85], // a line over the photo: from which part it goes on between the lanes, and how even it is
+  drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
@@ -847,15 +847,17 @@ const Calc = {
     return Math.min(...[a, b].map((m) => lift(strip(m, gap * 0.04), 0.01))) / Math.max(lift(strip((a + b) / 2, gap * 0.1), 0.004), 1e-6);
   },
   // A line, a frame or the edge of the gel: it runs on past both sides of the lane, and is as strong everywhere. Bands of two lanes that touch are weaker where they meet.
+  // And it is about as strong in every lane of the gel: bands of lanes without any gap between them, as in a virtual gel, differ.
   drawn(base, dark, xs, x, y) {
     if (Calc.across(base, dark, xs, x, y) < K.drawn[0]) return false;
     const { h } = base, [a, b] = Calc.borders(xs, x), w = b - a, at = Math.round(y * h - 0.5), near = Math.round(h * 0.008), far = Math.round(h * 0.03);
-    const lifts = Array.from({ length: 13 }, (_, i) => x + (i - 6) / 8 * w).filter((m) => m > 0.01 && m < 0.99).map((m) => {
+    const lift = (m) => {
       const s = Calc.smooth(Calc.smooth(Calc.profile(base, dark, [Math.max(0, m - w * 0.07), Math.min(1, m + w * 0.07)]), h / 1000), h / 1000); let t = Calc.clamp(at, 0, h - 1);
       for (let i = Math.max(0, at - near); i <= Math.min(h - 1, at + near); i++) if (s[i] > s[t]) t = i;
       return s[t] - Math.max(Math.min(...s.subarray(Math.max(0, t - far), t + 1)), Math.min(...s.subarray(t, t + far + 1)));
-    });
-    return Math.min(...lifts) > K.drawn[1] * Calc.at(Calc.sort(lifts), 0.5);
+    };
+    const lifts = Array.from({ length: 13 }, (_, i) => x + (i - 6) / 8 * w).filter((m) => m > 0.01 && m < 0.99).map(lift), own = lift(x);
+    return Math.min(...lifts) > K.drawn[1] * Calc.at(Calc.sort(lifts), 0.5) && xs.every((m) => { const r = lift(m) / own; return r > K.drawn[2] && r < 1 / K.drawn[2]; });
   },
   // A very strong band has a flat top, and then fine() sees its two edges. Edges without a dip between them become one band again. bands: from top to bottom.
   whole(profile, bands) {
