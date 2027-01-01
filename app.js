@@ -541,7 +541,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
 }
 const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) Calc.amid(profileOf(g, l), l.marks.map((m) => m.y)).forEach((y, i) => { l.marks[i] = { ...l.marks[i], y }; }); };
 const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
-  for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') { const P = Calc.fine(profileOf(g, l), Calc.K.faintest), top = (y) => P.filter((p) => Math.abs(p.y - y) < 0.015).reduce((p, q) => (p && p.rise >= q.rise ? p : q), null)?.y ?? y; l.marks = Calc.lower(again ? l.marks.map((m) => ({ ...m, y: top(m.y) })) : l.marks, P); }
+  for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') { const P = Calc.fine(profileOf(g, l), Calc.K.faintest), top = (y) => P.filter((p) => Math.abs(p.y - y) < 0.015).reduce((p, q) => (p && p.rise >= q.rise ? p : q), null)?.y ?? y; const own = l.marks; l.marks = Calc.lower(again ? own.map((m) => ({ ...m, y: top(m.y) })) : own, P).map((m) => (m.size > 37 ? own.find((k) => k.size === m.size) : m)); } // above 37 nothing moves: there two bands can lie within one reach of top()
 };
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
@@ -602,10 +602,12 @@ const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g
 function bandsIn(g, l, weak = false) {
   const all = peaksOf(g), usual = weak ? Calc.at(Calc.sort([...all.values()].flat().map((p) => p.rise)), 0.5) : 0, strong = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => all.get(k.x).map((p) => p.rise)));
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
-  const found = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
-  if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), found).filter((p) => p.rise > strong * 0.05));
-  const places = Calc.amid(profileOf(g, l), found.sort((a, b) => a.y - b.y).map((p) => p.y));
-  return found.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
+  const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
+  const found = Calc.whole(profileOf(g, l), one);
+  if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
+  const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => p.y > row || p.rise > strong / 2).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
+  const places = Calc.amid(profileOf(g, l), bands.map((p) => p.y));
+  return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
 }
 // What stands out in this gel: { key, v (for the sentence), advice (which explanation belongs to it) }. Only remarks: the user judges.
 // known: the user has said what is in the lanes, so the controls can be judged too.

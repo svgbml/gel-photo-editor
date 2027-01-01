@@ -269,6 +269,11 @@ test('ticked DNA ladders: only those compete, unless another one fits clearly be
   const r = Calc.which([p, lane([], 4)], Object.fromEntries(Object.entries(Ladders).filter(([, q]) => q.kind === 'dna').map(([k, q]) => [k, { ...q, own: own.includes(k), only: own.includes(k) }])), Calc.CURVE.dna);
   assert.ok(r.key === 'gr50' || !r.sure);
 });
+test('the two edges of one overexposed band become one band, two bands with a dip stay two', () => {
+  const lane = (dip) => Float64Array.from({ length: 1000 }, (_, i) => (i < 300 || i > 360 ? 0.1 : Math.abs(i - 330) < 8 ? 0.9 - dip : 0.9)), edges = [{ y: 0.3105, rise: 0.3, clear: 9 }, { y: 0.3505, rise: 0.4, clear: 12 }];
+  const one = Calc.whole(lane(0), edges); assert.equal(one.length, 1); close(one[0].y, 0.3305, 0.0001); assert.equal(one[0].rise, 0.4);
+  assert.deepEqual(Calc.whole(lane(0.05), edges).map((p) => p.y), [0.3105, 0.3505]);
+});
 test('the place of a band is its middle, and bands that touch stay', () => {
   const lane = (...bands) => Float64Array.from({ length: 1000 }, (_, i) => 0.1 + bands.reduce((t, [y, wide, high, tilt = 0]) => t + (Math.abs((i + 0.5) / 1000 - y) < wide / 2 ? high * (1 + tilt * ((i + 0.5) / 1000 - y) / wide) : 0), 0));
   const near = (a, b) => a.forEach((v, i) => close(v, b[i], 0.0011));
