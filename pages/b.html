@@ -1320,7 +1320,7 @@ const K = {
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
-  again: [5, 0.75, 0.06, 0.06], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, and how weak a band may be against the strongest
+  twins: [5, 0.75, 0.06, 0.06], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, and how weak a band may be against the strongest
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
@@ -1738,7 +1738,7 @@ const Calc = {
     let best = { n: 0, part: 0, at: 0 };
     for (let c = 4; c <= peaks.length - 4; c++) {
       const up = peaks.slice(0, c), low = peaks.slice(c), space = low[0].y - up.at(-1).y;
-      if (space < Calc.K.again[2]) continue;
+      if (space < Calc.K.twins[2]) continue;
       for (const u of up) for (const l of low) {
         const d = l.y - u.y; if (d < 0.25 || d > 0.7) continue;
         const pairs = []; let j = 0;
@@ -6362,10 +6362,10 @@ function stretch(g) {
   if (g.lanes.length < many || g.lanes.length > Math.max(many + gel.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
-// The same comb goes on beside the frame: one lane further, or a few, there is a band like those in the lanes that were found. Then the frame gets wider and those lanes are added; the lanes found before stay as they are. Only with light bands: beside a protein gel is text or a border.
+// The same comb goes on beside the frame: one lane further, or a few, there is a band like those in the lanes that were found. Then the frame gets wider and those lanes are added; the lanes found before stay as they are. Only with light bands: beside a protein gel is text or a border. And only without a clear row of wells: that row says better how many lanes there are.
 function onward(g) {
   const { dark } = g.tone, xs = g.lanes.map((l) => l.x), gaps = Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), p = Calc.at(gaps, 0.5);
-  if (dark || g.framed !== String(g.quad) || xs.length < 4 || gaps.filter((d) => Math.abs(d / p - 1) < 0.2).length < gaps.length * 0.7) return;
+  if (dark || g.framed !== String(g.quad) || wellsOf(g).sure || xs.length < 4 || gaps.filter((d) => Math.abs(d / p - 1) < 0.2).length < gaps.length * 0.7) return;
   const to = Calc.project(g.quad), v = viewOf(g), a = Math.min(0, to.back(0, to(0, 0.5)[1])[0]), b = Math.max(1, to.back(v.w, to(1, 0.5)[1])[0]), size = b - a; if (a > xs[0] - p * 0.8 && b < xs.at(-1) + p * 0.8) return;
   const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
   const t = structuredClone(g); t.lanes = []; t.quad = across(a, b); setTone(t);
@@ -6589,7 +6589,7 @@ const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind 
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
 const twoLadders = (g) => { // a ladder that stands twice in the same lane: two rows, also if no wells are visible. Where the second starts, or 0
-  const [n, part, , weak] = Calc.K.again, at = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)), top = Math.max(0, ...all.map((p) => p.rise)); return Calc.again(all.filter((p) => p.rise > top * weak)); }).filter((q) => q.n >= n && q.part >= part).map((q) => q.at);
+  const [n, part, , weak] = Calc.K.twins, at = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)), top = Math.max(0, ...all.map((p) => p.rise)); return Calc.again(all.filter((p) => p.rise > top * weak)); }).filter((q) => q.n >= n && q.part >= part).map((q) => q.at);
   return at.length ? Calc.at(Calc.sort(at), 0.5) : 0;
 };
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder
