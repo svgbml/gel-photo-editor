@@ -82,11 +82,12 @@ const sameLadder = (a, b) => {
 function ready(g) { // gives the message about it, or null if there was nothing to do
   if (!g || g.done || g.lanes.length) return null;
   const said = prepare(g); settle(g); g.done = true;
-  if (g.two && !g.tone.dark && !g.picked) { // a clear second row; one click makes it one row again
+  const both = g.two && !g.picked && !g.chosen ? twoLadders(g) : 0;
+  if (g.two && (!g.tone.dark || both) && !g.picked) { // a clear second row; one click makes it one row again
     const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g);
     splitRows(g); now = was;
     const pair = S.gels.filter((k) => k.pair === old.id);
-    if (clear || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); }); return ['rowsFound']; }
+    if (clear || both || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); }); return ['rowsFound']; }
     S.gels = gels; Object.assign(g, old); photos.delete(id); nextId = id; // not certain: the user decides
   }
   maybeLadder(g); likelyFirst(g);

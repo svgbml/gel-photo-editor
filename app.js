@@ -150,10 +150,10 @@ function stretch(g) {
   if (g.lanes.length < many || g.lanes.length > Math.max(many + gel.length, row.length)) { Object.assign(g, JSON.parse(was)); waits = rest; }
   g.framed = String(g.quad);
 }
-// The same comb goes on beside the frame: one lane further, or a few, there is a band like those in the lanes that were found. Then the frame gets wider and those lanes are added; the lanes found before stay as they are. Only with light bands: beside a protein gel is text or a border.
+// The same comb goes on beside the frame: one lane further, or a few, there is a band like those in the lanes that were found. Then the frame gets wider and those lanes are added; the lanes found before stay as they are. Only with light bands: beside a protein gel is text or a border. And only without a clear row of wells: that row says better how many lanes there are.
 function onward(g) {
   const { dark } = g.tone, xs = g.lanes.map((l) => l.x), gaps = Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), p = Calc.at(gaps, 0.5);
-  if (dark || g.framed !== String(g.quad) || xs.length < 4 || gaps.filter((d) => Math.abs(d / p - 1) < 0.2).length < gaps.length * 0.7) return;
+  if (dark || g.framed !== String(g.quad) || wellsOf(g).sure || xs.length < 4 || gaps.filter((d) => Math.abs(d / p - 1) < 0.2).length < gaps.length * 0.7) return;
   const to = Calc.project(g.quad), v = viewOf(g), a = Math.min(0, to.back(0, to(0, 0.5)[1])[0]), b = Math.max(1, to.back(v.w, to(1, 0.5)[1])[0]), size = b - a; if (a > xs[0] - p * 0.8 && b < xs.at(-1) + p * 0.8) return;
   const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
   const t = structuredClone(g); t.lanes = []; t.quad = across(a, b); setTone(t);
@@ -376,6 +376,10 @@ const ladderName = (g, l) => (ladderOf(g, l) === 'custom' ? g.customName || t('c
 const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind === ladderKind(g)).map(([k, l]) => [k, l.name]), ...ownList().filter((o) => o.kind === g.kind).map((o) => [`own:${o.name}`, o.name]), ['custom', t('customLadder')]];
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
+const twoLadders = (g) => { // a ladder that stands twice in the same lane: two rows, also if no wells are visible. Where the second starts, or 0
+  const [n, part, , weak] = Calc.K.twins, at = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)), top = Math.max(0, ...all.map((p) => p.rise)); return Calc.again(all.filter((p) => p.rise > top * weak)); }).filter((q) => q.n >= n && q.part >= part).map((q) => q.at);
+  return at.length ? Calc.at(Calc.sort(at), 0.5) : 0;
+};
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder
 // So many lanes on a gel with dark bands, starting from the lanes that were found: new ones in the gaps first and then at the sides, or the least clear ones away. null if they do not fit.
 function fittedLanes(g, count, lanes) {
@@ -522,6 +526,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   g.two = twice || (!g.single && kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0); // a protein gel has one row
   const rows = g.two ? Calc.twoRows(profiles, laddersFor('dna'), Calc.CURVE.dna, g.two) : [];
   if (g.tone.dark && !g.chosen && !g.picked && !twice && !rows.some(Boolean)) g.two = 0; // dark bands are mostly a protein gel or a blot, so there a DNA ladder must confirm it
+  if (!g.two && !g.single && !g.chosen && !g.picked) g.two = twoLadders(g);
   if (g.two && !g.picked) { // ladder lanes, but no sizes: those differ per row
     g.others = []; g.upside = surelyOver = false;
     if (g.kind !== 'dna') setKind(g, 'dna');
