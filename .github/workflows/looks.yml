@@ -1,0 +1,21 @@
+name: Looks
+# The browser scripts, each on a computer of its own.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [look, look-assays, look-extras, look-finish, look-flow, look-gel, look-guide, look-handy, look-lessons, look-photos, look-study, look-table sizes, look-table finder lab, look-table again crop, look-table rows tall, look-table ruled paper]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps --only-shell chromium
+      - run: set -- ${{ matrix.part }} && name=$1 && shift && node "$name.js" "$@"
