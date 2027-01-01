@@ -609,8 +609,8 @@ function setRole(g, l, role) {
 }
 // Bands in a lane that stand out against the strongest in the other lanes. Not at the edges, where the dye front is, and not the wells: those come back at the same height in nearly every lane.
 const peaksOf = (g) => kept(`peaks ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.kind} ${g.lanes.map((l) => [l.x, l.ladder, !!l.ruled])}`, () => {
-  const all = g.lanes.map((l) => Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = (y) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015)).length >= g.lanes.length * 0.8;
-  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p.y))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y)).map((list, i) => [g.lanes[i].x, list]));
+  const all = g.lanes.map((l) => Calc.fine(lineOf(g, l)).filter((p) => p.y > 0.06 && p.y < 0.96)), well = ({ y, rise }) => y < 0.2 && g.lanes.length > 3 && all.filter((list) => list.some((p) => Math.abs(p.y - y) < 0.015 && (g.tone.dark || p.rise > rise * 0.1))).length >= g.lanes.length * 0.8; // ripples in the other lanes do not make a strong band a row of wells; with dark bands the torn wells differ more
+  return new Map(Trouble.bands(all.map((list) => list.filter((p) => !well(p))), g.kind === 'protein', g.lanes.map((l) => l.ladder), (i, p) => Calc.across(baseOf(g), g.tone.dark, natural(g).map((l) => l.x), g.lanes[i].x, p.y)).map((list, i) => [g.lanes[i].x, list]));
 });
 // An outer lane with a ruler in it: Trouble.bands trusts nothing there. The half away from the ruler still shows the clear bands. Not at the edge of the gel and not at the wells.
 function besideRuler(g, l, gap, strong) {
@@ -962,11 +962,12 @@ function remarksPanel(g) {
 }
 // A figure can only be saved once everything the program found has been checked. The project can always be saved.
 function allowSave() { const no = leftChecks().length > 0; for (const id of ['savePng', 'saveTiff', 'saveSvg', 'savePdf', 'saveDocx', 'savePptx', 'savePptxSteps', 'saveXlsx', 'saveEln', 'copy', 'saveEach', 'saveAll']) { $(id).disabled = no; $(id).title = no ? t('goNext') : ''; } }
-function pasteNames(e, g, lanes, i) { // a list, one name per lane
+function pasteNames(e, g, lanes, i) { // a list, one name per lane. A list with just as many names as there are samples is a list of samples, and then a ladder in between gets none
   const list = (e.clipboardData?.getData('text') ?? '').replace(/\r/g, '').replace(/\n+$/, '').split(/[\n\t]/);
   if (list.length < 2) return;
   e.preventDefault();
-  change(() => list.forEach((s, k) => { if (lanes[i + k]) lanes[i + k].name = s.trim(); }));
+  const rest = lanes.slice(i), samples = rest.filter((l) => !l.ladder), to = list.length === samples.length ? samples : rest;
+  change(() => list.forEach((s, k) => { if (to[k]) to[k].name = s.trim(); }));
 }
 function bandsPanel(g) {
   curvePanel(g); sizingPanel(g); assayPanels(g); $('formsBox').hidden = !g.lanes.some((l) => formsOf(g, l).length);
@@ -1337,8 +1338,8 @@ $('findLanes').onclick = () => { let n; change(() => { n = relane(gel(), null); 
 $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => relane(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
 $('ladder').onchange = () => pickLadder(gel(), $('ladder').value);
-function pickLadder(g, value, only = null) { // only: just this lane, when the ladders on the gel differ
-  change(() => { const key = takeOwn(g, value); if (only) { only.key = key === g.ladder ? '' : key; g.others = []; findLadder(g, only); return; } g.ladder = key; remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); });
+function pickLadder(g, value, only = null) { // only: just this lane, when the ladders on the gel differ. The question also kept the sizes of the other ladder away
+  change(() => { const key = takeOwn(g, value); if (only) { only.key = key === g.ladder ? '' : key; g.others = []; for (const l of g.lanes) if (l === only || l.ladder && l.key && !l.marks.length) findLadder(g, l); return; } g.ladder = key; remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); });
   if (!only) usedAgain(g);
 }
 // The same ladder chosen on a second photo is one the lab uses, so it gets its tick under My ladders. Once is not enough: a wrong ladder there costs more names than a right one gains. Who takes the tick away keeps it away.
