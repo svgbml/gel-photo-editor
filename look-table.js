@@ -118,7 +118,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       for (const [size, then] of steps) {
         await press(k, was, size); if (size === 3000) await page.screenshot({ path: dir + 'table-click.png' });
         if (size === 500 && k === 9) { await page.selectOption('#bandIs', '5000'); assert.match(await page.innerText('#status'), /hoger op de gel/); }
-        await page.selectOption('#bandIs', String(size)); if (size === 1000 || k === 9 && size === 500) await page.locator('#strips .laneFoot').nth(k ? 3 : 4).click().then(() => page.locator('#strips .laneFoot').nth(k).click()); await says(then);
+        await page.selectOption('#bandIs', String(size)); assert.equal(await page.innerText('#status'), ''); if (size === 1000 || k === 9 && size === 500) await page.locator('#strips .laneFoot').nth(k ? 3 : 4).click().then(() => page.locator('#strips .laneFoot').nth(k).click()); await says(then);
       }
       const now_ = await marks(k), want = was.filter((m) => k || m[0] <= 1000); assert.deepEqual(now_.map((m) => m[0]), want.map((m) => m[0]), 'the sizes'); now_.forEach(([size, y], i) => near(y, want[i][1], 0.003, `${size}`));
       if (!k) { for (const size of [1200, 1517]) { await press(k, was, size); await page.selectOption('#bandIs', String(size)); } assert.deepEqual((await marks(k)).map((m) => m[0]), was.map((m) => m[0]), 'the largest by hand'); }

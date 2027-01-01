@@ -313,6 +313,7 @@ function sizeBand(g, l, y, size) {
     const first = all.find((m) => m.size === keys[0]) ?? all[0], two = [first, all.find((m) => m.size === keys[1]) ?? all.findLast((m) => m !== first)];
     more = Calc.byTwo(Calc.fine(profileOf(g, l), Calc.K.faintest), sizesOf(g, l), two.map((m) => ({ y: m.y, size: m.size })), Calc.CURVE[g.kind]).filter((h) => !(bright.over && h.size > 1000) && all.every((m) => m.size !== h.size && Math.abs(m.y - h.y) > 0.002 && (m.size > h.size) === (m.y < h.y))); // above 1000 the bands of a 100 bp ladder are too often one off
   }
+  if (message?.[0] === 'sizeOrder') say();
   change(() => { l.marks = [...all, ...more].sort(before); });
 }
 function sizePart(g, l) {
