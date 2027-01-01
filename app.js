@@ -501,7 +501,18 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
     if (q.key !== r.key || q.others.length) g.others = [...new Set([q.key, ...q.others, r.next])].filter((k) => k && k !== r.key).slice(0, 3);
   }
   if (!g.picked && !g.others.length && !firm(r.kind, r)) g.others = [r.next]; // a poor fit: that can be a sample, or a ladder that lies upside down
-  if (r.kind === 'protein' && !g.picked && !ownLadders('protein').includes(r.key)) g.others = [...new Set([ownLadders('protein')[0], ...g.others])].slice(0, 3); // a ladder the lab does not use is never certain
+  const own = ownLadders(r.kind); // a ladder the lab does not use is never certain
+  if (!g.picked && own.length && !own.includes(r.key)) g.others = [...new Set([...g.others.filter((k) => own.includes(k)), ...own, ...g.others])].slice(0, 3);
+  if (r.kind === 'protein' && !g.picked && tall < wide * Calc.K.tall && recall('my-ladders', []).some((k) => Ladders[k]?.kind === 'protein')) { // the lab ticked its protein ladder; a gel that is clearly higher than wide is nearly always agarose
+    const mine = { [own[0]]: Ladders[own[0]] }, sure = (list) => list.every((m, i) => { // two strong bands without a size: then it is another ladder after all
+      if (!m) return true; const all = Calc.fine(profiles[i]), named = (p) => m.some((q) => Math.abs(q.y - p.y) < 0.004), mid = Calc.at(Calc.sort(all.filter(named).map((p) => p.rise)), 0.5); return all.filter((p) => p.y < 0.87 && p.rise > mid / 2 && !named(p)).length < 2;
+    });
+    if (own.includes(r.key) && firm('protein', r) && sure(r.marks)) g.others = g.others.filter((k) => own.includes(k)); // no doubt because of ladders the lab does not have
+    if (own.length === 1 && !certain(g) && !g.upside) { // one ladder: then only its fit counts, and it must fit better this way up
+      const solo = Calc.which(only(profiles), mine, Calc.CURVE.protein);
+      if (solo.key && !solo.speck && solo.score >= Calc.K.firm.protein - 1 && sure(solo.marks) && solo.score > Calc.which(only(over), mine, Calc.CURVE.protein).score) { Object.assign(r, solo); g.others = []; }
+    }
+  }
   if (r.kind === 'dna' && g.tone.dark && kinds.length > 1 && !g.others.length && !(wins && ownLadders('dna').includes(r.key))) g.others = [r.next]; // dark bands: a sample on a protein gel can fit a DNA ladder well, so the user confirms it
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
