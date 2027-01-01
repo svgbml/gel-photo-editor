@@ -138,6 +138,16 @@ function tiff({ w, h, data }) { // 16 bits, one strip
     });
     assert.deepEqual(turns, [[1, true, 8], [3, true, 8], [0, true, 8]]);
   }
+  { // too much light: the light bands end at white and hardly rise above the gel, while the gaps between them are deep. An invented gel in the dark
+    const light = await page.evaluate(async () => {
+      const keep = [S.gels, now, past, future, step], w = 760, h = 520, data = new Uint8Array(w * h);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const gel = x > 60 && x < 700 && y > 90 && y < 430, lane = (x - 80) % 76 < 50 && x > 80 && x < 690, well = lane && y > 110 && y < 118, band = lane && [180, 230, 300].some((c) => Math.abs(y - c) < 4); data[y * w + x] = gel ? (well ? 120 : band ? 255 : 215) + (band ? 0 : (x * 7 + y * 13) % 5) : 12 + (x * 5 + y * 3) % 4; }
+      const g = await addPhoto('bright', { w, h, channels: 1, bits: 8, data }, null), before = Calc.isDark(Calc.plane(flatOf(g), 'grey'), flatOf(g).w); S.gels = [g]; now = g.id; findGel(g);
+      const flat = flatOf(g), out = [before, Calc.isDark(Calc.plane(flat, 'grey'), flat.w), g.tone.dark];
+      [S.gels, now, past, future] = keep; go(keep[4]); return out;
+    });
+    assert.deepEqual(light, [false, true, false], 'whole photo light bands, framed gel looks dark, light bands it is');
+  }
   await page.evaluate(() => remember('ladder-protein', 'prplus')); // the ladder of the example, which a lab without a choice of its own would not get for certain
   { // a gel that lies upside down is turned over, once: undo and the user's own turning stay. The kind is chosen here: without that this example, upside down, looks more like a DNA ladder
     const has = await page.evaluate(async () => {

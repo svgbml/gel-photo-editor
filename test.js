@@ -378,6 +378,22 @@ test('a gel full of long lanes on a light box: the frame is the gel, not the pho
   assert.ok(!cut || (cut[0][0] < 6 && cut[0][1] < 6 && cut[2][0] > W - 6 && cut[2][1] > H - 6), `cut-out became ${cut}`);
 });
 
+test('a flat border around the photo does not change the frame of the gel', () => {
+  const W = 600, H = 450, X = 90, Y = 68; let seed = 5; const noise = () => (seed = seed * 16807 % 2147483647) / 2147483647 / 50;
+  const inner = Float32Array.from({ length: W * H }, (_, i) => { const x = i % W, y = Math.floor(i / W); return (x >= 180 && x < 400 && y >= 90 && y < 360 ? 0.3 : 0.06) + noise(); }), photo = { w: W, h: H, ch: 1, data: inner }, was = Calc.gel(photo);
+  assert.equal(Calc.inner(photo), null, 'no border, nothing cut off');
+  const turned = { w: 700, h: 560, ch: 1, data: Float32Array.from({ length: 700 * 560 }, (_, i) => { const x = i % 700 - 350, y = Math.floor(i / 700) - 280, c = Math.cos(0.035), z = Math.sin(0.035); return Math.abs(x * c + y * z) < 300 && Math.abs(y * c - x * z) < 225 ? 0.1 + noise() : 0; }) };
+  assert.equal(Calc.inner(turned), null, 'the corners of a turned photo are no border');
+  for (const shade of [0, 0.03, 1]) {
+    const w = W + 2 * X, h = H + 2 * Y, data = new Float32Array(w * h).fill(shade); for (let y = 0; y < H; y++) data.set(inner.subarray(y * W, (y + 1) * W), (y + Y) * w + X);
+    const q = Calc.gel({ w, h, ch: 1, data }); q.forEach((c, i) => assert.ok(Math.hypot(c[0] - X - was[i][0], c[1] - Y - was[i][1]) < 8, `${shade}: ${q.map((p) => p.map(Math.round))} instead of ${was.map((p) => p.map(Math.round))}`));
+  }
+});
+test('even dark around a gel is no border: the frame stays on the gel', () => {
+  const w = 760, h = 520, data = Float32Array.from({ length: w * h }, (_, i) => { const x = i % w, y = Math.floor(i / w), row = Math.floor((y - 112) / 38), at = (y - 112) % 38, lane = row >= 0 && row < 8 && at < 26; return (x > 60 && x < 700 && y > 90 && y < 430 ? (lane && x > 100 && x < 114 ? 60 : lane && row === 2 && x > 260 && x < 268 ? 220 : 90) : 10) / 255; });
+  const q = Calc.gel({ w, h, ch: 1, data });
+  [[60, 90], [700, 90], [700, 430], [60, 430]].forEach(([x, y], i) => assert.ok(Math.hypot(q[i][0] - x, q[i][1] - y) < 15, `${q.map((c) => c.map(Math.round))}`));
+});
 test('a light gel that fills the photo stays whole', () => {
   let seed = 7;
   const W = 500, H = 400, lanes = 10, p = W / (lanes + 1), next = () => (seed = seed * 16807 % 2147483647) / 2147483647, bands = Array.from({ length: lanes }, () => Array.from({ length: 7 }, () => [0.1 + 0.8 * next(), 0.3 * next()]));

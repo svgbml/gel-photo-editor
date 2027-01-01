@@ -55,9 +55,16 @@ function toCanvas(canvas, rgba, w, h) { canvas.width = w; canvas.height = h; can
 
 // ---------- a new gel ----------
 function whole(g) { const v = viewOf(g); return [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]]; }
+function unframed(g) { const v = viewOf(g), [l, t, r, b] = Calc.inner(v) ?? [0, 0, v.w, v.h]; return [[l, t], [r, t], [r, b], [l, b]]; } // without a border of one colour around the photo
 function setTone(g, fresh) { // chooses the settings that suit the photo; the contrast follows as long as nobody has moved it
   const flat = flatOf(g);
-  if (fresh) { g.tone.dark = Calc.isDark(Calc.plane(flat, 'grey'), flat.w); g.tone.channel = Calc.bestChannel(flat, g.tone.dark); }
+  if (fresh) {
+    const grey = Calc.plane(flat, 'grey'), is = (pic) => Calc.isDark(Calc.plane(pic, 'grey'), pic.w);
+    g.tone.dark = is(flat);
+    // Too much light: bands that end at white hardly rise above a bright gel, and then the dark between them counts as bands. The whole photo also shows how dark it is around the gel.
+    if (g.tone.dark && Calc.at(Calc.sample(grey), 0.98) >= 0.995 && !is(flatOf({ ...g, quad: unframed(g) }))) g.tone.dark = false;
+    g.tone.channel = Calc.bestChannel(flat, g.tone.dark);
+  }
   if (!g.tone.auto) return;
   const each = rowsOfGel(g).map((k) => Calc.autoLevels(Calc.base(flatOf(k), g.tone), g.tone.dark)); // two rows on one photo get the same light
   Object.assign(g.tone, each[0], { black: Math.min(...each.map((k) => k.black)), white: Math.max(...each.map((k) => k.white)) });
