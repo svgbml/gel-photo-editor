@@ -687,6 +687,43 @@ test('how weak a band may be: in a protein gel weaker than in DNA when the lanes
   close(Calc.weakest(1, 0.05, false), 0.1, 1e-9); // DNA: clearly above the usual peak
   close(Calc.weakest(1, 0.05, true), 0.05, 1e-9); // protein: the usual peak is a band itself
 });
+test('a weak band in a gel with few bands counts if it stands by itself, a line over the gel and a ripple do not', () => {
+  const w = 500, h = 1000, xs = [0.1, 0.3, 0.5, 0.7, 0.9], grey = Float32Array.from({ length: w * h }, (_, i) => 0.2 + (Math.floor(i / w) * 7919 % 13) * 0.00003), put = (y, x0, x1, high) => { for (let j = y - 25; j <= y + 25; j++) for (let i = Math.round(x0 * w); i < x1 * w; i++) grey[j * w + i] += high * Math.exp(-(((j - y) / 6) ** 2)); };
+  for (const x of xs) put(300, x - 0.07, x + 0.07, 0.5); put(600, 0.43, 0.57, 0.035); put(800, 0, 1, 0.035); put(318, 0.43, 0.57, 0.035);
+  const base = { w, h, grey }, list = Calc.fine(Calc.profile(base, false, [0.4, 0.6])), strong = Math.max(...list.map((p) => p.rise)), near = (l, y) => l.some((p) => Math.abs(p.y - y) < 0.006), have = list.filter((p) => p.rise > Math.min(strong * 0.12, Calc.weakest(strong, strong, false)));
+  assert.ok(near(have, 0.3) && near(list, 0.6) && near(list, 0.8) && !near(have, 0.6) && !near(have, 0.8), 'the usual peak is a band here, and the weak ones fall under twice that');
+  const more = Calc.lone(base, false, xs, 0.5, 0.2, strong, list, have); assert.ok(near(more, 0.6)); assert.ok(!near(more, 0.8), 'goes on between the lanes'); assert.ok(!near(more, 0.3) && !near(more, 0.318), 'not one it already had, and no shoulder of it');
+  assert.equal(Calc.lone(base, false, xs, 0.5, 0.2, strong, list.map((p) => ({ ...p, clear: 5 })), have).length, 0, 'not far enough above the noise');
+});
+test('the scan lines of a noisy DNA photo are no bands', () => {
+  const w = 300, h = 1000, lane = (band) => Float32Array.from({ length: w * h }, (_, i) => { const y = Math.floor(i / w); return 0.2 + 0.02 * Math.sin(y / 10 * 2 * Math.PI) + (band ? 0.2 * Math.exp(-(((y - 600) / 6) ** 2)) : 0); }), peaks = (band) => Calc.fine(Calc.profile({ w, h, grey: lane(band) }, false, [0.3, 0.7]), 0);
+  assert.ok(peaks(false).length > 50); assert.ok(peaks(false).every((p) => Calc.grainy(p, false)), 'every line is as strong as the noise');
+  const left = peaks(true).filter((p) => !Calc.grainy(p, false)); assert.equal(left.length, 1); close(left[0].y, 0.6, 0.005);
+  assert.ok(peaks(false).every((p) => !Calc.grainy(p, true)), 'a protein lane can be full of bands');
+});
+test('a very thick band is seen as well, a smear and a broad front are not', () => {
+  const w = 500, h = 1000, xs = [0.1, 0.3, 0.5, 0.7, 0.9], grey = new Float32Array(w * h).fill(0.2), put = (y, r, x0, x1, high) => { for (let j = 0; j < h; j++) for (let i = Math.round(x0 * w); i < x1 * w; i++) grey[j * w + i] += high * Math.exp(-(((j - y) / r) ** 2)); };
+  for (const x of xs) put(250, 6, x - 0.07, x + 0.07, 0.4); put(450, 35, 0.43, 0.57, 0.2); put(880, 30, 0, 1, 0.2); put(620, 110, 0.63, 0.77, 0.2);
+  const base = { w, h, grey }, look = (x) => { const p = Calc.profile(base, false, [x - 0.1, x + 0.1]); return Calc.broad(base, false, xs, x, 0.2, p, 0.3, [{ y: 0.25 }]); };
+  assert.equal(look(0.5).length, 1); close(look(0.5)[0].y, 0.45, 0.01); assert.equal(look(0.1).length, 0, 'the front goes on between the lanes'); assert.equal(look(0.7).length, 0, 'a smear is longer');
+  const p = Calc.profile(base, false, [0.4, 0.6]); assert.equal(Calc.broad(base, false, xs, 0.5, 0.2, p, 0.3, [{ y: 0.25 }, { y: 0.44 }]).length, 0, 'there is a mark on it already');
+});
+test('a line or frame over the photo is no band, bands of lanes that touch are', () => {
+  const w = 600, h = 1000, xs = [0.1, 0.3, 0.5, 0.7, 0.9], grey = new Float32Array(w * h).fill(0.8);
+  for (let i = 0; i < w; i++) { const off = Math.min(...xs.map((x) => Math.abs((i + 0.5) / w - x))); for (let y = 0; y < h; y++) grey[y * w + i] -= 0.4 * Math.exp(-(((y - 400) / 7) ** 2)) * (1 - 0.22 * (off / 0.1) ** 4) + 0.4 * Math.exp(-(((y - 600) / 7) ** 2)) * (off < 0.07 ? 1 : 0) + (Math.abs(y - 800) < 3 ? 0.5 : 0); }
+  const base = { w, h, grey }, line = (y, x = 0.5) => Calc.drawn(base, true, xs, x, y);
+  assert.ok(Calc.across(base, true, xs, 0.5, 0.4) > 0.7, 'the lanes touch'); assert.ok(!line(0.4)); assert.ok(!line(0.6)); for (const x of xs) assert.ok(line(0.8, x), `lane ${x}`);
+  const virtual = Float32Array.from({ length: w * h }, (_, i) => { const lane = Math.min(4, Math.floor(i % w / w * 5)), y = Math.floor(i / w); return 0.9 - (Math.abs(y - 300) < 4 ? [0.5, 0.3, 0.1, 0.1, 0.1][lane] : 0) - (Math.abs(y - 500) < 4 ? 0.5 : 0); }), on = (y, x) => Calc.drawn({ w, h, grey: virtual }, true, xs, x, y);
+  assert.ok(!on(0.3, 0.9) && !on(0.3, 0.7), 'lanes without a gap: the same band is stronger in other lanes'); assert.ok(on(0.5, 0.7), 'as strong in all lanes');
+});
+test('an overexposed band gets one mark, in a DNA gel as well', () => {
+  const body = read('app.js').match(/^function bandsIn[\s\S]*?^}/m)[0], w = 500, h = 600, xs = [0.1, 0.3, 0.5, 0.7, 0.9];
+  const grey = Float32Array.from({ length: w * h }, (_, i) => { const x = (i % w + 0.5) / w, y = Math.floor(i / w), off = Math.min(...xs.map((v) => Math.abs(x - v))); return 0.1 + (off < 0.07 ? 0.85 / (1 + Math.exp((Math.abs(y - 270) - 16) / 1.5)) + 0.3 * Math.exp(-(((y - 420) / 6) ** 2)) : 0); });
+  const base = { w, h, grey }, g = { kind: 'dna', tone: { dark: false }, lanes: xs.map((x) => ({ x, ladder: false })) }, line = (_, l) => Calc.profile(base, false, Calc.borders(xs, l.x)), all = new Map(xs.map((x) => [x, Calc.fine(line(g, { x }), 0).filter((p) => p.y > 0.06 && p.y < 0.96)]));
+  for (const list of all.values()) { const [a, b] = list; list.splice(0, 2, a, ...[1, 2, 3].map((k) => ({ ...a, y: a.y + (b.y - a.y) * k / 4, rise: 0.02, clear: 1 })), b); } // ripples between the two edges
+  const bandsIn = new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, line, () => ({}), () => 0, Calc, Wells);
+  for (const l of g.lanes) { const y = bandsIn(g, l, true).map((b) => b.y); assert.equal(y.length, 2, y.join()); close(y[0], 0.451, 0.003); close(y[1], 0.701, 0.003); }
+});
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
   put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain

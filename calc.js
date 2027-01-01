@@ -10,6 +10,10 @@ const K = {
   sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
+  clean: 6, within: 0.5, lone: 0.03, // a weak band that stands by itself: how many times the noise of its lane, up to which part it may go on between the lanes, and how far from a stronger one
+  grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
+  broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
+  drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
@@ -797,8 +801,14 @@ const Calc = {
   },
   // Lanes further apart than the wells of any usual comb: probably some were missed, or they lie between the real ones.
   sparse(xs) { const all = [...xs].sort((a, b) => a - b); return all.length > 1 && Calc.at(Calc.sort(all.slice(1).map((x, i) => x - all[i])), 0.5) > K.sparse; },
+  // In a noisy photo every scan line is a small peak, and in a lane without bands nothing else shows that. Only for DNA: in a protein lane full of bands the bands themselves are the noise.
+  grainy: (p, protein) => !protein && p.clear < K.grain,
   // From which height a band is still measured. DNA: clearly above the usual peak of the gel. A protein gel has lanes full of bands, so there the usual peak is a band itself and says less.
   weakest(strong, usual, protein) { return Math.max(strong * K.dim, Math.min(usual * K.above, protein ? strong * K.dimmed : Infinity)); },
+  // With few bands in a gel the usual peak is a band itself, and then weakest() asks too much. These weak peaks are bands all the same: alone, far above the noise of their lane, over the whole lane, and they stop beside it. list: all peaks of the lane, have: those already taken.
+  lone(base, dark, xs, x, gap, strong, list, have) {
+    return list.filter((p) => !have.includes(p) && p.rise > strong * K.dim && p.clear > K.clean && !list.some((q) => q.rise > p.rise && Math.abs(q.y - p.y) < K.lone) && Calc.stands(base, dark, x, gap, p, true) && Calc.across(base, dark, xs, x, p.y) < K.within);
+  },
   // Two bands of protein that touch: the weaker one is only a shoulder of the stronger one. It shows when little of the lane around it counts, at the same height in all three strips. have: the bands already seen.
   twins(base, dark, x, gap, [from, to], have) {
     const crisp = (a, b) => {
@@ -808,6 +818,15 @@ const Calc = {
     };
     const strips = [-0.2, 0, 0.2].map((d) => x + d * gap).filter((m) => m > 0.005 && m < 0.995).map((m) => crisp(m - gap * 0.1, m + gap * 0.1)), far = (p) => Math.min(...have.map((q) => Math.abs(q.y - p.y)));
     return crisp(from, to).filter((p) => far(p) > 0.009 && far(p) < 0.05 && strips.every((list) => list.some((q) => Math.abs(q.y - p.y) < 0.006 && q.rise > p.rise * 0.7)));
+  },
+  // A band thicker than the piece of lane that fine() looks at can have no top there. These are tops in a wider look, without a band on them yet. Not high in the gel, where the wells are.
+  broad(base, dark, xs, x, gap, profile, strong, have) {
+    const h = profile.length, s = Calc.smooth(Calc.smooth(profile, h / 200), h / 200), [from, to, least, most, within] = K.broad, near = h * 0.008;
+    return Calc.peaks(profile, 0.05).filter((p) => {
+      if (!(p.y > from && p.y < to && p.rise > strong * least)) return false;
+      const i = Math.round(p.y * h - 0.5), half = s[i] - p.rise / 2; let a = i, b = i; while (a > 0 && s[a] > half) a--; while (b < h - 1 && s[b] > half) b++;
+      return b - a < h * most && !have.some((q) => q.y * h >= a - near && q.y * h <= b + near) && Calc.stands(base, dark, x, gap, p) && Calc.across(base, dark, xs, x, p.y) < within;
+    });
   },
   // A strong band is thicker than the piece of lane that fine() looks at, so there it sees the edge. This puts every place in the middle of its band, at half its height. Bands that touch stay where they are. Returns the new places, in the same order.
   amid(profile, places) {
@@ -826,6 +845,19 @@ const Calc = {
     const strip = (m, r) => { const s = Calc.profile(base, dark, [Math.max(0, m - r / 0.6), Math.min(1, m + r / 0.6)]); return Calc.smooth(Calc.smooth(s, s.length / 1000), s.length / 1000); };
     const lift = (s, near) => { const h = s.length, at = Math.round(y * h - 0.5), n = Math.max(1, Math.round(h * near)), far = Math.round(h * 0.08); let t = Calc.clamp(at - n, 0, h - 1); for (let i = t; i <= Math.min(h - 1, at + n); i++) if (s[i] > s[t]) t = i; return s[t] - Math.max(Math.min(...s.subarray(Math.max(0, t - far), t + 1)), Math.min(...s.subarray(t, t + far + 1))); };
     return Math.min(...[a, b].map((m) => lift(strip(m, gap * 0.04), 0.01))) / Math.max(lift(strip((a + b) / 2, gap * 0.1), 0.004), 1e-6);
+  },
+  // A line, a frame or the edge of the gel: it runs on past both sides of the lane, and is as strong everywhere. Bands of two lanes that touch are weaker where they meet.
+  // And it is about as strong in every lane of the gel: bands of lanes without any gap between them, as in a virtual gel, differ.
+  drawn(base, dark, xs, x, y) {
+    if (Calc.across(base, dark, xs, x, y) < K.drawn[0]) return false;
+    const { h } = base, [a, b] = Calc.borders(xs, x), w = b - a, at = Math.round(y * h - 0.5), near = Math.round(h * 0.008), far = Math.round(h * 0.03);
+    const lift = (m) => {
+      const s = Calc.smooth(Calc.smooth(Calc.profile(base, dark, [Math.max(0, m - w * 0.07), Math.min(1, m + w * 0.07)]), h / 1000), h / 1000); let t = Calc.clamp(at, 0, h - 1);
+      for (let i = Math.max(0, at - near); i <= Math.min(h - 1, at + near); i++) if (s[i] > s[t]) t = i;
+      return s[t] - Math.max(Math.min(...s.subarray(Math.max(0, t - far), t + 1)), Math.min(...s.subarray(t, t + far + 1)));
+    };
+    const lifts = Array.from({ length: 13 }, (_, i) => x + (i - 6) / 8 * w).filter((m) => m > 0.01 && m < 0.99).map(lift), own = lift(x);
+    return Math.min(...lifts) > K.drawn[1] * Calc.at(Calc.sort(lifts), 0.5) && xs.every((m) => { const r = lift(m) / own; return r > K.drawn[2] && r < 1 / K.drawn[2]; });
   },
   // A very strong band has a flat top, and then fine() sees its two edges. Edges without a dip between them become one band again. bands: from top to bottom.
   whole(profile, bands) {
