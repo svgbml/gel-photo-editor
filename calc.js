@@ -793,7 +793,7 @@ const Calc = {
     const h = profile.length, at = (y) => Calc.clamp(Math.round(y * h - 0.5), 0, h - 1), low = (a, b) => Math.min(...profile.subarray(Math.max(0, a), Math.min(h, b + 1))), far = Math.round(h * 0.06), out = [];
     for (const p of bands) {
       const q = out.at(-1), a = q && at(q.end), b = at(p.y), top = q && Math.min(profile[a], profile[b]);
-      if (q && top - low(a, b) < 0.02 * (top - Math.max(low(a - far, a), low(b, b + far)))) Object.assign(q, p.rise > q.rise ? { rise: p.rise, clear: p.clear } : {}, { y: (q.start + p.y) / 2, end: p.y });
+      if (q && top - low(a, b) < 0.01 * (top - Math.max(low(a - far, a), low(b, b + far)))) Object.assign(q, p.rise > q.rise ? { rise: p.rise, clear: p.clear } : {}, { y: (q.start + p.y) / 2, end: p.y });
       else out.push({ ...p, start: p.y, end: p.y });
     }
     return out;
