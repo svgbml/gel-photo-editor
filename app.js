@@ -98,7 +98,7 @@ function findGel(g, usual = false) {
     g.quad = [[a, 0], [b, 0], [b, 1], [a, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
     setTone(g, true);
     const back = Calc.project(g.quad), mid = 0.1; // the same wells, seen from the new frame
-    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, strong: w.strong, clear: w.clear, top: w.top }));
+    kept(wellsKey(g), () => Object.assign(w.map((x) => back.back(...to(x, mid))[0]), { pitch: w.pitch / wide, score: w.score, sure: true, two: w.two, maybe: w.maybe, strong: w.strong, clear: w.clear, top: w.top, ends: w.ends }));
   }
   const [p0, p1, , p3] = g.quad, shape = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) / Math.hypot(p3[0] - p0[0], p3[1] - p0[1]);
   let side = Wells.aside(shape, wellsOf(g), (n) => { const t = structuredClone(g); quarter(t, n); return wellsOf(t); });
@@ -417,6 +417,7 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
   }
   const base = baseOf(g), { dark } = g.tone, wells = count ? [] : wellsOf(g), inside = wells.sure ? wells.filter((x) => x > 0 && x < 1) : [], old = natural(g);
   const found = count ? fitted ?? countedLanes(g, count) : kept(`steady ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.steady(base, dark)), rises = (x) => Calc.fine(Calc.profile(base, dark, Calc.borders(found, x))).map((p) => p.rise), rise = (x) => Math.max(0, ...rises(x)), high = inside.length ? found.map(rise) : [];
+  if (!dark && inside.length && inside.length === wells.length) { const at = Wells.spare(inside.map((x) => Math.max(0, ...Calc.fine(Calc.profile(base, dark, Calc.borders(inside, x))).map((p) => p.rise))), wells.ends); if (at >= 0) inside.splice(at, 1); }
   // A row that passes by loaded lanes is not the row of wells. With light bands something beside the row is often a ruler; there only lanes between the wells count. With dark bands a lane beside the row counts too, if it is as far away as a next lane would be, or has 3 to 15 clear bands: a ladder half outside the frame. A ruler has more marks, the edge of a tray fewer.
   const several = (x) => { const all = rises(x), n = all.filter((v) => v > Math.max(...all) / 3).length; return n > 2 && n < 16; };
   const loud = found.filter((f, i) => high[i] > Calc.K.loud * Math.max(...high) && inside.every((x) => Math.abs(f - x) > wells.pitch * 0.35) && (f > inside[0] && f < inside.at(-1) || dark && (inside.every((x) => Math.abs(f - x) > wells.pitch * 0.85) || several(f)))).length;
@@ -684,7 +685,7 @@ function bandsIn(g, l, weak = false) {
   const xs = natural(g).map((k) => k.x), gap = xs.length > 1 ? Calc.at(Calc.sort(xs.slice(1).map((x, i) => x - xs[i])), 0.5) : 0.2;
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
-  const extra = weak && !l.ladder && g.kind === 'protein' ? Calc.lone(baseOf(g), g.tone.dark, xs, l.x, gap, strong, all.get(l.x), one) : [];
+  const extra = weak && !l.ladder && ['dna', 'protein'].includes(g.kind) ? Calc.lone(baseOf(g), g.tone.dark, xs, l.x, gap, strong, all.get(l.x), one).filter((p) => g.kind === 'protein' || (p.clear >= Calc.K.alone && !(wellsOf(g).sure && p.y < wellsOf(g).top + 0.1))) : []; // in DNA gels dust, specks and the edges of wells look like it: there only what is very clear
   const found = Calc.whole(lineOf(g, l), [...one, ...extra].sort((p, q) => p.y - q.y)).filter((p) => !Calc.grainy(p, g.kind === 'protein')); // only now: ripples on the flat top of an overexposed band hold its two edges together
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
   if (weak && !l.ladder && g.kind === 'dna') found.push(...Calc.broad(baseOf(g), g.tone.dark, xs, l.x, gap, lineOf(g, l), strong, found));

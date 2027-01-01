@@ -1188,3 +1188,22 @@ test('two rows without asking: a strong second row halfway, seen in two ways', (
   const w = { two: 0.52, strong: 5, clear: false }, both = (more, y = 0.5, dark = false) => Wells.both({ ...w, ...more }, () => y, dark);
   assert.ok(both({})); assert.ok(!both({ strong: 4 })); assert.ok(!both({ two: 0.42 }, 0.42)); assert.ok(!both({}, 0), 'only one of the two sees it'); assert.ok(!both({}, 0.4)); assert.ok(!both({}, 0.5, true)); assert.ok(both({ clear: true }, 0.5, true));
 });
+
+test('a last well too many is no well', () => {
+  const rises = Array(16).fill(10); rises[15] = 1;
+  assert.equal(Wells.spare(rises, [0.9, 0.1]), 15); assert.equal(Wells.spare([...rises].reverse(), [0.1, 0.9]), 0);
+  assert.equal(Wells.spare(rises, [0.1, 0.1]), 15, 'two faint ends: the one without a band');
+  assert.equal(Wells.spare(rises, [0.9, 0.8]), -1, 'a clear well stays');
+  assert.equal(Wells.spare(Array(16).fill(10), [0.9, 0.1]), -1, 'a loaded lane stays');
+  assert.equal(Wells.spare(rises.slice(1), [0.9, 0.1]), -1, 'as many as a comb has'); assert.equal(Wells.spare(rises, undefined), -1);
+});
+test('the row of wells tells how clear its two ends are', () => {
+  const { W, H } = Wells, score = new Float32Array(W * H).fill(-4); for (let k = 0; k < 6; k++) for (let y = 30; y < 34; y++) for (let x = 20 + k * 16; x < 28 + k * 16; x++) score[y * W + x] = k === 5 ? 0.5 : 4;
+  const r = Wells.row(score); assert.equal(Math.round((r.to - r.from) / r.p) + 1, 6); assert.ok(r.ends[0] > 1); assert.ok(r.ends[1] < r.ends[0] / 2, r.ends.join());
+});
+test('a weak band that stands by itself in a DNA gel: only if it is very clear, and not just below the wells', () => {
+  const body = read('app.js').match(/^function bandsIn[\s\S]*?^}/m)[0], w = 300, h = 600, xs = [0.2, 0.5, 0.8], base = { w, h, grey: new Float32Array(w * h).fill(0.1) };
+  const spot = (y, clear) => ({ y, rise: 0.05, clear, from: y - 0.01, to: y + 0.01 }), weak = [spot(0.15, 40), spot(0.5, Calc.K.alone + 1), spot(0.7, Calc.K.alone - 1)], all = new Map(xs.map((x) => [x, []]));
+  const kinder = Object.assign(Object.create(Calc), { lone: () => weak }), seen = (kind, wells) => { const g = { kind, tone: { dark: false }, lanes: xs.map((x) => ({ x, ladder: false })) }; return new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'alongEdge', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, () => new Float32Array(h), () => wells, () => 0, () => false, kinder, Wells)(g, g.lanes[1], true).map((b) => b.y); };
+  assert.deepEqual(seen('dna', { sure: true, top: 0.1 }), [0.5]); assert.deepEqual(seen('dna', {}), [0.15, 0.5], 'without a sure row of wells the height says nothing'); assert.deepEqual(seen('protein', {}), [0.15, 0.5, 0.7]);
+});
