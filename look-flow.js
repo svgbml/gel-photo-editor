@@ -12,14 +12,15 @@ const invent = async ({ rows, dark = false, kind = 'dna' }) => {
   const box = (x, y, thick, a) => { for (let j = -22; j <= 22; j++) for (let i = -45; i <= 45; i++) { const at = (Math.round(y) + j) * w + x + i; if (at >= 0 && at < grey.length) grey[at] += a / (1 + Math.exp((Math.abs(j) - thick) / 1.2)) / (1 + Math.exp((Math.abs(i) - 36) / 1.5)); } };
   rows.forEach((lanes, r) => { const top = 60 + high * r, Y = (s) => top + 40 + (high - 120) / (1 + (s / mid) ** slope_); lanes.forEach((l, k) => { box(X(k), top, 8, -30); const L = Ladders[l]; for (const s of L?.sizes ?? l) box(X(k), Y(s), L ? 1.5 : 2.5, L ? (L.bright.includes(s) ? 140 : 90) : 120); }); });
   grey.forEach((v, i) => data.fill(Calc.clamp(dark ? 255 - v : v, 0, 255), i * 3, i * 3 + 3));
-  const g = await addPhoto('proef.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [...S.gels, g]; now = g.id; home = false; findGel(g); ready(g); past = []; future = []; go('gel');
+  const c = document.createElement('canvas'), im = new ImageData(w, h); c.width = w; c.height = h; for (let i = 0; i < w * h; i++) im.data.set([data[3 * i], data[3 * i + 1], data[3 * i + 2], 255], 4 * i); c.getContext('2d').putImageData(im, 0, 0);
+  const bytes = await (await new Promise((done) => c.toBlob(done))).arrayBuffer(), g = await addPhoto('proef.png', { w, h, channels: 3, data, bits: 8, float: false }, bytes); S.gels = [...S.gels, g]; now = g.id; home = false; findGel(g); ready(g); past = []; future = []; go('gel');
 };
 const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
 (async () => {
   const browser = await chromium.launch(), problems = [];
   const open = async (mine = []) => { const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 860 }, acceptDownloads: true }); await context.route(/^https?:/, (r) => r.abort()); const page = await context.newPage(); page.setDefaultTimeout(30000); page.on('pageerror', (e) => problems.push(e.message)); await page.goto(url); await page.evaluate((m) => remember('my-ladders', m), mine); return page; };
   const set = (page, id, v) => page.evaluate(([i, x]) => { const e = document.getElementById(i); if (e.type === 'checkbox') e.checked = x; else e.value = x; e.dispatchEvent(new Event('change')); }, [id, v]);
-  const again = (page) => page.evaluate(async () => { const text = projectText(); await openProject(text, 'weer.gelproject'); }); // the project, saved and opened
+  const again = (page) => page.evaluate(async () => { const text = projectText(), was = S.gels[0].id; await openProject(text, 'weer.gelproject'); if (S.gels[0].id === was) throw new Error('the project does not open'); }); // the project, saved and opened
   const parts = {
     // Two rows with a different ladder each: adding up both rows may not decide against a row that was certain by itself.
     rows: async () => {
@@ -52,6 +53,13 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       await page.evaluate(() => go('bands')); await set(page, 'ladder', 'custom'); await set(page, 'custom', '10.000 8.000 6.000 5.000 4.000 3.000 2.000 1.500 1.000 500');
       assert.deepEqual(await page.evaluate(() => sizesOf(gel())), [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 500]); const size = await page.evaluate(() => foundIn(gel(), natural(gel())[1])[0].size?.size ?? 0); assert.ok(Math.abs(size / 1500 - 1) < 0.05, `1500 bp is read as ${size}`);
       assert.deepEqual(await page.evaluate(() => [expectedIn({ kind: 'protein', unit: 'kDa' }, '12,125 / 55'), expectedIn({ kind: 'dna', unit: 'kb' }, '1.500'), Bench.targets('a 12.125', false)[0].size]), [[12.125, 55], [1500], 12.125], 'in kDa and kb it is a decimal sign'); await page.context().close();
+    },
+    // A project that is saved and opened again knows all that it knew before.
+    project: async () => {
+      const page = await open(); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] });
+      await page.evaluate(() => { const g = gel(); g.leans = true; change(() => { g.upside = true; g.away = [{ ...g.lanes[1], x: 1.2, off: [{ y: 1.1, form: 'sc' }] }]; }); });
+      const seen = () => page.evaluate(() => { const g = gel(); return { sure: certain(g), sizes: laddersOf(g).length, own: JSON.stringify(g.lanes) !== g.auto, off: g.away[0].off, framed: g.framed === String(g.quad), leans: g.leans, checks: checks().map((c) => c.key) }; }), was = await seen();
+      assert.equal(was.sure, false); assert.equal(was.own, false); await again(page); assert.deepEqual(await seen(), was); await page.context().close();
     },
   };
   const only = process.argv.slice(2);
