@@ -300,6 +300,7 @@ function tighten(gelNow) {
   const each = rows.map(tightBox), L = Math.min(...each.map((k) => k[0])), R = Math.max(...each.map((k) => k[2]));
   rows.forEach((g, i) => { const own = JSON.stringify(g.lanes) !== g.auto, to = Calc.project(g.quad), T = i ? 0 : each[i][1], B = i < rows.length - 1 ? 1 : each[i][3]; moveFrame(g, [to(L, T), to(R, T), to(R, B), to(L, B)]); if (!own) g.auto = JSON.stringify(g.lanes); });
   setTone(gelNow); if (rows.length > 1) for (const k of rows) k.tone = { ...gelNow.tone };
+  for (const g of rows) if (JSON.stringify(g.lanes) === g.auto) { smallEnd(g); g.auto = JSON.stringify(g.lanes); } // what was dark below the gel is gone now
   return true;
 }
 function tightBox(g) {
@@ -534,8 +535,10 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
     const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), hit = Calc.beside(by.marks, Calc.fine(profiles[i], Calc.K.least), dna, key, most);
     if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(profiles[i], Calc.K.faintest), dna[hit.key].bright, true) });
   });
+  smallEnd(g);
   flatTops(g);
 }
+const smallEnd = (g) => { for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') l.marks = Calc.lower(l.marks, Calc.fine(profileOf(g, l), Calc.K.faintest)); };
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
   if (g.tone.dark || g.picked || g.pair || g.two || g.upside || g.kind !== 'dna' || !g.others.length || !g.lanes.some((l) => l.ladder) || JSON.stringify(g.lanes) !== g.auto) return; // what the user changed stays

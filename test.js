@@ -269,6 +269,20 @@ test('ticked DNA ladders: only those compete, unless another one fits clearly be
   const r = Calc.which([p, lane([], 4)], Object.fromEntries(Object.entries(Ladders).filter(([, q]) => q.kind === 'dna').map(([k, q]) => [k, { ...q, own: own.includes(k), only: own.includes(k) }])), Calc.CURVE.dna);
   assert.ok(r.key === 'gr50' || !r.sure);
 });
+test('Precision Plus, the small end: no clear band is passed over, and the dye front gets no size', () => {
+  const big = [[0.1, 250], [0.15, 150], [0.21, 100], [0.27, 75], [0.37, 50], [0.47, 37]], low = [[0.62, 25], [0.7, 20], [0.76, 15]], front = 0.82, as = (list) => list.map(([y, size]) => ({ y, size })), band = (y, rise = 0.4) => ({ y, rise });
+  const peaks = [...big, ...low].map(([y]) => band(y)), sizes = (marks, more = [band(front, 0.6)], on = peaks) => Calc.lower(marks, [...on, ...more].sort((p, q) => p.y - q.y)).map((m) => [m.y, m.size]);
+  assert.deepEqual(sizes(as([...big, ...low, [front, 10]])), [...big, ...low], 'the front was called 10');
+  assert.deepEqual(sizes(as([...big, [0.7, 25], [front, 20]])), [...big, ...low], 'the band of 25 was passed over');
+  assert.deepEqual(sizes(as([...big, ...low]), [band(front, 0.6), band(0.66, 0.1)]), [...big, ...low], 'a faint stripe is not a band');
+  const off = [...big.slice(0, 5), [0.55, 37], [0.62, 25]];
+  assert.deepEqual(sizes(as(off)), off, '37 itself is doubtful: nothing changes');
+  assert.deepEqual(sizes(as(big.slice(0, 5))), big.slice(0, 5), 'no 37: nothing changes');
+  const all = [...big, ...low, [front, 10]], faint = (...at) => peaks.map((p) => (at.includes(p.y) ? band(p.y, 0.1) : p));
+  assert.deepEqual(sizes(as(all), [band(front), band(0.9)], faint(0.76)), all, '15 is faint: it does not take the band of 10');
+  assert.deepEqual(sizes(as([...big, ...low]), [], faint(0.7, 0.76)), [...big, ...low], 'faint bands at the end: the lane stays as it was');
+  assert.deepEqual(sizes(as(all), [band(front, 0.6)], faint(0.76)), [...big, ...low], 'and there only the front loses its size');
+});
 test('the example protein gel: the ladder lane is a ladder with all its bands, the extracts with many bands are not', () => {
   const { base, lanes: xs } = protein, profiles = xs.map((x) => Calc.profile(base, true, Calc.borders(xs, x)));
   const [r, dna] = ['protein', 'dna'].map((kind) => Calc.which(profiles, Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === kind)), Calc.CURVE[kind]));
