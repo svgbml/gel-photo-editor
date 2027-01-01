@@ -941,3 +941,15 @@ test('a filter over the whole picture gives what adding its points one by one gi
     }
   }
 });
+
+test('two sizes that the user points out are enough for the others', () => {
+  for (const [name, { kind, sizes }] of Object.entries(Ladders)) {
+    const [mid, slope] = Calc.CURVE[kind === 'protein' ? 'protein' : 'dna'], at = (s, c, k, bend) => { const x = 0.06 + k / (1 + (s / c) ** slope); return x + bend * Math.sin(Math.PI * x); }; if (!['dna', 'protein'].includes(kind)) continue;
+    let right = 0, wrong = 0, all = 0;
+    for (const [c, k, bend] of [[mid, 0.9, 0], [mid * 1.7, 0.7, 0.01], [mid / 1.6, 1.1, -0.01]]) {
+      const real = sizes.map((size) => ({ size, y: at(size, c, k, bend) })).filter((b, i, l) => b.y < 0.97 && (!i || b.y - l[i - 1].y > 0.006)), peaks = [...real.map((b) => ({ y: b.y, rise: 0.2 })), { y: 0.03, rise: 0.1 }, { y: 0.5123, rise: 0.02 }].sort((a, b) => a.y - b.y);
+      for (let i = 0; i < real.length; i++) for (let j = i + 3; j < real.length; j++) { const hits = Calc.byTwo(peaks, sizes, [real[j], real[i]], Calc.CURVE[kind]); assert.ok([real[i], real[j]].every((b) => hits.some((h) => h.size === b.size && h.y === b.y)), 'what the user said stays'); for (const b of real) { const h = hits.find((v) => v.size === b.size); all++; if (h) { if (Math.abs(h.y - b.y) < 1e-9) right++; else wrong++; } } }
+    }
+    assert.ok(right > all * 0.99 && wrong < all * 0.002, `${name}: ${right} right and ${wrong} wrong of ${all}`);
+  }
+});
