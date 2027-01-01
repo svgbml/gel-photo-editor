@@ -1209,9 +1209,29 @@ test('a weak band that stands by itself in a DNA gel: only if it is very clear, 
 });
 test('the crop shows a whole comb: the wells count, and a lane on a well stays as it is', () => {
   const body = read('app.js').match(/^function wholeComb[\s\S]*?^}/m)[0], row = Array.from({ length: 8 }, (_, i) => 0.06 + i * 0.125), lane = (x, more) => ({ x, name: '', show: true, ladder: false, marks: [], ...more });
-  const run = (lanes, { wells = row, loaded = () => 1, ...more } = {}) => { const g = { kind: 'dna', tone: { dark: false }, lanes, ...more }; g.auto ??= JSON.stringify(g.lanes); new Function('wellsOf', 'lineOf', 'sameBands', 'Calc', 'Wells', `${body}; return wholeComb`)(() => Object.assign([...wells], { sure: true, pitch: 0.125 }), (_, l) => l, () => {}, Object.assign(Object.create(Calc), { fine: (l) => [{ rise: loaded(l) }] }), Wells)(g); return g.lanes; };
+  const run = (lanes, { wells = row, loaded = () => 1, ...more } = {}) => { const g = { kind: 'dna', tone: { dark: false }, lanes, ...more }; g.auto ??= JSON.stringify(g.lanes); new Function('wellsOf', 'lineOf', 'sameBands', 'moreLadders', 'toMiddle', 'Calc', 'Wells', `${body}; return wholeComb`)(() => Object.assign([...wells], { sure: true, pitch: 0.125 }), (_, l) => l, () => {}, () => [], () => {}, Object.assign(Object.create(Calc), { fine: (l) => [{ rise: loaded(l) }] }), Wells)(g); return g.lanes; };
   const some = row.slice(1).map((x, i) => lane(x + 0.01, i === 2 ? { ladder: true, name: 'M' } : {})), now = run(some);
   assert.equal(now.length, 8); assert.equal(now[0].x, row[0]); assert.equal(now[3], some[2], 'the ladder lane is the same one, now with the right number');
   assert.equal(run(some, { wells: row.slice(1) }), some, 'seven wells are no whole comb'); assert.equal(run(some, { auto: '' }), some, 'what the user changed stays'); assert.equal(run(some, { pair: 1 }), some);
   const off = [...some.slice(1), lane(0.99)]; assert.equal(run(off).length, 7, 'a loaded lane beside the wells: nothing changes'); assert.equal(run([...off, lane(0.5)], { loaded: (l) => (l.x > 0.95 || l.x === 0.5 ? 0.01 : 1) }).length, 8);
+});
+test('a ladder that lies higher or lower than the known one, as in a bent gel, must fit by itself', () => {
+  const at = (s, by = 0, more = 0) => 0.1 + by + (0.75 + more) / (1 + (s / 1500) ** Calc.K.h), lane = (key, by, more, rise = 30) => Ladders[key].sizes.map((s) => ({ y: at(s, by, more), rise, clear: 50 })).filter((p) => p.y > 0.03 && p.y < 0.97).sort((a, b) => a.y - b.y);
+  const marks = Ladders.neb1k.sizes.map((size) => ({ size, y: at(size) })), mine = { neb1k: Ladders.neb1k, neb100: Ladders.neb100 }, look = (p, list = mine, top = 30) => Calc.along(marks, p, list, top);
+  assert.equal(look(lane('neb1k', 0.04))?.key, 'neb1k'); assert.equal(look(lane('neb1k', -0.04))?.key, 'neb1k');
+  assert.equal(look(lane('neb1k', 0.08)), null, 'too far off'); assert.equal(look(lane('neb1k', 0, 0.2)), null, 'not the same distance for every band');
+  assert.equal(look(lane('neb1k', 0.04), { neb100: Ladders.neb100 }), null, 'another ladder than the user has: no name'); assert.equal(look(lane('neb1k', 0.04), mine, 400), null, 'far too weak');
+  assert.equal(look([0.2, 0.33, 0.41, 0.55, 0.6, 0.72].map((y) => ({ y, rise: 30 }))), null, 'a sample'); assert.equal(Calc.along(marks.slice(0, 4), lane('neb1k', 0.04), mine, 30), null, 'too few known sizes');
+});
+test('two rows agree on a ladder: a second kind of ladder in a row that was certain keeps its name', () => {
+  const body = read('app.js').match(/^function bothRows[\s\S]*?^}/m)[0], lane = (fit, key = '') => ({ ladder: true, name: 'M', key, marks: [], fit });
+  const run = (sure) => { const row = (lanes) => ({ kind: 'dna', ladder: 'neb100', others: ['neb1k'], lanes }), pair = [row([lane('neb100'), lane('neb1k', 'neb1k')]), row([lane('neb100')])];
+    new Function('ownLadders', 'laddersFor', 'certain', 'laddersOf', 'profileOf', 'setKind', 'findLadder', 'Calc', `${body}; return bothRows`)(() => ['neb100', 'neb1k'], () => Ladders, (k) => !k.others.length, () => [], (_, l) => l, () => {}, () => {}, Object.assign(Object.create(Calc), { fine: (l) => Object.assign(Array(9).fill(0), { fit: l.fit }), fit: (P, sizes) => ({ score: Ladders[P.fit].sizes === sizes ? 9 : 1 }), among: () => ['neb100', 'neb1k'] }))(pair, sure);
+    return pair; };
+  const [a, b] = run(['neb100', '']); assert.deepEqual(a.lanes.map((l) => l.key), ['', 'neb1k']); assert.deepEqual([a.ladder, b.ladder, a.others, b.others], ['neb100', 'neb100', [], []]);
+  const even = run(['', '']); assert.deepEqual(even[0].lanes.map((l) => l.key), ['', ''], 'a row that was not certain: as before');
+});
+test('a large size is missing: no sizes above the thickest band', () => {
+  const all = Ladders.neb1k.sizes.map((size, i) => ({ size, y: 0.1 + i * 0.05 })), some = all.filter((m) => m.size !== 5000), named = (marks) => Calc.allLarge(marks, Ladders.neb1k).map((m) => m.size);
+  assert.equal(Calc.allLarge(all, Ladders.neb1k), all); assert.deepEqual(named(some), [3000, 2000, 1500, 1000, 500]); assert.deepEqual(named(all.filter((m) => m.size !== 1000)).length, 9, 'a small one missing: the rest stays');
 });
