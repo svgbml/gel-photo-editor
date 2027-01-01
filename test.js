@@ -255,6 +255,16 @@ test('a 1 kb ladder is not read with the strong 3000 band as 4000 or 5000', () =
   assert.ok(read({})); // all equally strong: says nothing
   assert.ok(read({ [i3 - 1]: 0.4 }, [{ y: at[i3] - 0.02, rise: 0.6 }])); // the top of 3000 is split
 });
+test('a clear DNA band without a size: if all bands lie on a smoother curve with it, the ladder is read a band off and the user is asked', () => {
+  const at = (size) => 0.08 + 0.8 / (5 - 4 * Math.exp(-size / 6000)), sizes = Ladders.gr100p.sizes, peaks = sizes.map((s) => ({ y: at(s), rise: 0.4 })), right = sizes.map((s) => ({ y: at(s), size: s }));
+  const off = [...right.slice(1, 5).map((m, i) => ({ ...m, size: [3000, 2000, 1500, 1200][i] })), ...right.slice(6)]; // 3000 was not seen as a band of the ladder
+  assert.ok(Calc.astray(off, peaks, sizes) < Calc.K.astray);
+  for (const marks of [right, right.slice(0, -1), right.filter((m) => m.size !== 800)]) assert.ok(Calc.astray(marks, peaks, sizes) >= Calc.K.astray); // a band too few is not a band off
+  const source = read('app.js'), astray = new Function('Calc', 'certain', 'laddersFor', 'profileOf', 'sizesOf', `${source.slice(source.indexOf('function astray('), source.indexOf('const toMiddle ='))}; return astray;`)({ ...Calc, fine: () => peaks }, (g) => !g.others.length, () => Ladders, () => [], () => sizes);
+  const gel = (marks, more = {}) => { const g = { kind: 'dna', picked: false, ladder: 'gr100p', others: [], lanes: [{ ladder: true, marks }, { ladder: false, marks: [] }], ...more }; astray(g, 'neb100'); return [g.others, g.lanes[0].marks.length]; };
+  assert.deepEqual(gel(off), [['neb100'], 0]); assert.deepEqual(gel(off, { picked: true }), [[], off.length]); // what the user chose stays
+  assert.deepEqual(gel(right), [[], right.length]);
+});
 test('a second ladder beside a known one is not made of faint stripes', () => {
   const dna = Object.fromEntries(Object.entries(Ladders).filter(([, l]) => l.kind === 'dna')), y = (s) => 0.1 + 0.7 / (1 + (s / 1000) ** Calc.K.h);
   const marks = Ladders.neb100.sizes.map((size) => ({ y: y(size), size })), faint = Ladders.neb1k.sizes.map((s) => ({ y: y(s), rise: Ladders.neb1k.bright.includes(s) ? 0.12 : 0.05 }));

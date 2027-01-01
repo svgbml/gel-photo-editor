@@ -15,7 +15,7 @@ const K = {
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85], // a line over the photo: from which part it goes on between the lanes, and how even it is
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, astray: 0.6, bent: 0.005, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -1090,6 +1090,21 @@ const Calc = {
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
   ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.thousand(Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna), peaks, bright) : []; },
+  // Is a DNA ladder read a band off? Then a clear band has no size. Gives how far the bands are from one smooth curve if every clear band gets a size of the same ladder, as a part of how far they are from it now. 1: nothing to compare.
+  astray(marks, peaks, sizes) {
+    const M = marks.filter((m) => m.size > 0).sort((a, b) => a.y - b.y), now = M.map((m) => sizes.indexOf(m.size)); if (M.length < 5 || now.includes(-1)) return 1;
+    const rises = M.map((m) => peaks.filter((p) => Math.abs(p.y - m.y) < 0.012).reduce((p, q) => (Math.abs(q.y - m.y) < Math.abs(p.y - m.y) ? q : p), { y: 9, rise: 0 }).rise), usual = Calc.at(Calc.sort(rises), 0.5);
+    const free = peaks.filter((p) => p.rise >= usual / 2 && p.y > Math.max(0.04, M[0].y - 0.15) && p.y < 0.95 && M.every((m) => Math.abs(m.y - p.y) > 0.006)), Y = [...M.filter((m, i) => rises[i] >= usual / 5), ...free].map((m) => m.y).sort((a, b) => a - b);
+    if (!free.length || free.length > 3 || Y.length < 6) return 1;
+    const lists = [], skip = Math.min(3, now.at(-1) - now[0] + 2 - M.length), add = (list, left) => { if (list.length === Y.length) lists.push(list); else for (let k = list.at(-1) + 1; k < sizes.length && k <= list.at(-1) + 1 + left; k++) add([...list, k], left - (k - list.at(-1) - 1)); };
+    sizes.forEach((_, i) => add([i], skip));
+    const curves = []; for (const slope of [0.6, 0.8, 1, 1.2]) for (let mid = 60; mid < 40000; mid *= 1.3) curves.push(sizes.map((s) => 1 / (1 + (s / mid) ** slope)));
+    const off = (list, ys) => Math.sqrt(Math.min(...curves.map((u) => {
+      const n = ys.length; let mx = 0, my = 0, xy = 0, xx = 0, yy = 0; for (let i = 0; i < n; i++) { mx += u[list[i]] / n; my += ys[i] / n; }
+      for (let i = 0; i < n; i++) { const x = u[list[i]] - mx, y = ys[i] - my; xy += x * y; xx += x * x; yy += y * y; } return xy > 0 ? Math.max(0, yy - xy * xy / xx) / n : Infinity;
+    }))) / (ys.at(-1) - ys[0]);
+    const own = off(now, M.map((m) => m.y)); return own > K.bent ? Math.min(1, ...lists.map((l) => off(l, Y) / own)) : 1;
+  },
   // The largest DNA sizes lie close together, and the thick band below them can hide one. Then all of them are easily one size off. The distances between them show it: 10000 and 8000 lie close, then a gap, then 6000 and 5000. Only makes sizes larger.
   upper(marks, peaks, sizes, bright) {
     const anchor = Math.max(...bright), above = sizes.filter((s) => s > anchor), base = marks.find((m) => m.size === anchor), named = marks.filter((m) => m.size > anchor); if (anchor < 3000 || above.length < 5 || !base || !named.length) return marks;
