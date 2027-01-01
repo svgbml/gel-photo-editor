@@ -6357,10 +6357,10 @@ function onward(g) {
   const own = Calc.sort(xs.map(rise).filter((r) => r > 0)), least = Calc.K.onward * Calc.at(own, 0.5); if (own.length < Math.max(2, xs.length * 0.3)) return;
   // The edge of the gel, a tray or a white border beside it: there the empty part of the picture changes more than anywhere between the lanes that were found.
   const { w, h, grey } = base, floor = Float64Array.from({ length: w }, (_, i) => Calc.at(Float64Array.from({ length: 60 }, (_, j) => grey[Math.round((0.1 + 0.8 * j / 60) * h) * w + i]).sort(), dark ? 0.7 : 0.3)), level = Calc.smooth(floor, Math.max(1, Math.round(gap * w * 0.05)));
-  const change = (l, r) => { const part = level.subarray(Calc.clamp(Math.round(here(l) * w), 0, w - 1), Calc.clamp(Math.round(here(r) * w), 1, w)); return part.length ? Math.max(...part) - Math.min(...part) : 0; }, calm = Calc.K.calm[0] * Math.max(Calc.K.calm[1], Calc.at(Calc.sort(xs.slice(1).map((x, i) => change(xs[i], x))), 0.8));
+  const change = (l, r) => { const part = level.subarray(Calc.clamp(Math.round(here(l) * w), 0, w - 1), Calc.clamp(Math.round(here(r) * w), 1, w)); return part.length ? Math.max(...part) - Math.min(...part) : 0; }, calm = Calc.K.calm[0] * Math.max(Calc.K.calm[1], Calc.at(Calc.sort(xs.slice(1).map((x, i) => change(xs[i], x))), 0.5));
   const more = [];
   for (const way of [-1, 1]) for (let x = way < 0 ? xs[0] : xs.at(-1), miss = 0, wait = []; miss < 3;) {
-    x += way * p; if (x - p * 0.35 < a || x + p * 0.35 > b || change(...[x - way * p, x + way * p * 0.4].sort((q, r) => q - r)) > calm) break;
+    x += way * p; if (x - p * 0.35 < a || x + p * 0.35 > b || change(...[x - way * p * 1.8, x + way * p * 0.4].sort((q, r) => q - r)) > calm) break;
     const near = [-0.2, -0.1, 0, 0.1, 0.2].map((d) => x + d * p), high = near.map(rise), top = Math.max(...high);
     if (top > least) { const same = near.filter((_, i) => high[i] > top * 0.9); x = same[same.length >> 1]; more.push(...wait, x); wait = []; miss = 0; } else { wait.push(x); miss++; }
   }
