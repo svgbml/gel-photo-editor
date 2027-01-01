@@ -86,6 +86,12 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       });
       assert.equal(got, 'M,2,2,2,1,1,1,2'); await page.context().close();
     },
+    // Two different ladders and a question about one of them: after the answer both have their sizes.
+    answer: async () => {
+      const page = await open(); await page.evaluate(invent, { rows: [['neb1k', ...DNA, 'neb100']] });
+      const got = await page.evaluate(() => { const two = () => natural(gel()).filter((l) => l.ladder); change(() => { const g = gel(), ends = [natural(g)[0], natural(g).at(-1)]; for (const l of g.lanes) Object.assign(l, { ladder: ends.includes(l), key: '', marks: [] }); g.ladder = 'neb1k'; ends[1].key = 'neb100'; g.others = ['gr1k']; }); pickLadder(gel(), 'neb1k', two()[0]); return two().map((l) => [ladderOf(gel(), l), l.marks.length > 8]); });
+      assert.deepEqual(got, [['neb1k', true], ['neb100', true]]); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }

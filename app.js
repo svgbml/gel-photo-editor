@@ -1337,8 +1337,8 @@ $('findLanes').onclick = () => { let n; change(() => { n = relane(gel(), null); 
 $('laneCount').onchange = () => { const n = Math.round(Number($('laneCount').value)); if (n >= 1 && n <= 60) change(() => relane(gel(), n)); else render(); };
 $('allLanes').onclick = () => change(() => { const g = gel(); g.lanes = natural(g); for (const l of g.lanes) l.show = true; });
 $('ladder').onchange = () => pickLadder(gel(), $('ladder').value);
-function pickLadder(g, value, only = null) { // only: just this lane, when the ladders on the gel differ
-  change(() => { const key = takeOwn(g, value); if (only) { only.key = key === g.ladder ? '' : key; g.others = []; findLadder(g, only); return; } g.ladder = key; remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); });
+function pickLadder(g, value, only = null) { // only: just this lane, when the ladders on the gel differ. The question also kept the sizes of the other ladder away
+  change(() => { const key = takeOwn(g, value); if (only) { only.key = key === g.ladder ? '' : key; g.others = []; for (const l of g.lanes) if (l === only || l.ladder && l.key && !l.marks.length) findLadder(g, l); return; } g.ladder = key; remember('ladder-' + ladderKind(g), g.ladder); if (g.ladder === 'custom') keepOwn(g); g.picked = true; g.others = []; for (const l of g.lanes) l.key = ''; findLadder(g); });
   if (!only) usedAgain(g);
 }
 // The same ladder chosen on a second photo is one the lab uses, so it gets its tick under My ladders. Once is not enough: a wrong ladder there costs more names than a right one gains. Who takes the tick away keeps it away.
