@@ -274,7 +274,7 @@ function tiff({ w, h, data }) { // 16 bits, one strip
   await go('lanes'); await page.click('#findLanes'); assert.ok(await page.evaluate(() => gel().others.length === 1 && gel().lanes.every((l) => !l.marks.length)), 'finding the lanes again does not make it certain'); await go('bands');
   await page.click('#findLadder'); assert.ok(await page.evaluate(() => gel().lanes.some((l) => l.marks.length) && !gel().others.length), 'one click accepts the ladder'); await page.evaluate(() => { gel().upside = true; }); await go('lanes');
   await page.click('#turnOver'); assert.ok(await page.locator('#upside').isHidden()); assert.equal(await page.inputValue('#laneCount'), '9');
-  await go('bands'); assert.equal(await page.locator('#marks select').count(), 9);
+  await go('bands'); assert.equal(await page.locator('#marks select').count(), 7); // the example is another ladder, read as Precision Plus here, and its last band counts as the dye front
   await help.tool(page)('other'); await page.screenshot({ path: dir + 'walk-en.png' });
   await browser.close();
   assert.deepEqual(problems, []);
