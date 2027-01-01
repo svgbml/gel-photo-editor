@@ -1320,7 +1320,7 @@ const K = {
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
-  calm: [1.5, 0.02], onward: 0.5, // up to how many times the change between two lanes the empty part may change there, and from which part of the usual strongest band a lane beside the frame counts
+  noise: 16, calm: [1.5, 0.02], onward: 0.5, // more bands than this in a lane beside the frame is noise;  up to how many times the change between two lanes the empty part may change there, and from which part of the usual strongest band a lane beside the frame counts
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
@@ -6353,7 +6353,7 @@ function onward(g) {
   const across = (l, r) => [[l, 0], [r, 0], [r, 1], [l, 1]].map(([x, y]) => to(x, y)).map(([x, y]) => [Calc.clamp(x, 0, v.w), Calc.clamp(y, 0, v.h)]);
   const t = structuredClone(g); t.lanes = []; t.quad = across(a, b); setTone(t);
   const back = Calc.project(t.quad), base = baseOf(t), here = (x) => back.back(...to(x, 0.5))[0], gap = p * Math.abs(here(1) - here(0));
-  const bands = (x) => Calc.fine(Calc.profile(base, dark, [here(x - p * 0.3), here(x + p * 0.3)])).filter((q) => q.y > 0.03 && q.y < 0.97 && Calc.stands(base, dark, here(x), gap, q)), rise = (x) => Math.max(0, ...bands(x).map((q) => q.rise));
+  const bands = (x) => Calc.fine(Calc.profile(base, dark, [here(x - p * 0.3), here(x + p * 0.3)])).filter((q) => q.y > 0.03 && q.y < 0.97 && Calc.stands(base, dark, here(x), gap, q)), rise = (x) => { const b = bands(x); return b.length > Calc.K.noise ? 0 : Math.max(0, ...b.map((q) => q.rise)); };
   const own = Calc.sort(xs.map(rise).filter((r) => r > 0)), least = Calc.K.onward * Calc.at(own, 0.5); if (own.length < Math.max(2, xs.length * 0.3)) return;
   // The edge of the gel, a tray or a white border beside it: there the empty part of the picture changes more than anywhere between the lanes that were found.
   const { w, h, grey } = base, floor = Float64Array.from({ length: w }, (_, i) => Calc.at(Float64Array.from({ length: 60 }, (_, j) => grey[Math.round((0.1 + 0.8 * j / 60) * h) * w + i]).sort(), dark ? 0.7 : 0.3)), level = Calc.smooth(floor, Math.max(1, Math.round(gap * w * 0.05)));
@@ -6370,6 +6370,7 @@ function onward(g) {
   const now = Calc.project(g.quad);
   g.lanes = [...g.lanes, ...places.map((q) => ({ x: now.back(...q)[0], name: '', show: true, ladder: false, marks: [] }))].filter((l) => l.x > 0 && l.x < 1).sort((k, l) => k.x - l.x);
   g.framed = String(g.quad);
+  return true;
 }
 // A network reads the whole photo as well. If its lanes explain the photo clearly better than the lanes found so far, they count. The lanes are uncertain unless that row is clear.
 function wholePhoto(g) {
@@ -7058,12 +7059,15 @@ function render() {
 const turnedOver = new Set(); // gels that were turned over by the program: once, so that undo and the user's own choice stay
 function prepare(g) { // finds the lanes and the ladder of a new gel, and gives the message about it
   let n = findLanes(g, null, true);
-  stretch(g); widen(g); onward(g); wholePhoto(g); n = g.lanes.length || n;
+  stretch(g); widen(g);
+  const narrow = g.tone.dark ? JSON.stringify(g) : '', hold = waits, wider = onward(g); wholePhoto(g); n = g.lanes.length || n;
   if (g.leans && g.framed === String(g.quad) && !g.unsure) { // a gel that lies turned can have two frames. If they do not give the same number of lanes, the user has to check them
     const t = structuredClone(g), rest = waits, v = viewOf(g);
-    if (String(Calc.gel(v)) !== String(Calc.gel(v, 0, false, true))) { t.quad = whole(t); t.lanes = []; findGel(t, true); findLanes(t, null, true); stretch(t); widen(t); wholePhoto(t); g.unsure = t.lanes.length !== g.lanes.length; waits = rest; }
+    if (String(Calc.gel(v)) !== String(Calc.gel(v, 0, false, true))) { t.quad = whole(t); t.lanes = []; findGel(t, true); findLanes(t, null, true); stretch(t); widen(t); onward(t); wholePhoto(t); g.unsure = t.lanes.length !== g.lanes.length; waits = rest; }
   }
-  guessLadder(g, waits); g.auto = JSON.stringify(g.lanes);
+  guessLadder(g, waits);
+  if (wider && narrow && g.kind === 'protein') { Object.assign(g, JSON.parse(narrow)); wholePhoto(g); n = g.lanes.length || n; guessLadder(g, hold); } // the comb of a protein gel stops before the sides, and beside it is text or a border
+  g.auto = JSON.stringify(g.lanes);
   let over = surelyOver && !g.turn && !turnedOver.has(g.id);
   if (over) { // it stays turned only if there really is a protein ladder then
     const asItWas = JSON.stringify(g), before = n;
