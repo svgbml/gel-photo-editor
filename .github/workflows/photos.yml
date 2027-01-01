@@ -1,0 +1,36 @@
+name: Public photos
+# Two versions of the program on public gel photos from open access papers. Only on branches that start with measure; never merged.
+on:
+  push:
+    branches: ['measure*']
+permissions:
+  contents: read
+jobs:
+  photos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: |
+            img
+            img2
+            img3
+            img4
+            img5
+            img6
+          key: photos-${{ hashFiles('photos.json', 'fetch.py') }}-${{ matrix.shard }}-16
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 fetch.py ${{ matrix.shard }} 16
+      - run: npm install --no-save --no-package-lock playwright && npx playwright install --with-deps --only-shell chromium
+      - run: node run.js ${{ matrix.shard }} 16
+      - uses: actions/upload-artifact@v4
+        with: { name: 'out-${{ matrix.shard }}', path: out/, retention-days: 3 }
