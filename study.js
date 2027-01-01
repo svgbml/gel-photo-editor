@@ -23,7 +23,7 @@ function setType(g, type) {
 $('type').onchange = () => change(() => setType(gel(), $('type').value));
 
 // ---------- the size at a place ----------
-const sizeAtOf = (g, x, y) => Read.size(laddersOf(g), x, y, { points: g.bend, top: g.top ?? 0, method: g.method, from: g.fitFrom, to: g.fitTo });
+const sizeAtOf = (g, x, y) => Read.size(laddersOf(g), x, y, { points: g.bend, top: g.top ?? 0, method: g.method, from: g.fitFrom, to: g.fitTo, kind: g.type === 'native' ? '' : g.kind });
 const APART = 0.1; // from here on two ladders in one gel disagree too much
 const doubtful = (g, s) => g.type === 'native' || s.apart > APART;
 // The margin of a size, or null. A protein gel never gets less than the 10% that Bio-Rad mentions.

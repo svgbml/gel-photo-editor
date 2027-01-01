@@ -15,6 +15,7 @@ execFileSync(process.execPath, [`${__dirname}/build.js`]);
   // the way a size is calculated, and points along a curved band
   await go('bands'); await open('curveTitle'); assert.match(await text('marginNote'), /ongeveer \d+%/);
   const size = () => look(() => sizeAtOf(gel(), gel().lanes[1].x, gel().lanes[1].marks[0].y).size), near = await size(); await page.selectOption('#method', 'line'); assert.notEqual(await size(), near); await page.selectOption('#method', 'near'); assert.equal(await size(), near);
+  const [dna, kda, back, native] = await look(() => { const g = gel(), y = g.lanes[1].marks[0].y, s = () => sizeAtOf(g, g.lanes[1].x, y).size, kind = g.kind, a = s(); g.kind = 'protein'; const b = s(), type = g.type; g.type = 'native'; const c = s(); g.type = type; g.kind = kind; return [a, b, s(), c]; }); assert.notEqual(kda, dna); assert.equal(back, dna); assert.equal(native, dna, 'in a native gel the curve of SDS-PAGE does not hold'); // the kind of gel reaches the calculation
   await page.locator('#aimBend').click(); for (const [x, y] of [[0.05, 0.7], [0.3, 0.72], [0.55, 0.73], [0.95, 0.7]]) await page.mouse.click(...await at(x, y)); await page.keyboard.press('Escape'); assert.equal(await look(() => gel().bend.length), 4); assert.equal(await look(() => gel().lanes[1].marks.length), 1, 'the clicks measured nothing'); assert.match(await text('bendNote'), /4 punten/); assert.notEqual(await size(), near); await shot('study-bend.png');
   await page.click('#bendClear'); assert.equal(await size(), near);
   // uncut plasmid
