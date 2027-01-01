@@ -1074,3 +1074,6 @@ test('two sizes that the user points out are enough for the others', () => {
     assert.ok(right > all * 0.99 && wrong < all * 0.002, `${name}: ${right} right and ${wrong} wrong of ${all}`);
   }
 });
+test('every source file can be read by the browser', () => { // app.js and the other files of the page are not loaded by this test, so a leftover of a merge would go unseen
+  for (const f of require('node:fs').readdirSync(__dirname).filter((n) => n.endsWith('.js'))) assert.doesNotThrow(() => new (require('node:vm').Script)(`(function(){${require('node:fs').readFileSync(`${__dirname}/${f}`, 'utf8')}\n})`), f);
+});
