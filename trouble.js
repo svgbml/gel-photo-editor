@@ -27,12 +27,12 @@ const Trouble = {
       return { peak: peak[i], mass: sum / base.w, haze: haze / base.w, quiet: Calc.at(Calc.sort(s), 0.3), scale };
     });
   },
-  // Takes away what is no band in the peaks of each lane: a ruler beside the gel (marks at even distances, only in an outer lane that is no ladder) and with protein the dye front (low in the gel, at the same height in most lanes). across(i, p): how much of the peak goes on beside lane i; many lanes can also share a real band low in the gel, and that one stops there.
+  // Takes away what is no band in the peaks of each lane: a ruler beside the gel (marks at even distances, only in an outer lane that is no ladder) and with protein the dye front (low in the gel, at the same height in most lanes). across(i, p): how much of the peak goes on beside lane i; many lanes can also share a real band low in the gel, and that one stops there. Such a band is marked as shared, so that it does not count for how strong a band must be.
   bands(all, protein, ladder = [], across = () => 1) {
     const clear = all.map((l) => l.filter((p) => p.rise > Math.max(...l.map((q) => q.rise)) / 3)); // ripples do not count
     const ruler = (l) => l.some((p) => l.some((q) => { const d = q.y - p.y; return d > 0.05 && l.filter((a) => l.some((b) => Math.abs(b.y - a.y - d) < d * 0.12)).length >= 5; }));
     const front = (y) => protein && y > 0.7 && clear.filter((l) => l.some((p) => Math.abs(p.y - y) < 0.02)).length >= all.length * 0.5;
-    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.filter((p) => !front(p.y) || (!ladder[i] && across(i, p) < Calc.K.front))));
+    return all.map((l, i) => ((i === 0 || i === all.length - 1) && !ladder[i] && ruler(clear[i]) ? [] : l.flatMap((p) => (!front(p.y) ? [p] : !ladder[i] && across(i, p) < Calc.K.front ? [{ ...p, shared: true }] : []))));
   },
   // The names of what stands out, most telling first.
   name(m, dna = true) {
