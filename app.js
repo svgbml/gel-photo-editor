@@ -429,7 +429,7 @@ function bothRows(pair, sure = []) {
     if (certain(k) && laddersOf(k).length) return;
     const l = best[i][first.key].l; if (k.kind !== 'dna') setKind(k, 'dna');
     if (!l.ladder) Object.assign(l, { ladder: true, name: 'M' });
-    k.ladder = first.key; k.others = []; for (const m of k.lanes) m.key = ''; if (best[i][first.key].score >= Calc.K.bothOwn) { findLadder(k); crooked(k, next.key); } k.auto = JSON.stringify(k.lanes); // a row that fits badly by itself gets the name, but no sizes: they could be a band off
+    k.ladder = first.key; k.others = []; for (const m of k.lanes) m.key = ''; if (best[i][first.key].score >= Calc.K.bothOwn) findLadder(k); k.auto = JSON.stringify(k.lanes); // a row that fits badly by itself gets the name, but no sizes: they could be a band off
   });
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
@@ -451,7 +451,7 @@ function splitRows(g) {
     if (a.ladder === b.ladder) { // the same in both: then judge them together
       const which = (of) => Calc.which(of.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => lineOf(k, l))), laddersFor('dna'), Calc.CURVE.dna), r = which(pair), each = pair.map((k) => which([k]));
       if (each.some((q) => q.speck && !firm('dna', q))) for (const k of pair) { k.others = k.others.length ? k.others : [r.next]; for (const l of k.lanes) l.marks = []; } // it does not fit one of the two, so the other may be chance
-      else if (r.key === a.ladder && !r.others.length && firm('dna', r)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); crooked(k, r.next); }
+      else if (r.key === a.ladder && !r.others.length && firm('dna', r)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
     } else if (certain(a) || certain(b)) { // one of the two may well be wrong: the user chooses
       [a.others, b.others] = [[...new Set([...a.others, b.ladder])], [...new Set([...b.others, a.ladder])]];
       for (const k of pair) for (const l of k.lanes) l.marks = [];
@@ -552,12 +552,6 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
   smallEnd(g);
   flatTops(g);
   toMiddle(g);
-  crooked(g, r.next);
-}
-// A certain DNA ladder whose sizes do not lie on one smooth curve is read wrongly, or it is another ladder: then the user says which one it is.
-function crooked(g, next) {
-  if (g.kind !== 'dna' || g.picked || !certain(g) || !g.lanes.some((l) => l.ladder && Calc.kink(l.marks) > Calc.K.kink)) return;
-  g.others = [next ?? Object.keys(laddersFor('dna')).find((k) => k !== g.ladder)]; for (const l of g.lanes) if (l.ladder) l.marks = [];
 }
 const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) Calc.amid(lineOf(g, l), l.marks.map((m) => m.y)).forEach((y, i) => { l.marks[i] = { ...l.marks[i], y }; }); };
 const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
