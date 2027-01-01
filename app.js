@@ -537,6 +537,13 @@ function lookAgain(g) {
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
 }
+// The program asks which ladder it is, and the user ticked these two: then the one that the lane looks like most goes first, also if it was not offered yet. The question and the other answers stay.
+function likelyFirst(g) {
+  const all = [g.ladder, ...g.others], own = ownLadders('dna'), lanes = g.lanes.filter((l) => l.ladder);
+  if (g.kind !== 'dna' || g.tone.dark || g.picked || g.two || g.upside || !g.others.length || !lanes.length || lanes.some((l) => l.key || l.marks.length) || !Order.keys.every((k) => own.includes(k))) return;
+  const key = Order.first(lanes.map((l) => profileOf(g, l)));
+  if (key !== g.ladder) { g.others = all.filter((k) => k !== key); g.ladder = key; }
+}
 function findLadder(g, only = null) {
   for (const l of g.lanes) if (l.ladder && (!only || l === only)) l.marks = Calc.ladder(Calc.fine(profileOf(g, l)), sizesOf(g, l), Ladders[ladderOf(g, l)]?.bright ?? [], Calc.CURVE[g.kind]);
   flatTops(g, only);
