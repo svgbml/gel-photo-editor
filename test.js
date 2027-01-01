@@ -891,6 +891,10 @@ test('a file about one of the gels is named after that gel', () => {
   const fileName = new Function('S', 'photos', 'safeName', 'nameOf', `${source}; return fileName;`)(S, new Map(S.gels.map((g) => [g.id, {}])), (s) => s, (g) => 'AB'[g.id - 1]);
   assert.equal(fileName('figuur', 'png'), 'Eerste +1 figuur.png'); assert.equal(fileName('maten', 'csv', S.gels[1]), 'B blot maten.csv'); S.gels.pop(); assert.equal(fileName('maten', 'csv', S.gels[0]), 'Eerste maten.csv');
 });
+test('measurements that share a cell get the decimal sign of the language', () => {
+  const meanRows = new Function('t', 'num', 'show', 'gel', `${read('study.js').match(/function meanRows\([^\n]*/)[0]}; return meanRows;`)((k) => k, (v) => String(v).replace('.', ','), String, () => null), [, row] = meanRows([{ name: 'WT', list: [{ n: 'A1' }, { n: 'A2' }], each: [618.9, null], mean: 618.9, sd: null, gels: 1 }], true);
+  assert.equal(row[1], 'A1: 618,9; A2: –'); assert.equal(row[2], 618.9, 'a number of its own stays a number');
+});
 test('Word and PowerPoint files hold the texts, with special characters made safe', () => {
   const read = (b) => new TextDecoder().decode(b);
   const word = read(Office.docx([{ heading: 'A & B' }, { text: '*lacZ* <1>\nx' }, { rows: [['a', 'b'], ['1', '2']] }]));
