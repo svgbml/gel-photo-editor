@@ -687,6 +687,14 @@ test('how weak a band may be: in a protein gel weaker than in DNA when the lanes
   close(Calc.weakest(1, 0.05, false), 0.1, 1e-9); // DNA: clearly above the usual peak
   close(Calc.weakest(1, 0.05, true), 0.05, 1e-9); // protein: the usual peak is a band itself
 });
+test('a weak band in a gel with few bands counts if it stands by itself, a line over the gel and a ripple do not', () => {
+  const w = 500, h = 1000, xs = [0.1, 0.3, 0.5, 0.7, 0.9], grey = Float32Array.from({ length: w * h }, (_, i) => 0.2 + (Math.floor(i / w) * 7919 % 13) * 0.00003), put = (y, x0, x1, high) => { for (let j = y - 25; j <= y + 25; j++) for (let i = Math.round(x0 * w); i < x1 * w; i++) grey[j * w + i] += high * Math.exp(-(((j - y) / 6) ** 2)); };
+  for (const x of xs) put(300, x - 0.07, x + 0.07, 0.5); put(600, 0.43, 0.57, 0.035); put(800, 0, 1, 0.035); put(318, 0.43, 0.57, 0.035);
+  const base = { w, h, grey }, list = Calc.fine(Calc.profile(base, false, [0.4, 0.6])), strong = Math.max(...list.map((p) => p.rise)), near = (l, y) => l.some((p) => Math.abs(p.y - y) < 0.006), have = list.filter((p) => p.rise > Math.min(strong * 0.12, Calc.weakest(strong, strong, false)));
+  assert.ok(near(have, 0.3) && near(list, 0.6) && near(list, 0.8) && !near(have, 0.6) && !near(have, 0.8), 'the usual peak is a band here, and the weak ones fall under twice that');
+  const more = Calc.lone(base, false, xs, 0.5, 0.2, strong, list, have); assert.ok(near(more, 0.6)); assert.ok(!near(more, 0.8), 'goes on between the lanes'); assert.ok(!near(more, 0.3) && !near(more, 0.318), 'not one it already had, and no shoulder of it');
+  assert.equal(Calc.lone(base, false, xs, 0.5, 0.2, strong, list.map((p) => ({ ...p, clear: 5 })), have).length, 0, 'not far enough above the noise');
+});
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
   const w = 300, h = 1000, grey = new Float32Array(w * h).fill(0.8), x = 0.5, gap = 0.2, put = (y, high, from = 120, to = 180) => { for (let j = y - 40; j <= y + 40; j++) for (let i = from; i < to; i++) grey[j * w + i] -= high * Math.exp(-(((j - y) / 7) ** 2)); };
   put(300, 0.4); put(314, 0.15); put(600, 0.4); put(614, 0.15, 120, 140); // the second one only at the left: a stain

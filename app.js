@@ -628,6 +628,7 @@ function bandsIn(g, l, weak = false) {
   if (weak && g.kind === 'dna' && !l.ladder && !all.get(l.x).length && (l === g.lanes[0] || l === g.lanes.at(-1))) return besideRuler(g, l, gap, strong);
   const one = all.get(l.x).filter((p) => (p.rise > strong * 0.12 ? Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p) : weak && p.rise > Calc.weakest(strong, usual, g.kind === 'protein') && Calc.stands(baseOf(g), g.tone.dark, l.x, gap, p, true)));
   const found = Calc.whole(lineOf(g, l), one);
+  if (weak && !l.ladder) found.push(...Calc.lone(baseOf(g), g.tone.dark, xs, l.x, gap, strong, all.get(l.x), one));
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
   const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => p.y > row || p.rise > strong / 2).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
   const places = Calc.amid(lineOf(g, l), bands.map((p) => p.y));
