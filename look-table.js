@@ -93,6 +93,17 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     const text = await look(() => projectText()), was = await state(); await page.setInputFiles('#files', { name: 'x.gelproject', mimeType: 'application/json', buffer: Buffer.from(text) }); await page.waitForTimeout(800); assert.deepEqual(await state(), was, 'the project keeps the rows'); assert.equal(await look(() => units().length), 1);
     await go('photo'); await page.locator('#photoAsk button', { hasText: 'één' }).click(); assert.equal((await state()).length, 1, 'and one gel again'); await go('gel'); await go('photo'); assert.equal((await state()).length, 1, 'and it stays so'); await page.click('#undo'); assert.equal((await state()).length, 2); await page.context().close();
   };
+  // a ruler over the outer half of the last lane: its marks are no bands, a band in the other half still is
+  const ruled = async () => {
+    const page = await open({ viewport: { width: 1360, height: 860 } }), make = (band) => page.evaluate(async (band) => {
+      const w = 900, h = 1000, data = new Uint8Array(w * h * 3), grey = new Float32Array(w * h).fill(40), box = (x, y, high, a, half) => { for (let j = -18; j <= 18; j++) for (let i = -half - 8; i <= half + 8; i++) if (x + i >= 0 && x + i < w) grey[(y + j) * w + x + i] += a / (1 + Math.exp((Math.abs(j) - high) / 1.2)) / (1 + Math.exp((Math.abs(i) - half) / 1.5)); };
+      for (let k = 0; k < 7; k++) box(90 + 110 * k, 400 + 30 * (k % 4), 5, 120, 36); if (band) box(860, 620, 5, 40, 48); for (let y = 95; y < 960; y += 53) box(892, y, 2, 180, 20);
+      grey.forEach((v, i) => data.fill(Calc.clamp(v, 0, 255), i * 3, i * 3 + 3)); const g = await addPhoto('liniaal.tif', { w, h, channels: 3, data, bits: 8, float: false }, null); S.gels = [g]; now = g.id; past = []; future = [];
+      g.quad = [[0, 0], [w, 0], [w, h], [0, h]]; g.lanes = Array.from({ length: 8 }, (_, k) => ({ x: (90 + 110 * k) / w, name: '', show: true, ladder: false, marks: [] }));
+      return [peaksOf(g).get(g.lanes[7].x).length, ...bandsIn(g, g.lanes[7], true).map((b) => Math.round(b.y * 100))];
+    }, band);
+    assert.deepEqual(await make(true), [0, 62], 'the band beside the ruler'); assert.deepEqual(await make(false), [0], 'only the ruler'); await page.context().close();
+  };
   // a tall gel with two kinds of ladder: it fits in the window, the numbers are those of the figure, and a ruler beside the last lane is not a band
   const tall = async () => {
     const page = await open({ viewport: { width: 1360, height: 860 } }), look = (f, a) => page.evaluate(f, a), go = help.go(page);
@@ -154,7 +165,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     });
     const n = got[0][1]; assert.ok(n > 0); assert.deepEqual(got, [[0, n, true], [1, n, false], [1, n, false], [1, n, false], [1, 'x']]); await page.context().close();
   };
-  const parts = { sizes, finder, lab, again, crop, rows, tall, paper }, only = process.argv.slice(2);
+  const parts = { sizes, finder, lab, again, crop, rows, tall, ruled, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });
