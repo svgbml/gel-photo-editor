@@ -75,6 +75,17 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       await page.evaluate(() => $('undo').onclick()); assert.deepEqual(await titles(), ['nieuw'], 'the work is back'); assert.ok(await page.evaluate(() => photos.has(gel().id) && natural(gel()).length > 3));
       await page.setInputFiles('#files', [photo, file]); await page.waitForFunction(() => S.gels.length === 2); await ready(); assert.deepEqual(await titles(), ['eerder', '']); await page.context().close();
     },
+    // A strong band high in a grainy DNA gel: the ripples in the other lanes may not make it a row of wells.
+    high: async () => {
+      const page = await open(['neb1k']); const got = await page.evaluate(async () => {
+        const w = 1100, h = 860, rnd = Example.random(7), lanes = [[], [5500, 1500], [5500, 620], [3400, 800], [5500], [2200], [1700], [5500, 900]], X = (k) => 110 + 126 * k, Y = (s) => h * (0.12 + 0.72 / (1 + (s / Calc.CURVE.dna[0]) ** Calc.CURVE.dna[1])), grey = new Float32Array(w * h);
+        for (let i = 0; i < grey.length; i++) grey[i] = 0.13 + 0.05 * (i % w) / w + 0.03 * i / w / h + (rnd() + rnd() - 1) * 0.014;
+        lanes.forEach((l, k) => { for (let y = 42; y < 62; y++) for (let x = X(k) - 45; x < X(k) + 45; x++) grey[y * w + x] -= 0.04; for (const s of k ? l : Ladders.neb1k.sizes) for (let y = Math.round(Y(s)) - 25; y < Y(s) + 25; y++) for (let x = X(k) - 60; x < X(k) + 60; x++) grey[y * w + x] += 0.8 * (k ? 0.5 : Ladders.neb1k.bright.includes(s) ? 0.62 : 0.3) * Math.exp(-(((y - Y(s)) / 6.5) ** 2)) / (1 + Math.exp((Math.abs(x - X(k)) - 45) / 1.6)); });
+        const g = await addPhoto('hoog.tif', { w, h, channels: 1, data: Uint16Array.from(grey, (v) => Calc.clamp(v, 0, 1) * 49000), bits: 16, float: false }, null); S.gels = [g]; now = g.id; home = false; findGel(g); ready(g); go('gel');
+        return natural(g).map((l) => (l.ladder ? 'M' : foundIn(g, l).length)).join();
+      });
+      assert.equal(got, 'M,2,2,2,1,1,1,2'); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }
