@@ -217,12 +217,13 @@ function chooseLane(g, i, band = null) {
 // The chosen lane, the ticks beside the bands and the scale. The names are not drawn again, so that typing goes on.
 function markLane() {
   for (const s of strips) {
-    const mine = s.g.id === now, { px, h, nameH } = s, line = (x1, x2, y, c) => svg('line', { x1: x1.toFixed(1), x2: x2.toFixed(1), y1: y.toFixed(1), y2: y.toFixed(1), class: c }), kids = [], picked = mine && bandPick !== null ? s.feet[lanePick]?.bands?.find((b) => Math.abs(b.y - bandPick) < 0.002) : null;
+    const mine = s.g.id === now, { px, h, nameH } = s, line = (x1, x2, y, c) => svg('line', { x1: x1.toFixed(1), x2: x2.toFixed(1), y1: y.toFixed(1), y2: y.toFixed(1), class: c }), kids = [], own = mine ? s.lanes[lanePick] : null, picked = mine && bandPick !== null ? s.feet[lanePick]?.bands?.find((b) => Math.abs(b.y - bandPick) < 0.002) : null;
     s.names.forEach((e, i) => e.classList.toggle('now', mine && i === lanePick)); s.nums.forEach((e, i) => { e.classList.toggle('now', mine && i === lanePick); e.setAttribute('aria-pressed', mine && i === lanePick); });
     s.feet.forEach((f, i) => { const { a, w } = s.at[i]; for (const b of f.bands ?? []) { const c = `tick${f.odd?.bands.some((o) => o.y === b.y) ? ' odd' : ''}`; kids.push(line(a + w * 0.01, a + w * 0.08, b.y * h, c), line(a + w * 0.92, a + w * 0.99, b.y * h, c)); } });
+    if (own?.ladder && bandPick !== null) { const { a, w } = s.at[lanePick], y = bandPick * h; kids.push(line(a + w * 0.01, a + w * 0.12, y, 'tick'), line(a + w * 0.88, a + w * 0.99, y, 'tick')); } // the band of the ladder that was clicked
     if (picked) kids.push(line(0, s.at[lanePick].a, picked.y * h, 'reach'));
     kids.push(svg('rect', { x: 0, y: 0, width: px, height: h, class: 'hit' })); s.svg.replaceChildren(...kids);
-    const sized = laddersOf(s.g), own = mine ? s.lanes[lanePick] : null, ladder = sized.includes(own) ? own : natural(s.g).find((l) => sized.includes(l)), labels = []; let last = -99;
+    const sized = laddersOf(s.g), ladder = sized.includes(own) ? own : natural(s.g).find((l) => sized.includes(l)), labels = []; let last = -99;
     if (ladder) for (const m of [...ladder.marks].filter((k) => k.size).sort((a, b) => a.y - b.y)) { const y = m.y * h; if (y - last < 14 || picked && Math.abs(y - picked.y * h) < 16) continue; last = y; labels.push([y, show(s.g, m.size)]); }
     s.unit.textContent = ladder ? `${ladderSets(s.g).length > 1 ? `${numberOf(s.g, ladder)}, ` : ''}${s.g.unit}` : ''; // the scale of the chosen ladder, else of the first
     const text = ([y, words], bold) => { const e = el('span', { className: 'scale' }, words); e.style.top = `${nameH + y - 8}px`; if (bold) e.style.fontWeight = 700; return e; };
@@ -245,7 +246,8 @@ function clickStrip(r, e) {
   if (i < 0) return;
   if (adding && s.g.id === now && i === lanePick) { adding = false; addSeen(s.g, s.lanes[i], y / s.h); return; }
   const near = (s.feet[i].bands ?? []).filter((k) => Math.abs(k.y * s.h - y) < 9).sort((p, q) => Math.abs(p.y * s.h - y) - Math.abs(q.y * s.h - y))[0];
-  chooseLane(s.g, i, near?.y ?? null);
+  const l = s.lanes[i], known = l.ladder ? [...l.marks, ...Calc.fine(profileOf(s.g, l))].filter((k) => Math.abs(k.y * s.h - y) < 9).sort((p, q) => Math.abs(p.y * s.h - y) - Math.abs(q.y * s.h - y))[0] : null;
+  chooseLane(s.g, i, (near ?? known)?.y ?? null);
 }
 
 // ---------- the bands of a lane, corrected by hand ----------
@@ -299,12 +301,40 @@ function bandPart(g, l) {
   out.push(adding ? el('p', { role: 'status' }, t('addBandNow')) : link(t('addBand'), () => { adding = true; lanePanel(g); }));
   return out;
 }
+// The user says which size a band of the ladder is. Once two bands have one, the program fills in the others; after that only this band changes.
+// keyBands: the sizes that must be among the two before the program dares to fill in the rest. Measured on real gels: with other bands of a 100 bp or 1 kb ladder too many sizes end up one band off.
+const brightOf = (g, l) => Ladders[ladderOf(g, l)]?.bright ?? [], keyBands = (bright) => (bright.over ? [bright.over, 1000] : bright.main ? [bright.main] : []);
+const enough = (marks, bright) => marks.length > 1 && keyBands(bright).every((v) => marks.some((m) => m.size === v));
+function sizeBand(g, l, y, size) {
+  const same = (m) => Math.abs(m.y - y) < 0.004, had = l.marks.filter((m) => m.size), rest = had.filter((m) => !same(m) && m.size !== size), bright = brightOf(g, l), keys = keyBands(bright), before = (a, b) => a.y - b.y;
+  if (size && rest.some((m) => (m.size > size) !== (m.y < y))) { say('sizeOrder'); lanePanel(g); return; }
+  const all = [...rest, ...(size ? [{ y, size }] : [])].sort(before); let more = [];
+  if (size && had.length < 3 && !enough(had, bright) && enough(all, bright)) {
+    const first = all.find((m) => m.size === keys[0]) ?? all[0], two = [first, all.find((m) => m.size === keys[1]) ?? all.findLast((m) => m !== first)];
+    more = Calc.byTwo(Calc.fine(profileOf(g, l), Calc.K.faintest), sizesOf(g, l), two.map((m) => ({ y: m.y, size: m.size })), Calc.CURVE[g.kind]).filter((h) => !(bright.over && h.size > 1000) && all.every((m) => m.size !== h.size && Math.abs(m.y - h.y) > 0.002 && (m.size > h.size) === (m.y < h.y))); // above 1000 the bands of a 100 bp ladder are too often one off
+  }
+  if (message?.[0] === 'sizeOrder') say();
+  change(() => { l.marks = [...all, ...more].sort(before); });
+}
+function sizePart(g, l) {
+  const sizes = sizesOf(g, l), known = l.marks.filter((m) => m.size); if (sizes.length < 2 || g.others.length) return [];
+  const bright = brightOf(g, l), keys = keyBands(bright), unit = (v) => `${show(g, v)} ${g.unit}`, first = keys[0] ?? (g.kind === 'protein' ? sizes[0] : bright.length === 1 ? bright[0] : 0), next = keys.find((v) => !known.some((m) => m.size === v)), top = bright.over && sizes.some((v) => v > 1000 && !known.some((m) => m.size === v)), out = [];
+  if (bandPick !== null) {
+    const s = el('select', { id: 'bandIs' }, el('option', { value: '' }, t('noSize')), ...sizes.map((v) => el('option', { value: v }, unit(v)))); s.value = known.find((m) => Math.abs(m.y - bandPick) < 0.004)?.size ?? ''; s.onchange = () => sizeBand(g, l, bandPick, Number(s.value));
+    out.push(el('label', { className: 'sideField' }, el('span', {}, t('bandIs')), s));
+  }
+  if (!known.length) out.push(el('p', { role: 'status' }, `${t('sizeFirst')}${first ? ` ${t(g.kind === 'protein' ? 'sizeHigh' : 'sizeBright', { size: unit(first) })}` : ''}`));
+  else if (!enough(known, bright)) out.push(el('p', { role: 'status' }, next ? t('sizeNext', { size: unit(next) }) : t(keys.length || g.kind === 'protein' ? 'sizeLast' : 'sizeSecond')));
+  else if (bandPick === null) out.push(el('p', { className: 'dim' }, `${t('sizeClick')}${top ? ` ${t('sizeTop', { size: unit(1000) })}` : ''}`));
+  return out;
+}
 function ladderPart(g, l, of) {
   const out = [], ask = of('ladder'), which = of('which'), own = g.lanes.some((k) => k.ladder && k.key), pickIt = (value) => pickLadder(g, value, own ? l : null);
   const s = el('select', {}, ...ladderKinds(g).map(([v, text]) => el('option', { value: v }, text))); s.value = ladderValue(g, ladderOf(g, l)); s.setAttribute('aria-label', t('ladderPick')); s.onchange = () => pickIt(s.value);
   if (which?.done) out.push(toldBox(t('noSizes'), which), el('h3', {}, t('ladderPick')), s);
   else if (which) out.push(askBox(g.upside && !laddersOf(g).length ? t('upside') : t(g.others.length ? 'ladderWhich' : 'noSizes'), ...[...new Set([ladderOf(g, l), ...g.others])].filter((k) => g.others.length && Ladders[k]?.kind === ladderKind(g)).map((k) => link(Ladders[k].name, () => pickIt(k), '')), ...(g.upside ? [link(t('turnOver'), () => $('turnOver').onclick(), '')] : []), ...(g.others.length ? [] : [link(t('noSizesYes'), () => confirmed(which), '')])), el('h3', {}, t('ladderPick')), s, ...(!['dna', 'protein'].includes(ladderKind(g)) || recall('my-ladders', []).some((k) => Ladders[k]?.kind === ladderKind(g)) ? [] : [link(t('labLadders'), () => openTool('bands', 'myLadders'))]));
   else out.push(s);
+  out.push(...sizePart(g, l));
   const sets = ladderSets(g), names = sets.map((k) => (sets.length > 1 ? `${k.mark} ${k.name}` : k.name)).join(', '); // the answer holds for all ladders
   if (ask) out.push(ask.done ? toldBox(t('chk_ladder', { gel: t('chk_gel', { letter: letterOf(g) }), name: names }) + '.', ask) : askBox(t('ladderAsk', { name: names }), link(t('ladderRight'), () => confirmed(ask), 'act')));
   out.push(link(t('ladderMore'), () => openTool('bands')));

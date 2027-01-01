@@ -955,6 +955,24 @@ const Calc = {
     return profiles.map((_, i) => parts.some((r) => !!r.marks[i]));
   },
   ladder: (peaks, sizes, bright = [], curve = undefined) => { const r = Calc.fit(peaks, sizes, Object.assign([...bright], bright, { known: true }), curve); return r.hits.length >= 3 && r.score > 0 ? Calc.finish(r, sizes, peaks, bright, curve === Calc.CURVE.dna) : []; },
+  // The user said which size two bands are: the curve goes exactly through those, and only its bend is looked for. Every other size gets the peak that lies close to its place, or nothing.
+  byTwo(peaks, sizes, two, [middle, slope, usualRun = K.k] = [0, K.h]) {
+    const [p, q] = [...two].sort((a, b) => a.y - b.y), mid = middle || Math.sqrt(sizes[0] * sizes.at(-1)), strong = Calc.at(Calc.sort(peaks.map((k) => k.rise)), 0.6) || 1; let best = { score: -Infinity, hits: [p, q] };
+    if (!(p.size > q.size) || q.y - p.y < 0.004) return [];
+    for (let c = mid / 3; c < mid * 3; c *= 1.04) {
+      const u = (s) => 1 / (1 + (s / c) ** slope), k = (q.y - p.y) / (u(q.size) - u(p.size)), top = p.y - k * u(p.size); if (k < K.kmin / 2 || k > K.kmax * 1.5) continue;
+      const place = sizes.map((s) => top + k * u(s)), hits = []; let score = -K.pc / 2 * Math.log(c / mid) ** 2 - K.pk / 2 * Math.log(k / usualRun) ** 2, from = -1;
+      sizes.forEach((size, i) => {
+        const own = [p, q].find((a) => a.size === size); if (own) { hits.push(own); from = own.y; return; }
+        const gap = Math.min(i ? place[i] - place[i - 1] : 1, i < sizes.length - 1 ? place[i + 1] - place[i] : 1), allow = Calc.clamp(gap * 0.35, 0.003, 0.02), next = [p, q].find((a) => a.size < size)?.y ?? 1;
+        const near = peaks.filter((k) => Math.abs(k.y - place[i]) <= allow && k.y > from + 0.002 && k.y < next - 0.002).sort((a, b) => Math.abs(a.y - place[i]) - Math.abs(b.y - place[i]))[0];
+        if (!near) { if (place[i] > 0 && place[i] < 1) score -= K.faint; return; }
+        score += (K.faint + (1 - K.faint) * Math.min(1, near.rise / strong)) * (1 - K.off * (Math.abs(near.y - place[i]) / allow) ** 2); hits.push({ y: near.y, size }); from = near.y;
+      });
+      if (score > best.score) best = { score, hits };
+    }
+    return best.hits;
+  },
   // Size at a height: a straight line between the logarithms of the two nearest ladder bands. Outside the ladder only a limit.
   sizeAt(marks, y) {
     const m = marks.filter((k) => k.size > 0).sort((a, b) => a.y - b.y);
