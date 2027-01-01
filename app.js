@@ -588,6 +588,17 @@ const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && 
 const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
   for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') { const P = Calc.fine(profileOf(g, l), Calc.K.faintest), top = (y) => P.filter((p) => Math.abs(p.y - y) < 0.015).reduce((p, q) => (p && p.rise >= q.rise ? p : q), null)?.y ?? y; const own = l.marks; l.marks = Calc.lower(again ? own.map((m) => ({ ...m, y: top(m.y) })) : own, P).map((m) => (m.size > 37 ? own.find((k) => k.size === m.size) : m)); } // above 37 nothing moves: there two bands can lie within one reach of top()
 };
+// Still open which ladder it is, often because of one the lab does not have. If the user ticked several, only those compete: a fair fit that leads clearly then counts.
+function amongMine(g) {
+  const mine = Object.fromEntries(Object.entries(laddersFor('dna')).filter(([, l]) => l.own).map(([k, l]) => [k, { ...l, only: false }]));
+  if (!g.others.length || g.upside || g.two || g.picked || g.tone.dark || g.kind !== 'dna' || Object.keys(mine).length < 2 || JSON.stringify(g.lanes) !== g.auto || rowsOfGel(g).length > 1) return; // what the user changed stays; with two rows one row can contradict the other
+  const lanes = g.lanes.map((l) => profileOf(g, l)), q = Calc.which(lanes, mine, Calc.CURVE.dna, true);
+  if (!q.key || q.others.length || q.speck || q.score < Calc.K.mine || q.ahead < 2 || g.lanes.some((l, i) => l.ladder && !q.marks[i])) return; // a ladder lane that does not fit in: the question stays
+  const any = laddersFor('dna'); if (Calc.which(lanes, any, Calc.CURVE.dna, true).score > q.score + Calc.K.own || Calc.which(lanes.map((p) => p.slice().reverse()), any, Calc.CURVE.dna, true).score > q.score) return; // one that is not ticked fits far better, or the gel lies upside down
+  g.ladder = q.key; g.others = [];
+  g.lanes.forEach((l, i) => Object.assign(l, q.marks[i] ? { ladder: true, key: q.keys[i] === q.key ? '' : q.keys[i], name: 'M', marks: q.marks[i] } : {}));
+  flatTops(g); toMiddle(g); g.auto = JSON.stringify(g.lanes);
+}
 // The name was still open in the frame before the crop. In the cropped frame the ladder can fit well: then it counts, if it is the same ladder as was suggested and leads the next one clearly.
 function lookAgain(g) {
   if (g.tone.dark || g.picked || g.pair || g.two || g.upside || g.kind !== 'dna' || !g.others.length || !g.lanes.some((l) => l.ladder) || JSON.stringify(g.lanes) !== g.auto) return; // what the user changed stays
@@ -651,6 +662,13 @@ function besideRuler(g, l, gap, strong) {
   const bands = Calc.whole(profile, all.filter((p) => p.y > row && p.y < 0.92 && p.clear >= 20 && p.rise > least && Calc.stands(baseOf(g), g.tone.dark, (half[0] + half[1]) / 2, gap * 0.45, p, true))), places = Calc.amid(profile, bands.map((p) => p.y));
   return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
 }
+// Between the lanes, over the whole width: what is there at one height runs on past the lanes.
+const betweenLanes = (g, gap) => kept(`between ${toneKey(g.tone)} ${flatKey(g, PREVIEW)} ${g.lanes.map((l) => l.x)}`, () => { const xs = natural(g).map((l) => l.x), at = xs.slice(1).map((x, i) => (x + xs[i]) / 2); for (let x = xs[0] - gap / 2; x > 0.02; x -= gap) at.unshift(x); for (let x = xs.at(-1) + gap / 2; x < 0.98; x += gap) at.push(x); return at.map((x) => ({ x, P: Calc.fine(Calc.profile(baseOf(g), g.tone.dark, [Math.max(0, x - gap * 0.08), Math.min(1, x + gap * 0.08)]), 0) })); });
+function alongEdge(g, l, gap, p) { // a line low in the gel that goes on from side to side is the edge of the gel, not a band
+  if (g.kind !== 'dna' || p.y <= 0.8 || g.lanes.length < 3) return false;
+  const all = betweenLanes(g, gap), follow = (list) => { let y = p.y, n = 0; for (const { P } of list) { const q = P.filter((k) => Math.abs(k.y - y) < 0.008 && k.rise > 0.35 * p.rise).sort((a, b) => b.rise - a.rise)[0]; if (q) { y = q.y; n++; } } return n; };
+  return follow(all.filter((k) => k.x < l.x).reverse()) + follow(all.filter((k) => k.x >= l.x)) >= all.length * 0.9;
+}
 // weak: also bands under 12% of the strongest one elsewhere, down to 4%, if they rise clearly above the usual peak in this gel (protein: down to 5% in any case). For measuring; the remarks do without them. In a protein gel also the weaker one of two bands that touch.
 function bandsIn(g, l, weak = false) {
   const all = peaksOf(g), rises = (list) => list.filter((p) => !p.shared).map((p) => p.rise), usual = (weak && Calc.at(Calc.sort(rises([...all.values()].flat())), 0.5)) || 0, most = Math.max(0, ...g.lanes.filter((k) => k !== l).flatMap((k) => rises(all.get(k.x))));
@@ -662,7 +680,7 @@ function bandsIn(g, l, weak = false) {
   const found = Calc.whole(lineOf(g, l), [...one, ...extra].sort((p, q) => p.y - q.y)).filter((p) => !Calc.grainy(p, g.kind === 'protein')); // only now: ripples on the flat top of an overexposed band hold its two edges together
   if (weak && g.kind === 'protein') found.push(...Calc.twins(baseOf(g), g.tone.dark, l.x, gap, Calc.borders(g.lanes.map((k) => k.x), l.x), one).filter((p) => p.rise > strong * 0.05));
   if (weak && !l.ladder && g.kind === 'dna') found.push(...Calc.broad(baseOf(g), g.tone.dark, xs, l.x, gap, lineOf(g, l), strong, found));
-  const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => (p.y > row || p.rise > strong / 2) && (l.ladder || !Calc.drawn(baseOf(g), g.tone.dark, xs, l.x, p.y))).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
+  const w = g.kind === 'dna' ? wellsOf(g) : {}, row = w.sure && w.top > 0 && w.top <= Wells.HIGH ? w.top + 0.02 : 0, bands = found.filter((p) => (p.y > row || p.rise > strong / 2) && (l.ladder || !Calc.drawn(baseOf(g), g.tone.dark, xs, l.x, p.y)) && !alongEdge(g, l, gap, p)).sort((a, b) => a.y - b.y); // the edges of a well look like weak bands
   const places = Calc.amid(lineOf(g, l), bands.map((p) => p.y));
   return bands.map((p, i) => ({ ...p, y: places[i], size: sizeAtOf(g, l.x, places[i]) }));
 }
@@ -1389,7 +1407,7 @@ $('myLadders').onchange = (e) => {
   const at = e.target.value;
   if (!e.target.checked) remember('ladders-chosen', { ...recall('ladders-chosen', {}), [at]: false });
   remember('my-ladders', [...$('myLadders').querySelectorAll('input:checked')].map((c) => c.value));
-  change(() => { const g = gel(); if (!g.picked && JSON.stringify(g.lanes) === g.auto) { guessLadder(g); g.auto = JSON.stringify(g.lanes); } }); // what the user changed stays
+  change(() => { const g = gel(); if (!g.picked && JSON.stringify(g.lanes) === g.auto) { guessLadder(g); g.auto = JSON.stringify(g.lanes); amongMine(g); } }); // what the user changed stays
   $('myLadders').querySelector(`[value="${at}"]`).focus();
 };
 $('custom').onchange = () => { const g = gel(); change(() => { g.custom = $('custom').value; keepOwn(g); findLadder(g); }); };
