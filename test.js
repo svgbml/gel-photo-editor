@@ -1207,3 +1207,11 @@ test('a weak band that stands by itself in a DNA gel: only if it is very clear, 
   const kinder = Object.assign(Object.create(Calc), { lone: () => weak }), seen = (kind, wells) => { const g = { kind, tone: { dark: false }, lanes: xs.map((x) => ({ x, ladder: false })) }; return new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'alongEdge', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, () => new Float32Array(h), () => wells, () => 0, () => false, kinder, Wells)(g, g.lanes[1], true).map((b) => b.y); };
   assert.deepEqual(seen('dna', { sure: true, top: 0.1 }), [0.5]); assert.deepEqual(seen('dna', {}), [0.15, 0.5], 'without a sure row of wells the height says nothing'); assert.deepEqual(seen('protein', {}), [0.15, 0.5, 0.7]);
 });
+test('the crop shows a whole comb: the wells count, and a lane on a well stays as it is', () => {
+  const body = read('app.js').match(/^function wholeComb[\s\S]*?^}/m)[0], row = Array.from({ length: 8 }, (_, i) => 0.06 + i * 0.125), lane = (x, more) => ({ x, name: '', show: true, ladder: false, marks: [], ...more });
+  const run = (lanes, { wells = row, loaded = () => 1, ...more } = {}) => { const g = { kind: 'dna', tone: { dark: false }, lanes, ...more }; g.auto ??= JSON.stringify(g.lanes); new Function('wellsOf', 'lineOf', 'sameBands', 'Calc', 'Wells', `${body}; return wholeComb`)(() => Object.assign([...wells], { sure: true, pitch: 0.125 }), (_, l) => l, () => {}, Object.assign(Object.create(Calc), { fine: (l) => [{ rise: loaded(l) }] }), Wells)(g); return g.lanes; };
+  const some = row.slice(1).map((x, i) => lane(x + 0.01, i === 2 ? { ladder: true, name: 'M' } : {})), now = run(some);
+  assert.equal(now.length, 8); assert.equal(now[0].x, row[0]); assert.equal(now[3], some[2], 'the ladder lane is the same one, now with the right number');
+  assert.equal(run(some, { wells: row.slice(1) }), some, 'seven wells are no whole comb'); assert.equal(run(some, { auto: '' }), some, 'what the user changed stays'); assert.equal(run(some, { pair: 1 }), some);
+  const off = [...some.slice(1), lane(0.99)]; assert.equal(run(off).length, 7, 'a loaded lane beside the wells: nothing changes'); assert.equal(run([...off, lane(0.5)], { loaded: (l) => (l.x > 0.95 || l.x === 0.5 ? 0.01 : 1) }).length, 8);
+});

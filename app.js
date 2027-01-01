@@ -616,6 +616,14 @@ function lookAgain(g) {
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
 }
+// The crop can show the row of wells better than the first frame did. If it then has as many wells as a usual comb and the lanes do not, the wells count. A lane on a well stays as it is.
+function wholeComb(g) {
+  const w = wellsOf(g), row = w.sure ? w.filter((x) => x > 0 && x < 1) : [], usual = (list) => Wells.COMBS.includes(list.length);
+  if (g.tone.dark || g.kind !== 'dna' || g.picked || g.pair || g.two || g.upside || !usual(row) || usual(g.lanes) || JSON.stringify(g.lanes) !== g.auto) return;
+  const near = (x, l) => Math.abs(l.x - x) < w.pitch * 0.3, high = g.lanes.map((l) => Math.max(0, ...Calc.fine(lineOf(g, l)).map((p) => p.rise))), top = Calc.K.loud * Math.max(...high);
+  if (g.lanes.some((l, i) => (l.ladder || high[i] > top) && !row.some((x) => near(x, l)))) return;
+  g.lanes = row.map((x) => g.lanes.find((l) => near(x, l)) ?? { x, name: '', show: true, ladder: false, marks: [] }); sameBands(g); g.auto = JSON.stringify(g.lanes);
+}
 // No ladder found, and the user ticked these two: a lane that looks like one of them very much is marked after all, without sizes. The user says which ladder it is, or that it is none.
 function maybeLadder(g) {
   const own = ownLadders('dna'); if (g.kind !== 'dna' || g.tone.dark || g.picked || g.two || g.upside || g.lanes.some((l) => l.ladder) || !Order.keys.every((k) => own.includes(k))) return;

@@ -47,7 +47,7 @@ function settle(g) {
   if (rows.some((k) => !k.lanes.length || k.two || (k.unsure && !k.seen.includes(`lanes ${k.lanes.length}`)))) return;
   if (rows.some((k) => k.loose)) return;
   const loose = rows.map((k) => k.quad);
-  if (tighten(g)) { rows.forEach((k, i) => { k.loose = loose[i]; k.tightened = k.quad; k.mine = false; }); if (rows.length < 2) lookAgain(g); }
+  if (tighten(g)) { rows.forEach((k, i) => { k.loose = loose[i]; k.tightened = k.quad; k.mine = false; }); if (rows.length < 2) { lookAgain(g); wholeComb(g); } }
   rows.forEach(amongMine);
 }
 function crops(g) { // the button for it, also when the user has changed the crop
@@ -82,7 +82,7 @@ const sameLadder = (a, b) => {
 };
 function ready(g) { // gives the message about it, or null if there was nothing to do
   if (!g || g.done || g.lanes.length) return null;
-  const said = prepare(g); settle(g); g.done = true;
+  const said = prepare(g); settle(g); g.done = true; if (said[1]?.n) said[1].n = g.lanes.length;
   const both = g.two && !g.picked && !g.chosen ? twoLadders(g) : 0;
   if (g.two && (!g.tone.dark || both || wellsOf(g).clear) && !g.picked) { // a clear second row; one click makes it one row again
     const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g), seen = Wells.both(wellsOf(g), () => Calc.wellRows(baseOf(g), g.tone.dark), g.tone.dark);
