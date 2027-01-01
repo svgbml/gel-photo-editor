@@ -92,6 +92,12 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       const got = await page.evaluate(() => { const two = () => natural(gel()).filter((l) => l.ladder); change(() => { const g = gel(), ends = [natural(g)[0], natural(g).at(-1)]; for (const l of g.lanes) Object.assign(l, { ladder: ends.includes(l), key: '', marks: [] }); g.ladder = 'neb1k'; ends[1].key = 'neb100'; g.others = ['gr1k']; }); pickLadder(gel(), 'neb1k', two()[0]); return two().map((l) => [ladderOf(gel(), l), l.marks.length > 8]); });
       assert.deepEqual(got, [['neb1k', true], ['neb100', true]]); await page.context().close();
     },
+    // A list of sample names from a spreadsheet: with a ladder between the samples, no name moves to the next lane.
+    paste: async () => {
+      const page = await open(); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] });
+      const names = (list) => page.evaluate((text) => { change(() => { const g = gel(); natural(g).forEach((l, i) => { Object.assign(l, { ladder: i === 0 || i === 3, name: '', role: '' }); }); }); change(() => {}); pasteNames({ clipboardData: { getData: () => text }, preventDefault() {} }, gel(), natural(gel()), 0); return natural(gel()).map((l) => l.name); }, list.join('\n'));
+      assert.deepEqual(await names(['a', 'b', 'c', 'd', 'e']), ['', 'a', 'b', '', 'c', 'd', 'e']); assert.deepEqual(await names(['M', 'a', 'b', 'M', 'c', 'd', 'e']), ['M', 'a', 'b', 'M', 'c', 'd', 'e']); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }

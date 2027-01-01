@@ -962,11 +962,12 @@ function remarksPanel(g) {
 }
 // A figure can only be saved once everything the program found has been checked. The project can always be saved.
 function allowSave() { const no = leftChecks().length > 0; for (const id of ['savePng', 'saveTiff', 'saveSvg', 'savePdf', 'saveDocx', 'savePptx', 'savePptxSteps', 'saveXlsx', 'saveEln', 'copy', 'saveEach', 'saveAll']) { $(id).disabled = no; $(id).title = no ? t('goNext') : ''; } }
-function pasteNames(e, g, lanes, i) { // a list, one name per lane
+function pasteNames(e, g, lanes, i) { // a list, one name per lane. A list with just as many names as there are samples is a list of samples, and then a ladder in between gets none
   const list = (e.clipboardData?.getData('text') ?? '').replace(/\r/g, '').replace(/\n+$/, '').split(/[\n\t]/);
   if (list.length < 2) return;
   e.preventDefault();
-  change(() => list.forEach((s, k) => { if (lanes[i + k]) lanes[i + k].name = s.trim(); }));
+  const rest = lanes.slice(i), samples = rest.filter((l) => !l.ladder), to = list.length === samples.length ? samples : rest;
+  change(() => list.forEach((s, k) => { if (to[k]) to[k].name = s.trim(); }));
 }
 function bandsPanel(g) {
   curvePanel(g); sizingPanel(g); assayPanels(g); $('formsBox').hidden = !g.lanes.some((l) => formsOf(g, l).length);
