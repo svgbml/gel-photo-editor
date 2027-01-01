@@ -14,7 +14,7 @@ const K = {
   grain: 4, // from how many times the noise of its lane a peak in a DNA gel is more than grain
   broad: [0.2, 0.95, 0.1, 0.12, 0.2], // a thick band: where it may lie, from which part of the strongest band, how thick at most, and up to which part it may go on between the lanes
   drawn: [0.7, 0.85, 0.7], // a line over the photo: from which part it goes on between the lanes, how even it is around the lane, and how much alike in all lanes
-  twins: [5, 0.75, 0.06, 0.06], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, and how weak a band may be against the strongest
+  twins: [5, 0.75, 0.06, 0.06, 1.5, 0.45], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, how weak a band may be against the strongest, and the limits for wide and like: bands at even distances come back by chance
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
   upside: 1.5, firm: { dna: 4.5, protein: 3 }, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
@@ -427,7 +427,7 @@ const Calc = {
     const win = part ?? first, near = found.filter((r) => Math.abs(r.p / win[1].p - 1) < 0.05).sort((a, b) => b.v - a.v);
     return { pitch: Calc.at(Calc.sort(near.slice(0, 5).map((r) => r.p)), 0.5), sure: near[0].v / 2, votes: win[0], row: near[0].row };
   },
-  // The same ladder twice in one lane, the second time lower: then the gel has two rows, also where no wells are visible. peaks: the bands of a lane from top to bottom, { y, rise }. Returns { n, part, at }: how many bands come back at the same distance, which part of all bands that is, and a height between the two rows.
+  // The same ladder twice in one lane, the second time lower: then the gel has two rows, also where no wells are visible. peaks: the bands of a lane from top to bottom, { y, rise }. Returns { n, part, at, wide, like }: how many bands come back at the same distance, which part of all bands that is, a height between the two rows, how wide the space there is against the widest in a row, and how much the strength of the same band differs.
   again(peaks) {
     let best = { n: 0, part: 0, at: 0 };
     for (let c = 4; c <= peaks.length - 4; c++) {
@@ -437,7 +437,7 @@ const Calc = {
         const d = l.y - u.y; if (d < 0.25 || d > 0.7) continue;
         const pairs = []; let j = 0;
         for (const p of up) { while (j < low.length && low[j].y < p.y + d - 0.006) j++; if (j < low.length && low[j].y <= p.y + d + 0.006) pairs.push([p, low[j++]]); }
-        const part = 2 * pairs.length / peaks.length; if (pairs.length + part > best.n + best.part) best = { n: pairs.length, part, at: up.at(-1).y + space * 0.6 };
+        const part = 2 * pairs.length / peaks.length; if (pairs.length + part > best.n + best.part) best = { n: pairs.length, part, at: up.at(-1).y + space * 0.6, wide: space / Math.max(...[up, low].flatMap((q) => q.slice(1).map((p, i) => p.y - q[i].y))), like: pairs.reduce((t, [p, q]) => t + Math.abs(Math.log(p.rise / q.rise)), 0) / pairs.length };
       }
     }
     return best;

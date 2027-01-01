@@ -377,7 +377,7 @@ const ladderKinds = (g) => [...Object.entries(Ladders).filter(([, l]) => l.kind 
 const profileOf = (g, l) => Calc.profile(baseOf(g), g.tone.dark, Calc.borders(g.lanes.map((k) => k.x), l.x));
 const wellsKey = (g) => `wells ${g.tone.dark} ${flatKey(g, 0)}`, wellsOf = (g) => kept(wellsKey(g), () => Wells.find(viewOf(g), g.quad, g.tone.dark));
 const twoLadders = (g) => { // a ladder that stands twice in the same lane: two rows, also if no wells are visible. Where the second starts, or 0
-  const [n, part, , weak] = Calc.K.twins, at = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)), top = Math.max(0, ...all.map((p) => p.rise)); return Calc.again(all.filter((p) => p.rise > top * weak)); }).filter((q) => q.n >= n && q.part >= part).map((q) => q.at);
+  const [n, part, , weak, wide, like] = Calc.K.twins, at = g.lanes.map((l) => { const all = Calc.fine(lineOf(g, l)), top = Math.max(0, ...all.map((p) => p.rise)); return Calc.again(all.filter((p) => p.rise > top * weak)); }).filter((q) => q.n >= n && q.part >= part && q.wide >= wide && q.like <= like).map((q) => q.at);
   return at.length ? Calc.at(Calc.sort(at), 0.5) : 0;
 };
 const secondRow = (g) => { const w = wellsOf(g), bands = () => Calc.wellRows(baseOf(g), g.tone.dark); return w.sure && !g.tone.dark ? Wells.second(w, bands) : bands(); }; // where it starts, or 0. With dark bands the wells are less clear to the finder

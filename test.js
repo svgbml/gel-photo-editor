@@ -1152,3 +1152,11 @@ test('overexposed: in a 16-bit photo only if the light really was cut off', () =
   const shot = (top) => { const p = pic(light(top)); return Sources.exposure(p.data, false, p.ends, (p.hi - p.lo) / p.top); };
   assert.equal(shot(65535).full, 0); assert.ok(shot(4095).full > 0.15); assert.equal(Sources.bestExposure([shot(4095), shot(65535)], 0.0005), 1);
 });
+test('the same ladder twice in one lane: two rows, but not for evenly spaced bands', () => {
+  const [n, part, , , wide, like] = Calc.K.twins, two = (list) => { const q = Calc.again(list.map(([y, rise]) => ({ y, rise }))); return q.n >= n && q.part >= part && q.wide >= wide && q.like <= like ? q.at : 0; };
+  const ladder = [[0.1, 0.3], [0.12, 0.2], [0.145, 0.5], [0.18, 0.2], [0.23, 0.3], [0.3, 0.25]], low = ladder.map(([y, r]) => [y + 0.5, r * 0.8]);
+  const at = two([...ladder, ...low]); assert.ok(at > 0.3 && at < 0.6, `${at}`);
+  assert.ok(two([...ladder, ...low.slice(1)]) > 0, 'one band may be missing');
+  assert.equal(two(ladder), 0); assert.equal(two(Array.from({ length: 14 }, (_, i) => [0.1 + i * 0.06, 0.3])), 0, 'a ruler or an even ladder');
+  assert.equal(two([...ladder, ...low.map(([y, r], i) => [y, i % 2 ? r * 4 : r / 4])]), 0, 'other strengths');
+});
