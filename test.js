@@ -871,6 +871,9 @@ test('an enlarged area is as much larger in width as in height, and the factor s
   const f = Figure.build([small({ notes: [{ kind: 'zoom', x: 0.4, y: 0.4, x2: 0.6, y2: 0.5, text: '' }] })], plainOpt, wide), z = f.svg.match(/class="zoom" x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)" viewBox="\S+ \S+ (\S+) (\S+)"/).slice(1).map(Number);
   assert.ok(Math.abs(z[0] / z[2] - z[1] / z[3]) < 1e-3 * z[0] / z[2] + 1e-3); assert.equal(f.info[0].big.length, 1); assert.match(f.svg, new RegExp(`>${f.info[0].big[0].toFixed(1).replace(/\.0$/, '')}×<`));
 });
+test('a sign that XML forbids is left out of the drawing, or no picture could be made of it', () => {
+  const f = Figure.build([small({ title: 'a\u000bb\u0002 <c>\uffff' })], plainOpt, wide); assert.match(f.svg, />ab &lt;c&gt;</); assert.doesNotMatch(f.svg, /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/);
+});
 test('Word and PowerPoint files hold the texts, with special characters made safe', () => {
   const read = (b) => new TextDecoder().decode(b);
   const word = read(Office.docx([{ heading: 'A & B' }, { text: '*lacZ* <1>\nx' }, { rows: [['a', 'b'], ['1', '2']] }]));
