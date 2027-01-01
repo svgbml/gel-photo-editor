@@ -501,10 +501,7 @@ function guessLadder(g, other = null, half = false) { // other: lanes that were 
     if (q.key !== r.key || q.others.length) g.others = [...new Set([q.key, ...q.others, r.next])].filter((k) => k && k !== r.key).slice(0, 3);
   }
   if (!g.picked && !g.others.length && !firm(r.kind, r)) g.others = [r.next]; // a poor fit: that can be a sample, or a ladder that lies upside down
-  if (r.kind === 'protein' && !g.picked) { // the ladder of the lab itself: another one is never certain, and one that was ticked is not asked about because of ladders the lab does not have
-    const own = ownLadders('protein'), ticked = recall('my-ladders', []).some((k) => Ladders[k]?.kind === 'protein');
-    if (!own.includes(r.key)) g.others = [...new Set([own[0], ...g.others])].slice(0, 3); else if (ticked && firm('protein', r)) g.others = g.others.filter((k) => own.includes(k));
-  }
+  if (r.kind === 'protein' && !g.picked && !ownLadders('protein').includes(r.key)) g.others = [...new Set([ownLadders('protein')[0], ...g.others])].slice(0, 3); // a ladder the lab does not use is never certain
   if (r.kind === 'dna' && g.tone.dark && kinds.length > 1 && !g.others.length && !(wins && ownLadders('dna').includes(r.key))) g.others = [r.next]; // dark bands: a sample on a protein gel can fit a DNA ladder well, so the user confirms it
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
