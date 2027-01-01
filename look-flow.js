@@ -44,6 +44,15 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       await page.evaluate(invent, { rows: [['neb1k', ...DNA]] }); await page.evaluate(() => { go('bands'); $('unit').value = 'kb'; $('unit').onchange(); now = S.gels[0].id; render(); options('copyTo', S.gels.map((g) => [String(g.id), '']), ''); $('copyTo').value = String(S.gels[1].id); $('copyDo').onclick(); });
       const [a, b] = await wants(); assert.deepEqual(b, a, 'what was copied to a gel in kb'); await page.context().close();
     },
+    // Sizes typed as the program writes them, with a sign for thousands.
+    thousands: async () => {
+      const page = await open(); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] });
+      const own = await page.evaluate(() => { const g = gel(), natural_ = natural(g); change(() => { g.expect = '1.500 / 620'; natural_[3].expect = '3,400; 800'; g.targets = 'toxA; 1.500\nx 0,62 kb'; }); return [wantsOf(g, natural_[1]), wantsOf(g, natural_[3]), targetsOf(g).map((x) => x.size)]; });
+      assert.deepEqual(own, [[1500, 620], [3400, 800], [1500, 620]]);
+      await page.evaluate(() => go('bands')); await set(page, 'ladder', 'custom'); await set(page, 'custom', '10.000 8.000 6.000 5.000 4.000 3.000 2.000 1.500 1.000 500');
+      assert.deepEqual(await page.evaluate(() => sizesOf(gel())), [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1000, 500]); const size = await page.evaluate(() => foundIn(gel(), natural(gel())[1])[0].size?.size ?? 0); assert.ok(Math.abs(size / 1500 - 1) < 0.05, `1500 bp is read as ${size}`);
+      assert.deepEqual(await page.evaluate(() => [expectedIn({ kind: 'protein', unit: 'kDa' }, '12,125 / 55'), expectedIn({ kind: 'dna', unit: 'kb' }, '1.500'), Bench.targets('a 12.125', false)[0].size]), [[12.125, 55], [1500], 12.125], 'in kDa and kb it is a decimal sign'); await page.context().close();
+    },
   };
   const only = process.argv.slice(2);
   for (const [name, part] of Object.entries(parts)) if (!only.length || only.includes(name)) { await part(); console.log('fine:', name); }

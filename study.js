@@ -123,7 +123,7 @@ function percentAdvice(g, want) {
 // Expected sizes that this gel can't tell apart: closer than 1.5% of its height, or than the room that "found" allows.
 function closeWants(g) {
   const out = new Set();
-  for (const l of [null, ...g.lanes.filter((k) => k.show)]) { const w = [...new Set(l ? wantsOf(g, l) : sizeList(g.expect).map((x) => x * (g.unit === 'kb' ? 1000 : 1)))].sort((a, b) => b - a); for (let i = 1; i < w.length; i++) { const a = placeOf(g, w[i - 1]), b = placeOf(g, w[i]); if (Math.log(w[i - 1] / w[i]) < 0.15 || (a !== null && b !== null && Math.abs(a - b) < 0.015)) out.add(`${show(g, w[i - 1])} / ${show(g, w[i])}`); } }
+  for (const l of [null, ...g.lanes.filter((k) => k.show)]) { const w = [...new Set(l ? wantsOf(g, l) : expectedIn(g, g.expect))].sort((a, b) => b - a); for (let i = 1; i < w.length; i++) { const a = placeOf(g, w[i - 1]), b = placeOf(g, w[i]); if (Math.log(w[i - 1] / w[i]) < 0.15 || (a !== null && b !== null && Math.abs(a - b) < 0.015)) out.add(`${show(g, w[i - 1])} / ${show(g, w[i])}`); } }
   return [...out];
 }
 
@@ -157,8 +157,8 @@ function treeSvg() {
 }
 // A drawn gel beside the real one, at the height where each size should be.
 function virtualLanes(g) {
-  const typed = $('virtualText').value.trim(), k = g.unit === 'kb' ? 1000 : 1;
-  return typed ? typed.split('\n').filter((s) => s.trim()).map((s, i) => { const m = s.match(/^(.*?):(.*)$/); return { name: m ? m[1].trim() : String(i + 1), sizes: sizeList(m ? m[2] : s).map((v) => v * k) }; }) : resultLanes(g).map((l) => ({ name: plainOf(g, l), sizes: wantsOf(g, l) }));
+  const typed = $('virtualText').value.trim();
+  return typed ? typed.split('\n').filter((s) => s.trim()).map((s, i) => { const m = s.match(/^(.*?):(.*)$/); return { name: m ? m[1].trim() : String(i + 1), sizes: expectedIn(g, m ? m[2] : s) }; }) : resultLanes(g).map((l) => ({ name: plainOf(g, l), sizes: wantsOf(g, l) }));
 }
 function virtualSvg(g) {
   const lanes = virtualLanes(g);

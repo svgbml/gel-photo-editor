@@ -6,7 +6,7 @@ const laneChoice = (g, lanes = natural(g)) => lanes.map((l) => [g.lanes.indexOf(
 
 // ---------- saved tests ----------
 const assays = () => { const list = recall('assays', []); return Array.isArray(list) ? list.filter((a) => typeof a?.name === 'string' && typeof a.text === 'string' && ['dna', 'protein'].includes(a.kind)).slice(0, 100) : []; };
-const targetsOf = (g) => Bench.targets(g.targets);
+const targetsOf = (g) => Bench.targets(g.targets, g.kind === 'dna');
 // The name of the expected band that this size belongs to.
 function targetName(g, bands, b) { const list = targetsOf(g).filter((k) => k.name); if (!list.length || !b.size || b.size.limit) return ''; const inside = bands.filter((k) => k.size && !k.size.limit), hit = Bench.match(inside.map((k) => k.size.size), list.map((k) => k.size)).findIndex((i) => inside[i] === b); return hit < 0 ? '' : list[hit].name; }
 function missingNames(g, l, bands) { const list = targetsOf(g).filter((k) => k.name && wantsOf(g, l).some((w) => Math.abs(w - k.size) < 1e-6)); if (!list.length) return []; const m = Bench.match(bands.filter((k) => k.size && !k.size.limit).map((k) => k.size.size), list.map((k) => k.size)); return list.filter((_, i) => m[i] < 0).map((k) => k.name); }
@@ -16,12 +16,12 @@ function assayPanel(g) {
   options('assayPick', [['', t('assayNew')], ...list.map((a) => [a.name, `${a.name} (${Bench.targets(a.text).length})`])], assayAt);
   $('assayForget').disabled = !assayAt; assaySays();
 }
-const assaySays = () => { const list = Bench.targets($('assayText').value); $('assaySay').textContent = list.length ? list.map((k) => (k.name ? k.name + ' ' : '') + `${num(k.size, 1)} ${baseUnit(gel())}`).join(', ') : ''; $('assayUse').disabled = !list.length; };
+const assaySays = () => { const list = Bench.targets($('assayText').value, gel().kind === 'dna'); $('assaySay').textContent = list.length ? list.map((k) => (k.name ? k.name + ' ' : '') + `${num(k.size, 1)} ${baseUnit(gel())}`).join(', ') : ''; $('assayUse').disabled = !list.length; };
 $('assayPick').onchange = () => { assayAt = $('assayPick').value; const a = assays().find((k) => k.kind === gel().kind && k.name === assayAt); $('assayName').value = a?.name ?? ''; $('assayText').value = a?.text ?? ''; assayPanel(gel()); };
 $('assayText').oninput = assaySays;
 $('assayKeep').onclick = () => { const name = $('assayName').value.trim(), text = $('assayText').value.trim(), { kind } = gel(); if (!name || !Bench.targets(text).length) return say('assayNeeds'); remember('assays', [{ name, text, kind }, ...assays().filter((a) => a.kind !== kind || a.name !== name)]); assayAt = name; assayPanel(gel()); say('assayKept', { name }); };
 $('assayForget').onclick = () => { remember('assays', assays().filter((a) => a.kind !== gel().kind || a.name !== assayAt)); assayAt = ''; $('assayName').value = $('assayText').value = ''; assayPanel(gel()); };
-$('assayUse').onclick = () => { const g = gel(), text = $('assayText').value.trim(), list = Bench.targets(text); if (!list.length) return; change(() => { g.targets = text; g.expect = [...new Set(list.map((k) => k.size))].map((s) => typedSize(g, s)).join(' / '); }); say('assayUsed', { n: list.length }); };
+$('assayUse').onclick = () => { const g = gel(), text = $('assayText').value.trim(), list = Bench.targets(text, g.kind === 'dna'); if (!list.length) return; change(() => { g.targets = text; g.expect = [...new Set(list.map((k) => k.size))].map((s) => typedSize(g, s)).join(' / '); }); say('assayUsed', { n: list.length }); };
 const typedSize = (g, s) => (g.kind === 'protein' ? num(s, 1) : num(g.unit === 'kb' ? s / 1000 : s, 3)).replace(lang === 'nl' ? /\./g : /,/g, '');
 
 // ---------- a series over the lanes ----------
