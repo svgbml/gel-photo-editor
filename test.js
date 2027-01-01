@@ -721,7 +721,7 @@ test('an overexposed band gets one mark, in a DNA gel as well', () => {
   const grey = Float32Array.from({ length: w * h }, (_, i) => { const x = (i % w + 0.5) / w, y = Math.floor(i / w), off = Math.min(...xs.map((v) => Math.abs(x - v))); return 0.1 + (off < 0.07 ? 0.85 / (1 + Math.exp((Math.abs(y - 270) - 16) / 1.5)) + 0.3 * Math.exp(-(((y - 420) / 6) ** 2)) : 0); });
   const base = { w, h, grey }, g = { kind: 'dna', tone: { dark: false }, lanes: xs.map((x) => ({ x, ladder: false })) }, line = (_, l) => Calc.profile(base, false, Calc.borders(xs, l.x)), all = new Map(xs.map((x) => [x, Calc.fine(line(g, { x }), 0).filter((p) => p.y > 0.06 && p.y < 0.96)]));
   for (const list of all.values()) { const [a, b] = list; list.splice(0, 2, a, ...[1, 2, 3].map((k) => ({ ...a, y: a.y + (b.y - a.y) * k / 4, rise: 0.02, clear: 1 })), b); } // ripples between the two edges
-  const bandsIn = new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, line, () => ({}), () => 0, Calc, Wells);
+  const bandsIn = new Function('peaksOf', 'natural', 'baseOf', 'lineOf', 'wellsOf', 'sizeAtOf', 'alongEdge', 'Calc', 'Wells', `${body}; return bandsIn`)(() => Object.assign(all, { low: 0 }), (k) => k.lanes, () => base, line, () => ({}), () => 0, () => false, Calc, Wells);
   for (const l of g.lanes) { const y = bandsIn(g, l, true).map((b) => b.y); assert.equal(y.length, 2, y.join()); close(y[0], 0.451, 0.003); close(y[1], 0.701, 0.003); }
 });
 test('two protein bands that touch: the weaker one is a shoulder of the stronger one', () => {
