@@ -460,7 +460,7 @@ function bothRows(pair, sure = []) {
     if (certain(k) && laddersOf(k).length) return;
     const l = best[i][first.key].l; if (k.kind !== 'dna') setKind(k, 'dna');
     if (!l.ladder) Object.assign(l, { ladder: true, name: 'M' });
-    k.ladder = first.key; k.others = []; for (const m of k.lanes) m.key = ''; if (best[i][first.key].score >= Calc.K.bothOwn) findLadder(k); k.auto = JSON.stringify(k.lanes); // a row that fits badly by itself gets the name, but no sizes: they could be a band off
+    k.ladder = first.key; k.others = []; for (const m of k.lanes) if (!sure[i] || m.key === first.key) m.key = ''; /* a second kind of ladder in a row that was certain keeps its name */ if (best[i][first.key].score >= Calc.K.bothOwn) findLadder(k); for (const m of k.lanes) if (m.key) m.marks = Calc.allLarge(m.marks, of[m.key]); k.auto = JSON.stringify(k.lanes); // a row that fits badly by itself gets the name, but no sizes: they could be a band off
   });
 }
 // Two rows of wells: the same photo twice, each with the frame around one row and its own lanes, ladder and sizes.
@@ -505,6 +505,21 @@ const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter((
 // An outer lane often has a ruler in it. This is the half away from it.
 const clearHalf = (g, l) => { const [a, b] = Calc.borders(g.lanes.map((k) => k.x), l.x), mid = (a + b) / 2; return l.x <= Math.min(...g.lanes.map((k) => k.x)) ? [mid, b] : [a, mid]; }; // by place: the user can change the order
 const lineOf = (g, l) => (l.ruled ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : profileOf(g, l)); // ruled: the ladder was only found on that half, so its marks stay with it
+// The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between. Dark bands are mostly a protein gel. Gives the lanes that became a ladder.
+function moreLadders(g) {
+  const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4); if (g.kind !== 'dna' || g.tone.dark || g.picked || !certain(g) || !known.length) return [];
+  const profiles = g.lanes.map((l) => profileOf(g, l)), dna = laddersFor('dna'), own = ownLadders('dna'), mine = Object.fromEntries(own.map((k) => [k, dna[k]])), most = Math.max(0, ...profiles.flatMap((p) => Calc.fine(p, Calc.K.least)).map((p) => p.rise));
+  return g.lanes.filter((l, i) => {
+    if (l.ladder) return false;
+    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), look = (p) => Calc.beside(by.marks, Calc.fine(p, Calc.K.least), dna, ladderOf(g, by), most), lean = (p) => Calc.along(by.marks, Calc.fine(p, Calc.K.least), mine, most);
+    const away = i === 0 || i === g.lanes.length - 1 ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : null; // a ruler in an outer lane
+    let seen = profiles[i], hit = look(seen); if (!hit && away) { hit = look(away); if (hit && !own.includes(hit.key)) hit = null; if (hit) seen = away; }
+    const near = !!hit; hit ??= lean(seen); if (!hit && away) { hit = lean(away); if (hit) seen = away; }
+    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(seen, Calc.K.faintest), dna[hit.key].bright, true) }, seen === away ? { ruled: true } : {});
+    if (hit && !near) l.marks = Calc.allLarge(l.marks, dna[hit.key]);
+    return !!hit;
+  });
+}
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null, half = false) { readLadder(g, other, half); sameBands(g); }
 function readLadder(g, other, half) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
@@ -574,14 +589,7 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
   const strict = r.kind === 'dna' && g.tone.dark && !g.picked && certain(g); // dark bands: a name from the clearest lane may not take along a lane that fits badly itself
   r.marks.forEach((m, i) => { if (m && (!strict || r.own[i] >= Math.min(Calc.K.firm.dna, Math.max(...r.own)))) Object.assign(g.lanes[i], { ladder: true, key: r.keys[i] === r.key ? '' : r.keys[i], name: 'M', marks: certain(g) ? m : [] }); });
   if (near) g.lanes.forEach((l, i) => { if (near[i] && !l.ladder) Object.assign(l, { ladder: true, name: 'M', marks: certain(g) ? Calc.ladder(Calc.fine(profiles[i]), sizesOf(g, l), Ladders[g.ladder]?.bright ?? [], Calc.CURVE[g.kind]) : [] }); });
-  // The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between. Dark bands are mostly a protein gel.
-  const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4), dna = laddersFor('dna'), most = Math.max(0, ...profiles.flatMap((p) => Calc.fine(p, Calc.K.least)).map((p) => p.rise));
-  if (r.kind === 'dna' && !g.tone.dark && !g.picked && certain(g) && known.length) g.lanes.forEach((l, i) => {
-    if (l.ladder) return;
-    const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), key = ladderOf(g, by), look = (p) => Calc.beside(by.marks, Calc.fine(p, Calc.K.least), dna, key, most);
-    let seen = profiles[i], hit = look(seen); if (!hit && outer(i)) { seen = away(i); hit = look(seen); if (hit && !ownLadders('dna').includes(hit.key)) hit = null; } // a ruler in an outer lane
-    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(seen, Calc.K.faintest), dna[hit.key].bright, true) }, seen === profiles[i] ? {} : { ruled: true });
-  });
+  moreLadders(g);
   smallEnd(g);
   flatTops(g);
   toMiddle(g);
@@ -615,6 +623,14 @@ function lookAgain(g) {
   guessLadder(g);
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
+}
+// The crop can show the row of wells better than the first frame did. If it then has as many wells as a usual comb and the lanes do not, the wells count. A lane on a well stays as it is.
+function wholeComb(g) {
+  const w = wellsOf(g), row = w.sure ? w.filter((x) => x > 0 && x < 1) : [], usual = (list) => Wells.COMBS.includes(list.length);
+  if (g.tone.dark || g.kind !== 'dna' || g.picked || g.pair || g.two || g.upside || !usual(row) || usual(g.lanes) || JSON.stringify(g.lanes) !== g.auto) return;
+  const near = (x, l) => Math.abs(l.x - x) < w.pitch * 0.3, high = g.lanes.map((l) => Math.max(0, ...Calc.fine(lineOf(g, l)).map((p) => p.rise))), top = Calc.K.loud * Math.max(...high);
+  if (g.lanes.some((l, i) => (l.ladder || high[i] > top) && !row.some((x) => near(x, l)))) return;
+  g.lanes = row.map((x) => g.lanes.find((l) => near(x, l)) ?? { x, name: '', show: true, ladder: false, marks: [] }); for (const l of moreLadders(g)) toMiddle(g, l); sameBands(g); g.auto = JSON.stringify(g.lanes);
 }
 // No ladder found, and the user ticked these two: a lane that looks like one of them very much is marked after all, without sizes. The user says which ladder it is, or that it is none.
 function maybeLadder(g) {
