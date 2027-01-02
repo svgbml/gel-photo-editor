@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.37',      // the release gets the same number, with a v in front
+  version: '1.15.38',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -5869,10 +5869,10 @@ function ready(g) { // gives the message about it, or null if there was nothing 
     const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g), seen = Wells.both(wellsOf(g), () => Calc.wellRows(baseOf(g), g.tone.dark), g.tone.dark);
     splitRows(g); now = was;
     const pair = S.gels.filter((k) => k.pair === old.id);
-    if (!g.tone.dark && clear || both || seen || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); inFrames(k); }); return ['rowsFound']; }
+    if (!g.tone.dark && clear || both || seen || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); inFrames(k); moreOnce(k); }); return ['rowsFound']; }
     S.gels = gels; Object.assign(g, old); photos.delete(id); nextId = id; // not certain: the user decides
   }
-  maybeLadder(g); likelyFirst(g); inFrames(g);
+  maybeLadder(g); likelyFirst(g); inFrames(g); moreOnce(g);
   return said;
 }
 
@@ -6807,6 +6807,8 @@ function moreLadders(g) {
     return !!hit;
   });
 }
+// trial
+function moreOnce(g) { if (JSON.stringify(g.lanes) !== g.auto || g.two) return; for (const l of moreLadders(g)) toMiddle(g, l); g.auto = JSON.stringify(g.lanes); }
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
 function guessLadder(g, other = null, half = false) { readLadder(g, other, half); sameBands(g); }
 function readLadder(g, other, half) { // other: lanes that were possible too; half: one of two rows, where strong bands alone say too little
@@ -6925,7 +6927,7 @@ function inFrames(g) {
     Calc.floor = Calc.K.lane; try { guessLadder(k); } finally { Calc.floor = 0; }
     if (k.strange) return back();
     if (k.kind !== 'dna' || k.two || !certain(k) || !k.lanes.some((l) => l.ladder && l.marks.length > 4)) continue;
-    if (k.ladder !== g.ladder) return back();
+    if (k.ladder !== g.ladder || k.lanes.some((l) => l.ladder && Calc.beyond(l.marks, Calc.fine(profileOf(k, l)), sizesOf(k, l)) > 1)) return back(); // another name, or strong bands without a size: another brand
     const from = Calc.project(k.quad); seen.push(k.lanes.map((l) => ({ ...l, marks: l.marks.map((m) => ({ ...m, y: at.back(...from(l.x, m.y))[1] })) })));
   }
   back();

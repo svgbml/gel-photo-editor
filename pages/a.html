@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.37',      // the release gets the same number, with a v in front
+  version: '1.15.38',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -1326,7 +1326,7 @@ const K = {
   twins: [5, 0.75, 0.06, 0.06, 1.5, 0.45], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, how weak a band may be against the strongest, and the limits for wide and like: bands at even distances come back by chance
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, mine: 4, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, mine: 4, agree: 2, frames: [[0, 0.92], [0, 0.96], [0, 1.04], [0, 1.08], [-0.03, 1], [0.03, 1]], dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -2224,7 +2224,7 @@ const Calc = {
     for (let i = n - 1; i >= 0; i--) left.unshift(left[0] + K.faint + (1 - K.faint) * weight[i]);
     const most = Math.min(m, left[0]) + bright.length * 1.5 * K.bright - crowd * m * Math.max(0, n - plenty);
     const strong = Calc.at(order, 1 - 10 / n), anchor = [...P.keys()].filter((i) => P[i].rise >= strong); // the ten strongest
-    let best = none;
+    let best = { score: Calc.floor ?? 0, hits: [] }; // floor: a fit below this is not worth looking for
     const mid = middle || Math.sqrt(sizes[0] * sizes[m - 1]), place = new Float64Array(m), { kmin, kmax } = K;
     for (let c = mid / 3; c < mid * 3.1; c *= 1.25) {
       const u = sizes.map((s) => 1 / (1 + (s / c) ** slope)), curve = middle ? K.pc * Math.log(c / middle) ** 2 : 0;
@@ -2251,7 +2251,7 @@ const Calc = {
       const score = r.score - (middle ? K.pc * Math.log(c / middle) ** 2 : 0) - K.pk * Math.log(k / usualRun) ** 2 - exact * Math.min(1, Math.sqrt(near.off) / K.close2);
       best = { ...r, score, c, top, k, slope };
     }
-    return { ...best, P, weight, far };
+    return { ...(best.hits.length ? best : none), P, weight, far };
   },
   // No gel follows the curve exactly. Once the ladder is chosen, walk from the middle bands to both ends: the shift against the curve tells where the next band must be.
   // Weaker peaks count here too. None of this counts for the choice, because with it a wrong ladder fits better too.
@@ -5869,10 +5869,10 @@ function ready(g) { // gives the message about it, or null if there was nothing 
     const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g), seen = Wells.both(wellsOf(g), () => Calc.wellRows(baseOf(g), g.tone.dark), g.tone.dark);
     splitRows(g); now = was;
     const pair = S.gels.filter((k) => k.pair === old.id);
-    if (!g.tone.dark && clear || both || seen || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); }); return ['rowsFound']; }
+    if (!g.tone.dark && clear || both || seen || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); inFrames(k); }); return ['rowsFound']; }
     S.gels = gels; Object.assign(g, old); photos.delete(id); nextId = id; // not certain: the user decides
   }
-  maybeLadder(g); likelyFirst(g);
+  maybeLadder(g); likelyFirst(g); inFrames(g);
   return said;
 }
 
@@ -6912,6 +6912,34 @@ function lookAgain(g) {
   guessLadder(g);
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
+}
+// The name is still open, but that can hang on where the frame happens to end. Read in six frames that end a little elsewhere: certain in at least two and nowhere another name, then the name is certain. A size that lies elsewhere in one of them, or shares its place with another size, stays empty; with more than two such sizes the question stays. None certain in the first three: then the rest is not read.
+function inFrames(g) {
+  const own = ownLadders('dna'), { agree, frames, apart } = Calc.K;
+  if (g.tone.dark || g.picked || g.two || g.upside || g.strange || g.kind !== 'dna' || !g.others.length || !own.includes(g.ladder) || !g.lanes.some((l) => l.ladder) || JSON.stringify(g.lanes) !== g.auto) return; // what the user changed stays
+  const at = Calc.project(g.quad), w = wellsOf(g), seen = [], had = [...cache], back = () => { cache.clear(); for (const [key, v] of had) cache.set(key, v); }; // the other frames may not push out what is known of this one
+  for (const [n, [t, b]] of frames.entries()) {
+    if (n === 3 && !seen.length) return back();
+    const k = { ...structuredClone(g), chosen: true }; moveFrame(k, [at(0, t), at(1, t), at(1, b), at(0, b)]); if (k.lanes.length !== g.lanes.length) continue;
+    kept(wellsKey(k), () => Object.assign([...w], w, { top: (w.top - t) / (b - t), two: w.two && (w.two - t) / (b - t) })); // the same wells, seen from this frame
+    Calc.floor = Calc.K.lane; try { guessLadder(k); } finally { Calc.floor = 0; }
+    if (k.strange) return back();
+    if (k.kind !== 'dna' || k.two || !certain(k) || !k.lanes.some((l) => l.ladder && l.marks.length > 4)) continue;
+    if (k.ladder !== g.ladder || k.lanes.some((l) => l.ladder && Calc.beyond(l.marks, Calc.fine(profileOf(k, l)), sizesOf(k, l)) > 1)) return back(); // another name, or strong bands without a size: another brand
+    const from = Calc.project(k.quad); seen.push(k.lanes.map((l) => ({ ...l, marks: l.marks.map((m) => ({ ...m, y: at.back(...from(l.x, m.y))[1] })) })));
+  }
+  back();
+  if (seen.length < agree) return;
+  let moved = 0;
+  const lanes = g.lanes.map((l, i) => {
+    const all = seen.map((k) => k[i]), { ladder, key, name, ruled } = all[0]; if (!ladder || key && !own.includes(key) || all.some((k) => !k.ladder || k.key !== key)) return l;
+    const marks = all.flatMap((k) => k.marks), sizes = [...new Set(marks.map((m) => m.size))], ys = (s) => Calc.sort(marks.filter((m) => m.size === s).map((m) => m.y));
+    moved = Math.max(moved, sizes.filter((s) => ys(s).at(-1) - ys(s)[0] >= apart).length);
+    const good = sizes.filter((s) => { const y = ys(s); return y.length >= agree && y.at(-1) - y[0] < apart && marks.every((m) => m.size === s || Math.abs(m.y - Calc.at(y, 0.5)) >= apart / 2); });
+    return { ...l, ladder, key, name, marks: good.map((s) => ({ ...marks.find((m) => m.size === s), y: Calc.at(ys(s), 0.5) })).sort((a, b) => a.y - b.y), ...(ruled ? { ruled } : {}) };
+  });
+  if (moved > 2 || lanes.some((l, i) => l === g.lanes[i] && l.ladder) || !lanes.some((l) => l.marks.length > 4)) return; // a ladder lane on which they do not agree: the question stays
+  g.lanes = lanes; g.others = []; toMiddle(g); g.auto = JSON.stringify(g.lanes);
 }
 // The crop can show the row of wells better than the first frame did. If it then has as many wells as a usual comb and the lanes do not, the wells count. A lane on a well stays as it is.
 function wholeComb(g) {
