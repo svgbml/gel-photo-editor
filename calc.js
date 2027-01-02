@@ -9,6 +9,7 @@ const K = {
   max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, flat: 1.01 / 255, turned: [2, 1, 1], evident: 0.5, apart: 0.012, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, bothRows: 7.5, bothOwn: 4, tall: 1.3, over: 1.25, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
   inner: 0.25, slid: 0.9, notch: 0.065, sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
+  four: [0.3, 0.01], // the lowest four bands of a 1 kb ladder: how strong next to the strongest, and how far from one curve
   along: [3, 7, 0.05, 0.03], // a ladder higher or lower than the known one: how well it must fit by itself, with how many bands, how far it may lie off, and how much that may differ per band
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
   clean: 6, alone: 15, within: 0.5, lone: 0.03, // a weak band that stands by itself: how many times the noise of its lane (alone: in a DNA gel), up to which part it may go on between the lanes, and how far from a stronger one
@@ -1107,6 +1108,14 @@ const Calc = {
       all.push({ c, k, top, slope: K.h, far: K.far, off: Math.sqrt(mean(X.map((x, i) => (Y[i] - top - k * x) ** 2))) });
     }
     return all;
+  },
+  // Could the lowest four clear bands of a NEB 1 kb ladder be 2000, 1500, 1000 and 500, while marks says something else? On a gel that ran long 5000 to 2000 lie just like them, so this can only ask. Returns the four marks, or null.
+  four(peaks, sizes, marks) {
+    const [clear, far] = K.four, most = Math.max(0, ...peaks.map((p) => p.rise)), last = sizes.slice(-4), four = peaks.filter((p) => p.rise >= clear * most).sort((a, b) => a.y - b.y).slice(-4).map((p, i) => ({ y: p.y, size: last[i] })), known = marks.filter((m) => m.size);
+    if (four.length < 4 || !known.length) return null;
+    const step = (i) => four[i + 1].y - four[i].y, allow = far * (four[3].y - four[0].y); if (step(0) >= step(1) || step(1) >= step(2)) return null;
+    if (!Calc.ways(four).some((w) => four.every((m) => Math.abs(w.top + w.k / (1 + (m.size / w.c) ** w.slope) - m.y) <= allow))) return null;
+    return four.some((m, i) => { const near = known.reduce((p, q) => (Math.abs(q.y - m.y) < Math.abs(p.y - m.y) ? q : p)); return near.size !== m.size && Math.abs(near.y - m.y) < 0.35 * step(Math.max(0, i - 1)); }) ? four : null;
   },
   // In a bent or crooked gel all bands of another lane lie higher or lower by about the same distance, more than beside() allows. Then a ladder must fit by itself as well. ladders: only those the user has. Returns { key, hits }, or null.
   along(marks, peaks, ladders, strongest = 0) {

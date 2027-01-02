@@ -18,7 +18,7 @@ const invent = async ({ rows, dark = false, kind = 'dna' }) => {
 const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
 (async () => {
   const browser = await chromium.launch(), problems = [];
-  const open = async (mine = []) => { const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 860 }, acceptDownloads: true }); await context.route(/^https?:/, (r) => r.abort()); const page = await context.newPage(); page.setDefaultTimeout(30000); page.on('pageerror', (e) => problems.push(e.message)); await page.goto(url); await page.evaluate((m) => remember('my-ladders', m), mine); return page; };
+  const open = async (mine = [], how = {}) => { const context = await browser.newContext({ locale: 'nl-NL', viewport: { width: 1360, height: 860 }, acceptDownloads: true, ...how }); await context.route(/^https?:/, (r) => r.abort()); const page = await context.newPage(); page.setDefaultTimeout(30000); page.on('pageerror', (e) => problems.push(e.message)); await page.goto(url); await page.evaluate((m) => remember('my-ladders', m), mine); return page; };
   const set = (page, id, v) => page.evaluate(([i, x]) => { const e = document.getElementById(i); if (e.type === 'checkbox') e.checked = x; else e.value = x; e.dispatchEvent(new Event('change')); }, [id, v]);
   const again = (page) => page.evaluate(async () => { const text = projectText(), was = S.gels[0].id; await openProject(text, 'weer.gelproject'); if (S.gels[0].id === was) throw new Error('the project does not open'); }); // the project, saved and opened
   const parts = {
@@ -35,6 +35,20 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       await page.evaluate(() => change(() => { for (const l of gel().lanes) l.show = false; })); await page.evaluate(() => go('paper'));
       assert.equal(await page.locator('#paperFigure svg [data-e^="gel"]').count(), 0); assert.ok(await page.locator('#paperFigure svg use').count(), 'the gel is there');
       assert.doesNotMatch(await page.evaluate(() => captionNow() + reportText()), /Niet getoond|Weggelaten/, 'the picture shows all lanes, so the text may not say that they are left out'); await page.context().close();
+    },
+    // The lowest four bands of a 1 kb ladder also fit 2000 to 500: one question with two answers, and nothing changes before the click.
+    foot: async () => {
+      for (const [width, height, lang] of [[390, 844, 'nl'], [1360, 860, 'en']]) {
+        const page = await open(['neb1k'], { locale: lang === 'nl' ? 'nl-NL' : 'en-GB', viewport: { width, height } }); await page.evaluate(invent, { rows: [['neb1k', ...DNA]] });
+        const box = page.locator('#lanePanel .ask', { hasText: lang === 'nl' ? 'De onderste vier banden passen ook bij 2.000, 1.500, 1.000 en 500 bp' : 'The lowest four bands also fit 2,000, 1,500, 1,000 and 500 bp' }), sizes = () => page.evaluate(() => natural(gel())[0].marks.map((m) => m.size)), left = () => page.evaluate(() => leftChecks().filter((c) => c.key === 'foot').length), pick = () => page.evaluate(() => { const g = gel(); chooseLane(g, natural(g).findIndex((l) => l.ladder)); });
+        await pick(); const right = await sizes(); assert.deepEqual(right.slice(-4), [2000, 1500, 1000, 500]); assert.equal(await box.count(), 0, 'the right sizes: no question');
+        await page.evaluate(() => change(() => { const l = natural(gel())[0]; l.marks = l.marks.slice(-4).map((m, i) => ({ y: m.y, size: [5000, 4000, 3000, 2000][i] })); })); await pick(); const wrong = [5000, 4000, 3000, 2000];
+        assert.equal(await box.count(), 1); assert.equal(await left(), 1, 'it stands with the checks before saving'); assert.deepEqual(await sizes(), wrong, 'nothing changes by itself'); assert.equal(await box.locator('button').count(), 2);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no scrolling sideways'); await box.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${__dirname}/shots/flow-foot-${width}.png` });
+        await box.locator('button').nth(1).click(); assert.deepEqual(await sizes(), [2000, 1500, 1000, 500]); assert.equal(await box.count(), 0); assert.equal(await left(), 0);
+        await page.click('#undo'); await pick(); assert.deepEqual(await sizes(), wrong, 'undo'); assert.equal(await box.count(), 1, 'and the question is back');
+        await box.locator('button').nth(0).click(); assert.deepEqual(await sizes(), wrong, 'they ran off: the sizes stay'); assert.equal(await box.count(), 0); await again(page); await pick(); assert.deepEqual(await sizes(), wrong); assert.equal(await box.count(), 0, 'not asked again in the saved project'); assert.equal(await left(), 0); await page.context().close();
+      }
     },
     // Another unit: the sizes the user typed mean the same as before.
     unit: async () => {

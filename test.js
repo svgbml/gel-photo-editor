@@ -587,6 +587,17 @@ test('a protein gel with bands much narrower than an uncertain row: the row is w
   } finally { Calc.comb = wells; }
 });
 
+test('the lowest four bands of a 1 kb ladder ask when they also fit 2000 to 500', () => {
+  const { sizes } = Ladders.neb1k, at = (s, { top = 0.1, k = 0.9, c = 900 } = {}) => top + k / (1 + (s / c) ** 0.8), lane = (list, how) => list.map((s) => ({ y: at(s, how), rise: s === 3000 ? 1 : 0.5 })), off = (list, how) => list.map((s) => ({ y: at(s, how), size: sizes[sizes.indexOf(s) - 3] })), right = (list, how) => list.map((size) => ({ y: at(size, how), size })), low = [2000, 1500, 1000, 500], got = (...a) => Calc.four(...a)?.map((m) => m.size) ?? null;
+  for (const how of [{}, { k: 0.6 }, { k: 1.2, top: 0.05, c: 600 }, { c: 2500 }]) {
+    assert.deepEqual(got(lane(sizes, how), sizes, off(low, how)), low, 'three bands off: it asks'); assert.equal(got(lane(sizes, how), sizes, right(sizes, how)), null, 'the right sizes: no question'); assert.equal(got(lane(sizes, how), sizes, []), null, 'no sizes, no question');
+    assert.deepEqual(got(lane(low, how), sizes, off(low, how)), low, 'the top is one smear'); assert.equal(got(lane(sizes.slice(0, -1), how), sizes, off([2000, 1500, 1000], how)), null, 'without the 500 the steps do not fit');
+    assert.equal(got([...lane(sizes, how), { y: (at(1000, how) + at(500, how)) / 2, rise: 0.5 }], sizes, off(low, how)), null, 'a band too many'); assert.deepEqual(got([...lane(sizes, how), { y: at(500, how) + 0.05, rise: 0.1 }], sizes, off(low, how)), low, 'dust low in the gel');
+  }
+  const long = { k: 1.5, c: 300 }; assert.deepEqual(got(lane(sizes.slice(0, 7), long), sizes, right(sizes.slice(0, 7), long)), low, 'a gel that ran long looks the same: the reason why it only asks');
+  const marks = off(low), was = JSON.stringify(marks); Calc.four(lane(sizes), sizes, marks); assert.equal(JSON.stringify(marks), was, 'the marks stay as they are');
+});
+
 test('the order of the question: an invented 100 bp lane and an invented 1 kb lane each get their own ladder first', () => {
   const lane = (key, { top = 0.15, k = 0.9, width = 0.004, cut = 1, n = 1300 } = {}) => { const { sizes, bright } = Ladders[key]; return Float64Array.from({ length: n }, (_, i) => Math.min(cut, sizes.reduce((t, s) => t + (bright.includes(s) ? 1 : 0.4) * Math.exp(-0.5 * (((i + 0.5) / n - top - k / (1 + (s / 850) ** 0.8)) / width) ** 2), 0))); };
   assert.equal(atob(Order.weights).length, 22635);
