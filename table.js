@@ -331,11 +331,15 @@ function sizePart(g, l) {
   else if (bandPick === null) out.push(el('p', { className: 'dim' }, `${t('sizeClick')}${top < sizes[0] ? ` ${t('sizeTop', { size: unit(top) })}` : ''}`));
   return out;
 }
+// The program took the gel for protein, and the user says it is agarose: the same lanes stay the ladder, and the question now names DNA ladders, the ticked ones first.
+function toAgarose(g) {
+  for (const k of rowsOfGel(g)) { setKind(k, 'dna'); const own = ownLadders('dna'), list = [...new Set([...own, k.ladder, ...Object.keys(laddersFor('dna'))])].slice(0, Calc.clamp(own.length, 2, 4)); Object.assign(k, { chosen: true, picked: false, upside: false, ladder: list[0], others: list.slice(1) }); }
+}
 function ladderPart(g, l, of) {
   const out = [], ask = of('ladder'), which = of('which'), own = g.lanes.some((k) => k.ladder && k.key), pickIt = (value) => pickLadder(g, value, own ? l : null);
   const s = el('select', {}, ...ladderKinds(g).map(([v, text]) => el('option', { value: v }, text))); s.value = ladderValue(g, ladderOf(g, l)); s.setAttribute('aria-label', t('ladderPick')); s.onchange = () => pickIt(s.value);
   if (which?.done) out.push(toldBox(t('noSizes'), which), el('h3', {}, t('ladderPick')), s);
-  else if (which) out.push(askBox(g.upside && !laddersOf(g).length ? t('upside') : t(g.others.length ? 'ladderWhich' : 'noSizes'), ...[...new Set([ladderOf(g, l), ...g.others])].filter((k) => g.others.length && Ladders[k]?.kind === ladderKind(g)).map((k) => link(Ladders[k].name, () => pickIt(k), '')), ...(g.upside ? [link(t('turnOver'), () => $('turnOver').onclick(), '')] : []), ...(g.others.length ? [] : [link(t('noSizesYes'), () => confirmed(which), '')])), el('h3', {}, t('ladderPick')), s, ...(!['dna', 'protein'].includes(ladderKind(g)) || recall('my-ladders', []).some((k) => Ladders[k]?.kind === ladderKind(g)) ? [] : [link(t('labLadders'), () => openTool('bands', 'myLadders'))]));
+  else if (which) out.push(askBox(g.upside && !laddersOf(g).length ? t('upside') : t(g.others.length ? 'ladderWhich' : 'noSizes'), ...[...new Set([ladderOf(g, l), ...g.others])].filter((k) => g.others.length && Ladders[k]?.kind === ladderKind(g)).map((k) => link(Ladders[k].name, () => pickIt(k), '')), ...(g.upside ? [link(t('turnOver'), () => $('turnOver').onclick(), '')] : []), ...(g.kind === 'protein' && g.others.length && !g.chosen ? [link(t('isAgarose'), () => change(() => toAgarose(g)), '')] : []), ...(g.others.length ? [] : [link(t('noSizesYes'), () => confirmed(which), '')])), el('h3', {}, t('ladderPick')), s, ...(!['dna', 'protein'].includes(ladderKind(g)) || recall('my-ladders', []).some((k) => Ladders[k]?.kind === ladderKind(g)) ? [] : [link(t('labLadders'), () => openTool('bands', 'myLadders'))]));
   else out.push(s);
   out.push(...sizePart(g, l));
   const sets = ladderSets(g), names = sets.map((k) => (sets.length > 1 ? `${k.mark} ${k.name}` : k.name)).join(', '); // the answer holds for all ladders
