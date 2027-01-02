@@ -1,3 +1,4 @@
-- Geen groottes bij de ladder? Klik op Lanen twee banden van de ladder aan en kies hun grootte. Het programma vult daarna andere groottes in. Eerder deed klikken op zo'n band niets.
-- Het scherm zegt welke banden het handigst zijn. Bij een 100 bp-ladder klik je de banden boven 1.000 bp zelf aan.
+- Een NEB 1 kb-ladder die een of meer banden verschoven leek, krijgt geen foute maten meer. De naam blijft staan en je klikt de banden zelf aan.
+- Houdt een ladder twee of meer sterke banden over waar geen maat bij past, dan vraagt het programma welke ladder het is in plaats van er een te kiezen.
+- Sinds 1.15.33 blijven grote maten leeg als het programma ze niet zeker kan tellen.
 - Vergelijk de groottes altijd met het etiket van je ladder.

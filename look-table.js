@@ -150,7 +150,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     // the sizes of a ladder are gone: click two bands, and the others follow
     const strip = page.locator('#strips svg').first(), marks = (k) => look((i) => gel().lanes[i].marks.map((m) => [m.size, m.y]).sort((a, b) => b[0] - a[0]), k), says = async (x) => assert.match(await page.innerText('#lanePanel'), x);
     const press = async (k, was, size) => { const b = await strip.boundingBox(); await page.mouse.click(b.x + b.width * await look((i) => gel().lanes[i].x, k), b.y + b.height * was.find((m) => m[0] === size)[1]); };
-    for (const [k, first, steps] of [[0, /sterkste band is meestal 500/, [[500, /band van 1\.000 bp/], [1000, /Boven 1\.000 bp vult het programma niets in/]]], [9, /sterkste band is meestal 3\.000/, [[3000, /onderste duidelijke band/], [500, /Klopt een grootte niet/]]]]) {
+    for (const [k, first, steps] of [[0, /sterkste band is meestal 500/, [[500, /band van 1\.000 bp/], [1000, /Boven 1\.000 bp staan geen groottes/]]], [9, /sterkste band is meestal 3\.000/, [[3000, /onderste duidelijke band/], [500, /Klopt een grootte niet/]]]]) {
       const was = await marks(k); await look((i) => change(() => { gel().lanes[i].marks = []; }), k); await page.locator('#strips .laneFoot').nth(k).click(); await says(first);
       for (const [size, then] of steps) {
         await press(k, was, size); if (size === 3000) await page.screenshot({ path: dir + 'table-click.png' });
@@ -160,6 +160,8 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       const now_ = await marks(k), want = was.filter((m) => k || m[0] <= 1000); assert.deepEqual(now_.map((m) => m[0]), want.map((m) => m[0]), 'the sizes'); now_.forEach(([size, y], i) => near(y, want[i][1], 0.003, `${size}`));
       if (!k) { for (const size of [1200, 1517]) { await press(k, was, size); await page.selectOption('#bandIs', String(size)); } assert.deepEqual((await marks(k)).map((m) => m[0]), was.map((m) => m[0]), 'the largest by hand'); }
     }
+    const all_ = await marks(0); await look((m) => change(() => { gel().lanes[0].marks = m.filter(([size]) => size <= 500).map(([size, y]) => ({ size, y })); }), all_); await page.locator('#strips .laneFoot').nth(3).click(); await page.locator('#strips .laneFoot').nth(0).click(); await says(/Boven 500 bp staan geen groottes/); // the large sizes were left out on purpose: clicking 1000 only adds 1000
+    await press(0, all_, 1000); await page.selectOption('#bandIs', '1000'); assert.deepEqual((await marks(0)).map((m) => m[0]), [1000, 500, 400, 300, 200, 100]); await look((m) => change(() => { gel().lanes[0].marks = m.map(([size, y]) => ({ size, y })); }), all_); await page.locator('#strips .laneFoot').nth(9).click();
     await press(9, await marks(9), 2000); assert.equal(await page.inputValue('#bandIs'), '2000'); await page.screenshot({ path: dir + 'table-clicked.png' });
     await look(() => change(() => { gel().lanes[4].show = false; })); assert.match(await look(() => captionNow()), /laan 4/); await go('paper'); assert.deepEqual(await look(() => gel().lanes.filter((l) => l.show).map((l) => labelOf(gel(), l))), ['M1', '1', '2', '3', '5', '6', '7', '8', 'M2'], 'a lane that is left out keeps its number'); await page.screenshot({ path: dir + 'table-tall-figure.png' }); await page.context().close();
   };
