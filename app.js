@@ -448,7 +448,7 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
 // Two rows of one gel nearly always hold the same ladder. Where a row leaves it open, the scores of both are added. Only a ladder that the user ticked can win that way: added scores alone name a wrong one too easily.
 // sure: the ladder of each row that was certain before the rows were compared.
 function bothRows(pair, sure = []) {
-  const mine = ownLadders('dna'), of = laddersFor('dna'); if (!mine.length || pair.every((k) => certain(k) && laddersOf(k).length)) return;
+  const mine = ownLadders('dna'), of = laddersFor('dna'); if (!mine.length || pair.some((k) => k.strange) || pair.every((k) => certain(k) && laddersOf(k).length)) return;
   const best = pair.map((k) => { // per ladder the lane that fits it best, from the lanes that look like a ladder already
     const marked = k.lanes.filter((l) => l.ladder), peaks = (marked.length ? marked : k.lanes).map((l) => [l, Calc.fine(profileOf(k, l), Calc.K.least)]).filter(([, P]) => P.length > 4);
     return Object.fromEntries(Object.keys(of).map((key) => [key, peaks.map(([l, P]) => ({ l, score: Calc.fit(P, of[key].sizes, of[key].bright, Calc.CURVE.dna).score })).sort((p, q) => q.score - p.score)[0] ?? { score: 0 }]));
@@ -482,7 +482,7 @@ function splitRows(g) {
     if (a.ladder === b.ladder) { // the same in both: then judge them together
       const which = (of) => Calc.which(of.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => lineOf(k, l))), laddersFor('dna'), Calc.CURVE.dna), r = which(pair), each = pair.map((k) => which([k]));
       if (each.some((q) => q.speck && !firm('dna', q))) for (const k of pair) { k.others = k.others.length ? k.others : [r.next]; for (const l of k.lanes) l.marks = []; } // it does not fit one of the two, so the other may be chance
-      else if (r.key === a.ladder && !r.others.length && firm('dna', r)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
+      else if (r.key === a.ladder && !r.others.length && firm('dna', r) && !pair.some((k) => k.strange)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
     } else if (certain(a) || certain(b)) { // one of the two may well be wrong: the user chooses
       [a.others, b.others] = [[...new Set([...a.others, b.ladder])], [...new Set([...b.others, a.ladder])]];
       for (const k of pair) for (const l of k.lanes) l.marks = [];
@@ -538,6 +538,7 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
   if (rightWay) g.upside = false;
   else if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const back = near ?? (none ? seen(over) : null), o = none && !back ? { score: 0 } : fit(only(over, back), ['protein'])[0]; g.upside = o.score - Math.max(r.score, blue && !none ? fit(only(profiles), ['dna'])[0].score : 0) >= Calc.K.upside; /* the gel must fit badly this way up, by any ladder */ surelyOver = g.upside && o.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; delete l.ruled; }
+  delete g.strange;
   g.others = r.others;
   const twice = g.tone.dark && !g.single && !g.chosen && !g.picked && w.sure && w.clear ? w.two : 0; // a clear second row of wells: a protein gel has only one
   g.two = twice || (!g.single && kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0); // a protein gel has one row
@@ -584,6 +585,7 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
     }
   }
   if (r.kind === 'dna' && g.tone.dark && kinds.length > 1 && !g.others.length && !(wins && ownLadders('dna').includes(r.key))) g.others = [r.next]; // dark bands: a sample on a protein gel can fit a DNA ladder well, so the user confirms it
+  if (r.kind === 'dna' && !g.picked && !g.others.length && r.marks.some((m, i) => m && Calc.beyond(m, Calc.fine(profiles[i]), sizesOf({ ...g, ladder: r.key, others: [] }, { key: r.keys[i] === r.key ? '' : r.keys[i] })) > 1)) { g.others = [r.next]; g.strange = true; } // strong bands without a size: another brand, and then nothing below may make it certain again
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   const strict = r.kind === 'dna' && g.tone.dark && !g.picked && certain(g); // dark bands: a name from the clearest lane may not take along a lane that fits badly itself
@@ -601,7 +603,7 @@ const smallEnd = (g, again = false) => { // again: the marks are in the middle o
 // Still open which ladder it is, often because of one the lab does not have. If the user ticked several, only those compete: a fair fit that leads clearly then counts.
 function amongMine(g) {
   const mine = Object.fromEntries(Object.entries(laddersFor('dna')).filter(([, l]) => l.own).map(([k, l]) => [k, { ...l, only: false }]));
-  if (!g.others.length || g.upside || g.two || g.picked || g.tone.dark || g.kind !== 'dna' || Object.keys(mine).length < 2 || JSON.stringify(g.lanes) !== g.auto || rowsOfGel(g).length > 1) return; // what the user changed stays; with two rows one row can contradict the other
+  if (!g.others.length || g.strange || g.upside || g.two || g.picked || g.tone.dark || g.kind !== 'dna' || Object.keys(mine).length < 2 || JSON.stringify(g.lanes) !== g.auto || rowsOfGel(g).length > 1) return; // what the user changed stays; with two rows one row can contradict the other
   const lanes = g.lanes.map((l) => profileOf(g, l)), q = Calc.which(lanes, mine, Calc.CURVE.dna, true);
   if (!q.key || q.others.length || q.speck || q.score < Calc.K.mine || q.ahead < 2 || g.lanes.some((l, i) => l.ladder && !q.marks[i])) return; // a ladder lane that does not fit in: the question stays
   const any = laddersFor('dna'); if (Calc.which(lanes, any, Calc.CURVE.dna, true).score > q.score + Calc.K.own || Calc.which(lanes.map((p) => p.slice().reverse()), any, Calc.CURVE.dna, true).score > q.score) return; // one that is not ticked fits far better, or the gel lies upside down
@@ -651,7 +653,7 @@ function findLadder(g, only = null) {
   toMiddle(g, only);
 }
 const flatTops = (g, only = null) => { // overexposed bands, and large sizes that are one band off
-  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.noCount(Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright), { sizes, bright }); }
+  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.noCount(Calc.slid(Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright), P, sizes, bright), { sizes, bright }); }
 };
 function shift(g, by) { // moves the values along the bands that were found
   for (const l of g.lanes) if (l.ladder) { const sizes = sizesOf(g, l); l.marks.sort((a, b) => a.y - b.y); l.marks = l.marks.map((m) => { const i = sizes.indexOf(m.size), s = i < 0 ? undefined : sizes[i + by]; return s ? { y: m.y, size: s } : { y: m.y }; }); }

@@ -1242,3 +1242,16 @@ test('the largest size and one more are missing: no sizes above the foot of the 
   assert.equal(named('neb100', 1517, 1200, 900).length, 9, 'the largest one left is a thick band: that one is sure'); assert.equal(named('neb100', 1517, 1200, 1000).length, 5);
   assert.equal(named('gr1kp', 20000, 10000).length, 13, 'another ladder: as before');
 });
+test('a 1 kb ladder without its lowest size and without a thick 3000 band lies some bands off: no sizes', () => {
+  const h = 1000, { sizes, bright } = Ladders.neb1k, at = (i) => 0.1 + i * 0.08, made = (thick) => { const v = new Float32Array(h); sizes.forEach((s, i) => { for (let y = 0; y < h; y++) v[y] += (s === thick ? 0.9 : 0.3) * Math.exp(-(((y / h - at(i)) / 0.008) ** 2)); }); return v; };
+  const marks = sizes.map((size, i) => ({ size, y: at(i) })), short = marks.slice(0, -1);
+  assert.deepEqual(Calc.slid(short, made(5000), sizes, bright), [], 'another band is the thick one');
+  assert.equal(Calc.slid(short, made(3000), sizes, bright), short); assert.equal(Calc.slid(marks, made(5000), sizes, bright), marks, 'the lowest size is there'); assert.equal(Calc.slid(short, made(5000), sizes, Ladders.neb100.bright), short, 'only for the ladder with one thick band');
+});
+test('strong bands of a ladder lane that have no size are counted: another brand', () => {
+  const { sizes } = Ladders.neb1k, marks = sizes.map((size, i) => ({ size, y: 0.3 + i * 0.05 })), at = (...extra) => [...marks.map((m) => ({ y: m.y, rise: 0.5 })), ...extra.map(([y, rise = 0.5]) => ({ y, rise }))], n = (...extra) => Calc.beyond(marks, at(...extra), sizes);
+  assert.equal(n(), 0); assert.equal(n([0.325], [0.8]), 2, 'between the marks and below the smallest size'); assert.equal(n([0.325, 0.2], [0.308]), 0, 'a weak one, and the other edge of a band');
+  assert.equal(n([0.2], [0.25]), 2, 'just above the largest size'); assert.equal(n([0.05]), 0, 'the wells'); assert.equal(Calc.beyond(marks.slice(1), at([0.2], [0.25]).slice(1), sizes), 0, 'the largest size is missing: those are large sizes');
+  assert.equal(Calc.beyond(marks, at([0.8], [0.9]), [...sizes.slice(0, -1), 100].map((s, i) => (i === 9 ? 100 : s))), 0, 'below a small size primers can lie');
+  assert.equal(Calc.beyond(marks.slice(0, 4), at([0.7], [0.8]), sizes), 0, 'four marks are too few');
+});

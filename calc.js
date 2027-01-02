@@ -7,7 +7,7 @@
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
   max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, flat: 1.01 / 255, turned: [2, 1, 1], evident: 0.5, apart: 0.012, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, bothRows: 7.5, bothOwn: 4, tall: 1.3, over: 1.25, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
-  sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
+  slid: 0.9, sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   along: [3, 7, 0.05, 0.03], // a ladder higher or lower than the known one: how well it must fit by itself, with how many bands, how far it may lie off, and how much that may differ per band
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
@@ -1113,8 +1113,21 @@ const Calc = {
   },
   // The large sizes lie close together, so with one missing the others are easily one band off. Then there are no sizes above the thickest band.
   allLarge(marks, { sizes, bright }) { const top = Math.max(...bright); return sizes.every((s) => s <= top || marks.some((m) => m.size === s)) ? marks : marks.filter((m) => m.size <= top); },
+  // One band of this ladder is by far the thickest. If it is not, and the lowest size has no band, all names lie some bands off. Then there are no sizes.
+  slid(marks, profile, sizes, bright) {
+    if (!bright.main || marks.some((m) => m.size === sizes.at(-1))) return marks;
+    const M = [...marks].sort((a, b) => a.y - b.y), at = M.findIndex((m) => m.size === bright.main), h = profile.length, y = (i) => M[i].y; if (at < 0 || M.length < 3) return marks;
+    const light = (i) => { const up = i ? (y(i - 1) + y(i)) / 2 : y(0) - (y(1) - y(0)) / 2, down = i < M.length - 1 ? (y(i) + y(i + 1)) / 2 : y(i) + (y(i) - y(i - 1)) / 2, part = profile.slice(Math.max(0, Math.round(up * h)), Math.round(down * h) + 1), low = Math.min(...part); return part.reduce((s, v) => s + v - low, 0); };
+    return Math.max(...[at - 2, at - 1, at + 1, at + 2].filter((i) => M[i]).map(light)) >= K.slid * light(at) ? [] : marks;
+  },
   // With the largest size and one more missing, the large sizes cannot be counted from either end. Then there are none above the foot: the smallest thick band. Unless the largest one left is a thick band itself.
   noCount(marks, { sizes, bright }) { const gone = sizes.filter((s) => s > bright.foot && marks.every((m) => m.size !== s)); return gone.length > 1 && gone.includes(sizes[0]) && !bright.includes(Math.max(...marks.map((m) => m.size ?? 0))) ? marks.filter((m) => !(m.size > bright.foot)) : marks; },
+  // How many strong bands of a ladder lane have no size: between its marks, just above its largest size, and below its smallest one (not with a small one, where primers can lie).
+  beyond(marks, peaks, sizes) {
+    if (marks.length < 5) return 0; // too few to say what a strong band is here
+    const ys = marks.map((m) => m.y).sort((a, b) => a - b), has = (s) => marks.some((m) => m.size === s), mid = Calc.at(Calc.sort(peaks.filter((p) => ys.some((y) => Math.abs(y - p.y) < 0.012)).map((p) => p.rise)), 0.5), top = has(sizes[0]) ? ys[0] - 3 * (ys[1] - ys[0]) : ys[0], low = has(sizes.at(-1)) && sizes.at(-1) >= 250 ? 1 : ys.at(-1);
+    return peaks.filter((p) => p.y > top && p.y < low && p.rise >= mid / 2 && ys.every((y) => Math.abs(y - p.y) >= 0.012)).length;
+  },
   // A known ladder tells how far every size ran in this gel, and so where the bands of any other ladder lie. Samples hardly ever fit that.
   // marks: the known ladder, main: its key. Returns { key, hits }, or null if no ladder fits or two fit about as well.
   beside(marks, peaks, ladders, main, strongest = 0) { // strongest: the strongest band of the gel; the bands of a ladder are not much weaker

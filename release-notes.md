@@ -1,2 +1,4 @@
-- Ontbreken de grote maten van een ladder, dan zegt het scherm Lanen dat nu. Je kunt die banden zelf aanklikken en hun grootte kiezen.
-- Bij een 100 bp-ladder zonder maten boven 500 stond er ten onrechte dat het programma de rest zou invullen. Dat is hersteld.
+- Een NEB 1 kb-ladder die een of meer banden verschoven leek, krijgt geen foute maten meer. De naam blijft staan en je klikt de banden zelf aan.
+- Houdt een ladder twee of meer sterke banden over waar geen maat bij past, dan vraagt het programma welke ladder het is in plaats van er een te kiezen.
+- Sinds 1.15.33 blijven grote maten leeg als het programma ze niet zeker kan tellen.
+- Vergelijk de groottes altijd met het etiket van je ladder.
