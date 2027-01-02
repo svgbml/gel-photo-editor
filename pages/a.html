@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.38',      // the release gets the same number, with a v in front
+  version: '1.15.39',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -5869,10 +5869,10 @@ function ready(g) { // gives the message about it, or null if there was nothing 
     const was = now, old = structuredClone(g), gels = [...S.gels], id = nextId, { clear } = wellsOf(g), seen = Wells.both(wellsOf(g), () => Calc.wellRows(baseOf(g), g.tone.dark), g.tone.dark);
     splitRows(g); now = was;
     const pair = S.gels.filter((k) => k.pair === old.id);
-    if (!g.tone.dark && clear || both || seen || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); inFrames(k); }); return ['rowsFound']; }
+    if (!g.tone.dark && clear || both || seen || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); inFrames(k); secondLadder(k); }); return ['rowsFound']; }
     S.gels = gels; Object.assign(g, old); photos.delete(id); nextId = id; // not certain: the user decides
   }
-  maybeLadder(g); likelyFirst(g); inFrames(g);
+  maybeLadder(g); likelyFirst(g); inFrames(g); secondLadder(g);
   return said;
 }
 
@@ -6792,19 +6792,20 @@ const laddersFor = (kind) => Object.fromEntries(Object.entries(Ladders).filter((
 // An outer lane often has a ruler in it. This is the half away from it.
 const clearHalf = (g, l) => { const [a, b] = Calc.borders(g.lanes.map((k) => k.x), l.x), mid = (a + b) / 2; return l.x <= Math.min(...g.lanes.map((k) => k.x)) ? [mid, b] : [a, mid]; }; // by place: the user can change the order
 const lineOf = (g, l) => (l.ruled ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : profileOf(g, l)); // ruled: the ladder was only found on that half, so its marks stay with it
-// The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between. Dark bands are mostly a protein gel. Gives the lanes that became a ladder.
-function moreLadders(g) {
+// The other lanes once more, with the nearest ladder as the measure: a second kind of ladder is often weaker or has more bands in between. Dark bands are mostly a protein gel. Gives the lanes that became a ladder. ticked: only the ladders the user has.
+function moreLadders(g, ticked = false) {
   const known = g.lanes.filter((l) => l.ladder && l.marks.length > 4); if (g.kind !== 'dna' || g.tone.dark || g.picked || !certain(g) || !known.length) return [];
   const profiles = g.lanes.map((l) => profileOf(g, l)), dna = laddersFor('dna'), own = ownLadders('dna'), mine = Object.fromEntries(own.map((k) => [k, dna[k]])), most = Math.max(0, ...profiles.flatMap((p) => Calc.fine(p, Calc.K.least)).map((p) => p.rise));
   return g.lanes.filter((l, i) => {
     if (l.ladder) return false;
     const by = known.reduce((p, q) => (Math.abs(q.x - l.x) < Math.abs(p.x - l.x) ? q : p)), look = (p) => Calc.beside(by.marks, Calc.fine(p, Calc.K.least), dna, ladderOf(g, by), most), lean = (p) => Calc.along(by.marks, Calc.fine(p, Calc.K.least), mine, most);
     const away = i === 0 || i === g.lanes.length - 1 ? Calc.profile(baseOf(g), g.tone.dark, clearHalf(g, l)) : null; // a ruler in an outer lane
-    let seen = profiles[i], hit = look(seen); if (!hit && away) { hit = look(away); if (hit && !own.includes(hit.key)) hit = null; if (hit) seen = away; }
+    let seen = profiles[i], hit = look(seen); if (ticked && hit && !own.includes(hit.key)) hit = null; if (!hit && away) { hit = look(away); if (hit && !own.includes(hit.key)) hit = null; if (hit) seen = away; }
     const near = !!hit; hit ??= lean(seen); if (!hit && away) { hit = lean(away); if (hit) seen = away; }
-    if (hit) Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks: Calc.finish(hit, dna[hit.key].sizes, Calc.fine(seen, Calc.K.faintest), dna[hit.key].bright, true) }, seen === away ? { ruled: true } : {});
-    if (hit && !near) l.marks = Calc.allLarge(l.marks, dna[hit.key]);
-    return !!hit;
+    if (!hit) return false;
+    let marks = Calc.finish(hit, dna[hit.key].sizes, Calc.fine(seen, Calc.K.faintest), dna[hit.key].bright, true); if (!near) marks = Calc.allLarge(marks, dna[hit.key]);
+    if (ticked && Calc.beyond(marks, Calc.fine(seen), dna[hit.key].sizes)) return false; // a strong band without a size: then the sizes can be one band off
+    return Object.assign(l, { ladder: true, key: hit.key === g.ladder ? '' : hit.key, name: 'M', marks }, seen === away ? { ruled: true } : {});
   });
 }
 // Which lanes are the ladder, and which ladder? What the user chose stays: the kind of gel and the ladder.
@@ -6941,6 +6942,8 @@ function inFrames(g) {
   if (moved > 2 || lanes.some((l, i) => l === g.lanes[i] && l.ladder) || !lanes.some((l) => l.marks.length > 4)) return; // a ladder lane on which they do not agree: the question stays
   g.lanes = lanes; g.others = []; toMiddle(g); g.auto = JSON.stringify(g.lanes);
 }
+// Once more for a second ladder, now that the frame and the name are final. What the user changed stays.
+function secondLadder(g) { if (JSON.stringify(g.lanes) !== g.auto) return; for (const l of moreLadders(g, true)) toMiddle(g, l); g.auto = JSON.stringify(g.lanes); }
 // The crop can show the row of wells better than the first frame did. If it then has as many wells as a usual comb and the lanes do not, the wells count. A lane on a well stays as it is.
 function wholeComb(g) {
   const w = wellsOf(g), row = w.sure ? w.filter((x) => x > 0 && x < 1) : [], usual = (list) => Wells.COMBS.includes(list.length);
