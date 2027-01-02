@@ -1,3 +1,4 @@
-- De uitsnede wordt niet meer onnodig hoog door de cijfers en streepjes van een liniaal naast de gel. Banden die het programma toont, blijven altijd in beeld.
-- Sinds 1.15.35 krijgt een verschoven NEB 1 kb-ladder geen foute maten meer, en vraagt het programma bij een ladder van een ander merk welke het is.
-- Controleer de rand van de uitsnede altijd even: stof onder de banden kan hem nog te hoog maken.
+Geldoka 1.15.37
+
+- Een foto openen gaat ongeveer 15% sneller (gemeten op acht openbare foto's op één computer). De uitkomsten zijn gelijk gebleven: op 635 openbare foto's veranderde geen uitsnede, laan, laddernaam of band.
+- Je hoeft oudere gels dus niet opnieuw te openen.

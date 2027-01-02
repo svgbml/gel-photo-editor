@@ -77,6 +77,7 @@ const Calc = {
     const g = (sx * dy2 - dx2 * sy) / d, k = (dx1 * sy - sx * dy1) / d;
     const a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, e = y1 - y0 + g * y1, f = y3 - y0 + k * y3;
     const to = (u, v) => { const z = g * u + k * v + 1; return [(a * u + b * v + x0) / z, (e * u + f * v + y0) / z]; };
+    to.of = { a, b, c: x0, d: e, e: f, f: y0, g, k }; // for cut(), which does this for every pixel
     to.back = (x, y) => { // solves the same two equations for u and v
       const A = a - g * x, B = b - k * x, C = x - x0, D = e - g * y, E = f - k * y, F = y - y0, n = A * E - B * D;
       return [(C * E - B * F) / n, (A * F - C * D) / n];
@@ -92,12 +93,12 @@ const Calc = {
   // Cuts the frame out. most: the longest side of the result; pixels are averaged when it has to become smaller.
   cut(pic, quad, most = Infinity) {
     const [fw, fh] = Calc.frameSize(quad), k = Math.min(1, most / Math.max(fw, fh)), w = Math.max(1, Math.round(fw * k)), h = Math.max(1, Math.round(fh * k));
-    const { ch, data } = pic, to = Calc.project(quad), out = new Float32Array(w * h * ch), n = Math.min(4, Math.ceil(1 / k - 0.01)), X = pic.w - 1, Y = pic.h - 1;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let s = 0; s < n * n; s++) {
-      const [px, py] = to((x + ((s % n) + 0.5) / n) / w, (y + (Math.floor(s / n) + 0.5) / n) / h);
-      const cx = Calc.clamp(px - 0.5, 0, X), cy = Calc.clamp(py - 0.5, 0, Y), ix = Math.min(X, Math.floor(cx + 1e-6)), iy = Math.min(Y, Math.floor(cy + 1e-6));
-      const u = Math.max(0, cx - ix), v = Math.max(0, cy - iy), a = (iy * pic.w + ix) * ch, right = ix < X ? ch : 0, down = iy < Y ? pic.w * ch : 0, o = (y * w + x) * ch;
-      for (let c = 0; c < ch; c++) out[o + c] += ((data[a + c] * (1 - u) + data[a + right + c] * u) * (1 - v) + (data[a + down + c] * (1 - u) + data[a + down + right + c] * u) * v) / (n * n);
+    const { ch, data } = pic, { a: A, b: B, c: C, d: D, e: E, f: F, g: G, k: K0 } = Calc.project(quad).of, out = new Float32Array(w * h * ch), n = Math.min(4, Math.ceil(1 / k - 0.01)), nn = n * n, X = pic.w - 1, Y = pic.h - 1, off = Array.from({ length: n }, (_, i) => (i + 0.5) / n), wide = pic.w * ch;
+    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += ch) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { // written out, because this runs millions of times
+      const U = (x + off[i]) / w, V = (y + off[j]) / h, z = G * U + K0 * V + 1, px = (A * U + B * V + C) / z - 0.5, py = (D * U + E * V + F) / z - 0.5;
+      const cx = px < 0 ? 0 : px > X ? X : px, cy = py < 0 ? 0 : py > Y ? Y : py, ix = Math.min(X, Math.floor(cx + 1e-6)), iy = Math.min(Y, Math.floor(cy + 1e-6));
+      const u = Math.max(0, cx - ix), v = Math.max(0, cy - iy), a = iy * wide + ix * ch, right = ix < X ? ch : 0, down = iy < Y ? wide : 0;
+      for (let c = 0; c < ch; c++) out[o + c] += ((data[a + c] * (1 - u) + data[a + right + c] * u) * (1 - v) + (data[a + down + c] * (1 - u) + data[a + down + right + c] * u) * v) / nn;
     }
     return { w, h, ch, data: out };
   },
@@ -917,12 +918,12 @@ const Calc = {
     const most = Math.min(m, left[0]) + bright.length * 1.5 * K.bright - crowd * m * Math.max(0, n - plenty);
     const strong = Calc.at(order, 1 - 10 / n), anchor = [...P.keys()].filter((i) => P[i].rise >= strong); // the ten strongest
     let best = none;
-    const mid = middle || Math.sqrt(sizes[0] * sizes[m - 1]), place = new Float64Array(m);
+    const mid = middle || Math.sqrt(sizes[0] * sizes[m - 1]), place = new Float64Array(m), { kmin, kmax } = K;
     for (let c = mid / 3; c < mid * 3.1; c *= 1.25) {
       const u = sizes.map((s) => 1 / (1 + (s / c) ** slope)), curve = middle ? K.pc * Math.log(c / middle) ** 2 : 0;
-      for (const i of anchor) for (const j of anchor) if (j > i + 1) for (let a = 0; a < m - 2; a++) for (let b = a + 2; b < m; b++) {
-        const k = (P[j].y - P[i].y) / (u[b] - u[a]), top = P[i].y - k * u[a];
-        if (k < K.kmin || k > K.kmax || top < -0.1) continue;
+      for (const i of anchor) for (const j of anchor) if (j > i + 1) for (let a = 0, y = P[i].y, d = P[j].y - y; a < m - 2; a++) for (let b = a + 2, ua = u[a]; b < m; b++) {
+        const k = d / (u[b] - ua), top = y - k * ua;
+        if (k < kmin || k > kmax || top < -0.1) continue;
         const cost = curve + K.pk * Math.log(k / usualRun) ** 2;
         if (most - cost <= best.score) continue;
         for (let q = 0; q < m; q++) place[q] = top + k * u[q];
@@ -993,18 +994,18 @@ const Calc = {
     return list;
   },
   match(P, place, weight, sizes, bright, low, crowd = K.crowd, plenty = K.plenty, far = K.tol, least = -Infinity, left = null) { // null if it cannot get above least
-    const m = place.length, n = P.length, at = [], idx = [];
-    const lost = crowd * m * Math.max(0, n - plenty), spare = bright.length * 1.5 * K.bright - lost, cheap = Math.min(K.miss, K.end, low); // with many bands in a lane, some fit by chance
+    const m = place.length, n = P.length, at = [], idx = [], ys = P.ys ??= Float64Array.from(P, (p) => p.y), { miss, end, out, faint, off } = K; // this runs up to a million times per photo
+    const lost = crowd * m * Math.max(0, n - plenty), spare = bright.length * 1.5 * K.bright - lost, cheap = Math.min(miss, end, low); // with many bands in a lane, some fit by chance
     let score = 0, z = 0, owed = 0, passed = 0;
     for (let q = 0; q < m; q++) {
       if (left && score - owed * cheap - passed + Math.min(m - q, left[z]) + spare <= least) return null; // even if all the others fit perfectly
-      const y = place[q], gap = Math.min(q ? y - place[q - 1] : 1, q < m - 1 ? place[q + 1] - y : 1), allow = Calc.clamp(gap * 0.35, 0.003, far);
+      const y = place[q], gap = Math.min(q ? y - place[q - 1] : 1, q < m - 1 ? place[q + 1] - y : 1), allow = Math.max(0.003, Math.min(far, gap * 0.35));
       let k = -1;
-      while (z < n && P[z].y < y - allow) passed += weight[z++] * K.out;
-      for (let e = z; e < n && P[e].y <= y + allow; e++) if (k < 0 || Math.abs(P[e].y - y) < Math.abs(P[k].y - y)) k = e;
+      while (z < n && ys[z] < y - allow) passed += weight[z++] * out;
+      for (let e = z; e < n && ys[e] <= y + allow; e++) if (k < 0 || Math.abs(ys[e] - y) < Math.abs(ys[k] - y)) k = e;
       if (k < 0) { if (y < 1) owed += gap < 0.007 ? 0.3 : 1; continue; }
-      score -= owed * (idx.length ? K.miss : K.end); owed = 0; // a band missing in the middle counts more than at an end
-      score += (K.faint + (1 - K.faint) * weight[k]) * (1 - K.off * (Math.abs(P[k].y - y) / allow) ** 2);
+      score -= owed * (idx.length ? miss : end); owed = 0; // a band missing in the middle counts more than at an end
+      score += (faint + (1 - faint) * weight[k]) * (1 - off * (Math.abs(ys[k] - y) / allow) ** 2);
       at.push(q); idx.push(k); z = k + 1;
     }
     score -= owed * low; // below the last band found: ran off the gel or into the front

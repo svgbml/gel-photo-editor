@@ -64,6 +64,16 @@ const Wells = {
       out[q] += a * from[u - t] + b * from[u - gap] + c * from[u] + d * from[u + gap] + e * from[u + t] + f * from[z - t] + g * from[z - gap] + h * from[z] + i * from[z + gap] + j * from[z + t] + l * from[v - t] + m * from[v - gap] + n * from[v] + o * from[v + gap] + p * from[v + t];
     }
   },
+  add4([o0, o1, o2, o3], from, k, gap) { // the same for four filters over one picture: every point is read once instead of four times. k: their 60 numbers
+    const { W, H } = Wells, wide = W + 16, s = gap * wide, t = 2 * gap;
+    for (let y = 0, q = 0; y < H; y++) for (let x = 0, z = (y + 4) * wide + 8; x < W; x++, z++, q++) {
+      const u = z - s, v = z + s, a = from[u - t], b = from[u - gap], c = from[u], d = from[u + gap], e = from[u + t], f = from[z - t], g = from[z - gap], h = from[z], i = from[z + gap], j = from[z + t], l = from[v - t], m = from[v - gap], n = from[v], o = from[v + gap], p = from[v + t];
+      o0[q] += k[0] * a + k[1] * b + k[2] * c + k[3] * d + k[4] * e + k[5] * f + k[6] * g + k[7] * h + k[8] * i + k[9] * j + k[10] * l + k[11] * m + k[12] * n + k[13] * o + k[14] * p;
+      o1[q] += k[15] * a + k[16] * b + k[17] * c + k[18] * d + k[19] * e + k[20] * f + k[21] * g + k[22] * h + k[23] * i + k[24] * j + k[25] * l + k[26] * m + k[27] * n + k[28] * o + k[29] * p;
+      o2[q] += k[30] * a + k[31] * b + k[32] * c + k[33] * d + k[34] * e + k[35] * f + k[36] * g + k[37] * h + k[38] * i + k[39] * j + k[40] * l + k[41] * m + k[42] * n + k[43] * o + k[44] * p;
+      o3[q] += k[45] * a + k[46] * b + k[47] * c + k[48] * d + k[49] * e + k[50] * f + k[51] * g + k[52] * h + k[53] * i + k[54] * j + k[55] * l + k[56] * m + k[57] * n + k[58] * o + k[59] * p;
+    }
+  },
   net(image, { weights, scale, C = Wells.C } = Wells) {
     const { W, H, dilate } = Wells, raw = atob(weights);
     let at = 0, input = [Float32Array.from(image)];
@@ -71,7 +81,9 @@ const Wells = {
     dilate.forEach((gap, layer) => {
       const last = layer === dilate.length - 1, outs = Array.from({ length: last ? 1 : C }, () => new Float32Array(W * H));
       const rim = input.map((a) => { const r = new Float32Array((W + 16) * (H + 8)); for (let y = 0; y < H; y++) r.set(a.subarray(y * W, (y + 1) * W), (y + 4) * (W + 16) + 8); return r; });
-      for (const out of outs) for (const from of rim) Wells.add(out, from, Array.from({ length: 15 }, () => next(scale[layer][0])), gap);
+      const filters = outs.map(() => rim.map(() => Array.from({ length: 15 }, () => next(scale[layer][0])))), four = outs.length - outs.length % 4;
+      for (let i = 0; i < four; i += 4) rim.forEach((from, j) => Wells.add4(outs.slice(i, i + 4), from, Float64Array.from([0, 1, 2, 3].flatMap((r) => filters[i + r][j])), gap));
+      for (let i = four; i < outs.length; i++) rim.forEach((from, j) => Wells.add(outs[i], from, filters[i][j], gap));
       for (const out of outs) { const k = next(scale[layer][1]); for (let i = 0; i < out.length; i++) { out[i] += k; if (!last && out[i] < 0) out[i] = 0; } }
       input = outs;
     });
