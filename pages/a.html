@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.32',      // the release gets the same number, with a v in front
+  version: '1.15.33',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -1301,7 +1301,8 @@ globalThis.Ladders = {
 };
 // This band is clearly stronger than the next larger one. A reading in which it is not lies one band off.
 for (const k of ['neb100', 'gr100', 'gr100p']) Ladders[k].bright.over = 500;
-Ladders.neb1k.bright.main = 3000;
+Ladders.neb1k.bright.main = Ladders.neb1k.bright.foot = 3000;
+Ladders.neb100.bright.foot = 500;
 </script>
 <script>
 'use strict';
@@ -2419,6 +2420,8 @@ const Calc = {
   },
   // The large sizes lie close together, so with one missing the others are easily one band off. Then there are no sizes above the thickest band.
   allLarge(marks, { sizes, bright }) { const top = Math.max(...bright); return sizes.every((s) => s <= top || marks.some((m) => m.size === s)) ? marks : marks.filter((m) => m.size <= top); },
+  // With the largest size and one more missing, the large sizes cannot be counted from either end. Then there are none above the foot: the smallest thick band. Unless the largest one left is a thick band itself.
+  noCount(marks, { sizes, bright }) { const gone = sizes.filter((s) => s > bright.foot && marks.every((m) => m.size !== s)); return gone.length > 1 && gone.includes(sizes[0]) && !bright.includes(Math.max(...marks.map((m) => m.size ?? 0))) ? marks.filter((m) => !(m.size > bright.foot)) : marks; },
   // A known ladder tells how far every size ran in this gel, and so where the bands of any other ladder lie. Samples hardly ever fit that.
   // marks: the known ladder, main: its key. Returns { key, hits }, or null if no ladder fits or two fit about as well.
   beside(marks, peaks, ladders, main, strongest = 0) { // strongest: the strongest band of the gel; the bands of a ladder are not much weaker
@@ -5825,7 +5828,7 @@ function relane(g, count) { // in the frame from before the crop; a crop that th
 }
 // The same ladder in the same lane of both halves, with a size on each of its bright bands: that only happens if there really are two rows.
 const sameLadder = (a, b) => {
-  const of = (g) => (certain(g) ? g.lanes.filter((l) => l.ladder && l.marks.length && Ladders[ladderOf(g, l)].bright.every((s) => l.marks.some((m) => m.size === s))) : []);
+  const of = (g) => (certain(g) ? g.lanes.filter((l) => l.ladder && l.marks.length && ((bright) => bright.every((s) => l.marks.some((m) => m.size === s) || s > bright.foot && l.marks.every((m) => m.size <= bright.foot)))(Ladders[ladderOf(g, l)].bright)) : []);
   return of(a).some((l) => of(b).some((k) => ladderOf(a, l) === ladderOf(b, k) && Math.abs(l.x - k.x) < 0.03));
 };
 function ready(g) { // gives the message about it, or null if there was nothing to do
@@ -6905,7 +6908,7 @@ function findLadder(g, only = null) {
   toMiddle(g, only);
 }
 const flatTops = (g, only = null) => { // overexposed bands, and large sizes that are one band off
-  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright); }
+  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.noCount(Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright), { sizes, bright }); }
 };
 function shift(g, by) { // moves the values along the bands that were found
   for (const l of g.lanes) if (l.ladder) { const sizes = sizesOf(g, l); l.marks.sort((a, b) => a.y - b.y); l.marks = l.marks.map((m) => { const i = sizes.indexOf(m.size), s = i < 0 ? undefined : sizes[i + by]; return s ? { y: m.y, size: s } : { y: m.y }; }); }
