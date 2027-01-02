@@ -335,7 +335,7 @@ function tighten(gelNow) {
   return true;
 }
 function tightBox(g) {
-  const w = wellsOf(g), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder && !k.ruled).map((k) => k.x)); // lines beside a ladder on a ruler are those of the ruler
+  const w = wellsOf(g), [l, t, r, b] = Calc.tight(baseOf(g), g.tone.dark, g.lanes.map((k) => k.x), w.sure ? w.top : null, g.lanes.filter((k) => k.ladder && !k.ruled).map((k) => k.x), g.lanes.flatMap((k) => bandsIn(g, k, true).map((m) => m.y))); // lines beside a ladder on a ruler are those of the ruler
   const ys = [...g.lanes.flatMap((k) => k.marks.map((m) => m.y)), ...g.notes.flatMap((k) => [k.y, k.y2])], xs = g.notes.flatMap((k) => [k.x, k.x2]);
   return [Math.min(l, ...xs), Math.min(t, ...ys.map((y) => y - 0.02)), Math.max(r, ...xs), Math.max(b, ...ys.map((y) => y + 0.02))].map((v) => Calc.clamp(v, 0, 1));
 }

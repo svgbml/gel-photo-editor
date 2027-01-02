@@ -1,4 +1,3 @@
-- Een NEB 1 kb-ladder die een of meer banden verschoven leek, krijgt geen foute maten meer. De naam blijft staan en je klikt de banden zelf aan.
-- Houdt een ladder twee of meer sterke banden over waar geen maat bij past, dan vraagt het programma welke ladder het is in plaats van er een te kiezen.
-- Sinds 1.15.33 blijven grote maten leeg als het programma ze niet zeker kan tellen.
-- Vergelijk de groottes altijd met het etiket van je ladder.
+- De uitsnede wordt niet meer onnodig hoog door de cijfers en streepjes van een liniaal naast de gel. Banden die het programma toont, blijven altijd in beeld.
+- Sinds 1.15.35 krijgt een verschoven NEB 1 kb-ladder geen foute maten meer, en vraagt het programma bij een ladder van een ander merk welke het is.
+- Controleer de rand van de uitsnede altijd even: stof onder de banden kan hem nog te hoog maken.
