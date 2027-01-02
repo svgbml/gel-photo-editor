@@ -638,7 +638,7 @@ function inFrames(g) {
     Calc.floor = Calc.K.lane; try { guessLadder(k); } finally { Calc.floor = 0; }
     if (k.strange) return back();
     if (k.kind !== 'dna' || k.two || !certain(k) || !k.lanes.some((l) => l.ladder && l.marks.length > 4)) continue;
-    if (k.ladder !== g.ladder) return back();
+    if (k.ladder !== g.ladder || k.lanes.some((l) => l.ladder && Calc.beyond(l.marks, Calc.fine(profileOf(k, l)), sizesOf(k, l)) > 1)) return back(); // another name, or strong bands without a size: another brand
     const from = Calc.project(k.quad); seen.push(k.lanes.map((l) => ({ ...l, marks: l.marks.map((m) => ({ ...m, y: at.back(...from(l.x, m.y))[1] })) })));
   }
   back();
