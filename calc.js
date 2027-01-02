@@ -1124,6 +1124,7 @@ const Calc = {
   noCount(marks, { sizes, bright }) { const gone = sizes.filter((s) => s > bright.foot && marks.every((m) => m.size !== s)); return gone.length > 1 && gone.includes(sizes[0]) && !bright.includes(Math.max(...marks.map((m) => m.size ?? 0))) ? marks.filter((m) => !(m.size > bright.foot)) : marks; },
   // How many strong bands of a ladder lane have no size: between its marks, just above its largest size, and below its smallest one (not with a small one, where primers can lie).
   beyond(marks, peaks, sizes) {
+    if (marks.length < 5) return 0; // too few to say what a strong band is here
     const ys = marks.map((m) => m.y).sort((a, b) => a - b), has = (s) => marks.some((m) => m.size === s), mid = Calc.at(Calc.sort(peaks.filter((p) => ys.some((y) => Math.abs(y - p.y) < 0.012)).map((p) => p.rise)), 0.5), top = has(sizes[0]) ? ys[0] - 3 * (ys[1] - ys[0]) : ys[0], low = has(sizes.at(-1)) && sizes.at(-1) >= 250 ? 1 : ys.at(-1);
     return peaks.filter((p) => p.y > top && p.y < low && p.rise >= mid / 2 && ys.every((y) => Math.abs(y - p.y) >= 0.012)).length;
   },

@@ -1253,4 +1253,5 @@ test('strong bands of a ladder lane that have no size are counted: another brand
   assert.equal(n(), 0); assert.equal(n([0.325], [0.8]), 2, 'between the marks and below the smallest size'); assert.equal(n([0.325, 0.2], [0.308]), 0, 'a weak one, and the other edge of a band');
   assert.equal(n([0.2], [0.25]), 2, 'just above the largest size'); assert.equal(n([0.05]), 0, 'the wells'); assert.equal(Calc.beyond(marks.slice(1), at([0.2], [0.25]).slice(1), sizes), 0, 'the largest size is missing: those are large sizes');
   assert.equal(Calc.beyond(marks, at([0.8], [0.9]), [...sizes.slice(0, -1), 100].map((s, i) => (i === 9 ? 100 : s))), 0, 'below a small size primers can lie');
+  assert.equal(Calc.beyond(marks.slice(0, 4), at([0.7], [0.8]), sizes), 0, 'four marks are too few');
 });
