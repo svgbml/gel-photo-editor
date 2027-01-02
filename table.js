@@ -112,6 +112,9 @@ const awayText = (g) => { // the lanes and bands outside the crop
   return [...(lanes.length ? [lanes.length === 1 && names.length ? t('awayLane', { name: names[0] }) : t('awayLanes', { n: lanes.length })] : []), ...(bands ? [t('awayBands', { n: bands })] : [])].join(', ');
 };
 
+// The lowest four bands also fit the smallest sizes of this ladder: then the user is asked, and nothing changes by itself.
+const lowFour = (g, l) => (ladderOf(g, l) === 'neb1k' ? Calc.four(Calc.fine(lineOf(g, l), Calc.K.least), sizesOf(g, l), l.marks) : null);
+
 // ---------- the checks before saving ----------
 // A check is done once the user has confirmed exactly what stood there then: seen holds short descriptions of it. A change asks again.
 function checksOf(first) {
@@ -125,6 +128,7 @@ function checksOf(first) {
     if (!lanes.length) add(g, 'noLadder', 'noLadder', 'gel', t('chk_noLadder', { gel: name }));
     else if (g.others.length || !sized.length) add(g, 'which', `which ${ladderOf(g, lanes[0])}`, 'gel', t('chk_which', { gel: name }), lanes[0], g.others.length > 0);
     else add(g, 'ladder', `ladder ${lanes.map((l) => `${spotOf(g, l)} ${ladderName(g, l)} ${l.marks.map((m) => m.size ?? '?')}`).join('; ')}`, 'gel', t('chk_ladder', { gel: name, name: [...new Set(lanes.map((l) => ladderName(g, l)))].join(', ') }), lanes[0]);
+    if (!g.others.length) for (const l of lanes) if (lowFour(g, l)) add(g, 'foot', `foot ${spotOf(g, l)}`, 'gel', t('chk_foot', { gel: name, n: labelOf(g, l) }), l);
     for (const l of natural(g)) { const odd = oddOf(g, l); if (odd) add(g, 'lane', `lane ${spotOf(g, l)} ${roleOf(l)} ${wantsOf(g, l)} ${odd.text}`, 'gel', t('chk_lane', { gel: name, n: numberOf(g, l), text: odd.text[0].toLowerCase() + odd.text.slice(1).replace(/\.$/, '') }), l); }
   }
   return out;
@@ -349,6 +353,8 @@ function ladderPart(g, l, of) {
   else if (which) out.push(askBox(g.upside && !laddersOf(g).length ? t('upside') : t(g.others.length ? 'ladderWhich' : 'noSizes'), ...[...new Set([ladderOf(g, l), ...g.others])].filter((k) => g.others.length && Ladders[k]?.kind === ladderKind(g)).map((k) => link(Ladders[k].name, () => pickIt(k), '')), ...(g.upside ? [link(t('turnOver'), () => $('turnOver').onclick(), '')] : []), ...(g.kind === 'protein' && g.others.length && !g.chosen ? [link(t('isAgarose'), () => change(() => toAgarose(g)), '')] : []), ...(g.others.length ? [] : [link(t('noSizesYes'), () => confirmed(which), '')])), el('h3', {}, t('ladderPick')), s, ...(!['dna', 'protein'].includes(ladderKind(g)) || recall('my-ladders', []).some((k) => Ladders[k]?.kind === ladderKind(g)) ? [] : [link(t('labLadders'), () => openTool('bands', 'myLadders'))]));
   else out.push(s);
   out.push(...sizePart(g, l));
+  const low = of('foot', l), four = low && !low.done && lowFour(g, l);
+  if (four) { const [a, b, c, d] = four.map((m) => show(g, m.size)); out.push(askBox(t('footAsk', { a, b, c, d: `${d} ${g.unit}` }), link(t('footYes'), () => confirmed(low), ''), link(t('footNo', { a, d }), () => change(() => { l.marks = four; toMiddle(g, l); }), ''))); }
   const sets = ladderSets(g), names = sets.map((k) => (sets.length > 1 ? `${k.mark} ${k.name}` : k.name)).join(', '); // the answer holds for all ladders
   if (ask) out.push(ask.done ? toldBox(t('chk_ladder', { gel: t('chk_gel', { letter: letterOf(g) }), name: names }) + '.', ask) : askBox(t('ladderAsk', { name: names }), link(t('ladderRight'), () => confirmed(ask), 'act')));
   out.push(link(t('ladderMore'), () => openTool('bands')));

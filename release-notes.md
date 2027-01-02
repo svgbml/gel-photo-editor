@@ -1,4 +1,4 @@
-Geldoka 1.15.43
+Geldoka 1.15.44
 
-- Klik je op een band van de ladder, dan staan alle maten van die ladder nu direct in beeld in plaats van in een lijst. De maat die het programma vraagt is vet, maten die op die hoogte niet kunnen zijn gedimd. Dat scheelt één klik per band.
-- Een ladder met meer dan 16 maten, zoals NEB 1 kb Plus, houdt de lijst.
+- Passen de onderste vier banden van NEB 1 kb ook bij 2000, 1500, 1000 en 500 bp terwijl er andere maten bij staan, dan vraagt het programma nu of er banden van de gel gelopen zijn. Eerder bleven zulke fouten onopgemerkt en waren alle maten op die gel te hoog.
+- Er verandert niets zonder jouw klik. Heb je oudere gels met een 1 kb-ladder waarvan je de naam zelf gekozen hebt, open ze dan nog eens: de vraag verschijnt ook daar.
