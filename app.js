@@ -626,6 +626,34 @@ function lookAgain(g) {
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
 }
+// The name is still open, but that can hang on where the frame happens to end. Read in six frames that end a little elsewhere: certain in at least two and nowhere another name, then the name is certain. A size that lies elsewhere in one of them, or shares its place with another size, stays empty; with more than two such sizes the question stays. None certain in the first three: then the rest is not read.
+function inFrames(g) {
+  const own = ownLadders('dna'), { agree, frames, apart } = Calc.K;
+  if (g.tone.dark || g.picked || g.two || g.upside || g.strange || g.kind !== 'dna' || !g.others.length || !own.includes(g.ladder) || !g.lanes.some((l) => l.ladder) || JSON.stringify(g.lanes) !== g.auto) return; // what the user changed stays
+  const at = Calc.project(g.quad), w = wellsOf(g), seen = [], had = [...cache], back = () => { cache.clear(); for (const [key, v] of had) cache.set(key, v); }; // the other frames may not push out what is known of this one
+  for (const [n, [t, b]] of frames.entries()) {
+    if (n === 3 && !seen.length) return back();
+    const k = { ...structuredClone(g), chosen: true }; moveFrame(k, [at(0, t), at(1, t), at(1, b), at(0, b)]); if (k.lanes.length !== g.lanes.length) continue;
+    kept(wellsKey(k), () => Object.assign([...w], w, { top: (w.top - t) / (b - t), two: w.two && (w.two - t) / (b - t) })); // the same wells, seen from this frame
+    Calc.floor = Calc.K.lane; try { guessLadder(k); } finally { Calc.floor = 0; }
+    if (k.strange) return back();
+    if (k.kind !== 'dna' || k.two || !certain(k) || !k.lanes.some((l) => l.ladder && l.marks.length > 4)) continue;
+    if (k.ladder !== g.ladder) return back();
+    const from = Calc.project(k.quad); seen.push(k.lanes.map((l) => ({ ...l, marks: l.marks.map((m) => ({ ...m, y: at.back(...from(l.x, m.y))[1] })) })));
+  }
+  back();
+  if (seen.length < agree) return;
+  let moved = 0;
+  const lanes = g.lanes.map((l, i) => {
+    const all = seen.map((k) => k[i]), { ladder, key, name, ruled } = all[0]; if (!ladder || key && !own.includes(key) || all.some((k) => !k.ladder || k.key !== key)) return l;
+    const marks = all.flatMap((k) => k.marks), sizes = [...new Set(marks.map((m) => m.size))], ys = (s) => Calc.sort(marks.filter((m) => m.size === s).map((m) => m.y));
+    moved = Math.max(moved, sizes.filter((s) => ys(s).at(-1) - ys(s)[0] >= apart).length);
+    const good = sizes.filter((s) => { const y = ys(s); return y.length >= agree && y.at(-1) - y[0] < apart && marks.every((m) => m.size === s || Math.abs(m.y - Calc.at(y, 0.5)) >= apart / 2); });
+    return { ...l, ladder, key, name, marks: good.map((s) => ({ ...marks.find((m) => m.size === s), y: Calc.at(ys(s), 0.5) })).sort((a, b) => a.y - b.y), ...(ruled ? { ruled } : {}) };
+  });
+  if (moved > 2 || lanes.some((l, i) => l === g.lanes[i] && l.ladder) || !lanes.some((l) => l.marks.length > 4)) return; // a ladder lane on which they do not agree: the question stays
+  g.lanes = lanes; g.others = []; toMiddle(g); g.auto = JSON.stringify(g.lanes);
+}
 // The crop can show the row of wells better than the first frame did. If it then has as many wells as a usual comb and the lanes do not, the wells count. A lane on a well stays as it is.
 function wholeComb(g) {
   const w = wellsOf(g), row = w.sure ? w.filter((x) => x > 0 && x < 1) : [], usual = (list) => Wells.COMBS.includes(list.length);

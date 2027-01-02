@@ -19,7 +19,7 @@ const K = {
   twins: [5, 0.75, 0.06, 0.06, 1.5, 0.45], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, how weak a band may be against the strongest, and the limits for wide and like: bands at even distances come back by chance
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, mine: 4, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, mine: 4, agree: 2, frames: [[0, 0.92], [0, 0.96], [0, 1.04], [0, 1.08], [-0.03, 1], [0.03, 1]], dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -917,7 +917,7 @@ const Calc = {
     for (let i = n - 1; i >= 0; i--) left.unshift(left[0] + K.faint + (1 - K.faint) * weight[i]);
     const most = Math.min(m, left[0]) + bright.length * 1.5 * K.bright - crowd * m * Math.max(0, n - plenty);
     const strong = Calc.at(order, 1 - 10 / n), anchor = [...P.keys()].filter((i) => P[i].rise >= strong); // the ten strongest
-    let best = none;
+    let best = { score: Calc.floor ?? 0, hits: [] }; // floor: a fit below this is not worth looking for
     const mid = middle || Math.sqrt(sizes[0] * sizes[m - 1]), place = new Float64Array(m), { kmin, kmax } = K;
     for (let c = mid / 3; c < mid * 3.1; c *= 1.25) {
       const u = sizes.map((s) => 1 / (1 + (s / c) ** slope)), curve = middle ? K.pc * Math.log(c / middle) ** 2 : 0;
@@ -944,7 +944,7 @@ const Calc = {
       const score = r.score - (middle ? K.pc * Math.log(c / middle) ** 2 : 0) - K.pk * Math.log(k / usualRun) ** 2 - exact * Math.min(1, Math.sqrt(near.off) / K.close2);
       best = { ...r, score, c, top, k, slope };
     }
-    return { ...best, P, weight, far };
+    return { ...(best.hits.length ? best : none), P, weight, far };
   },
   // No gel follows the curve exactly. Once the ladder is chosen, walk from the middle bands to both ends: the shift against the curve tells where the next band must be.
   // Weaker peaks count here too. None of this counts for the choice, because with it a wrong ladder fits better too.

@@ -193,7 +193,20 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     });
     const n = got[0][1]; assert.ok(n > 0); assert.deepEqual(got, [[0, n, true], [1, n, false], [1, n, false], [1, n, false], [1, 'x']]); await page.context().close();
   };
-  const parts = { sizes, finder, lab, again, crop, rows, tall, ruled, paper }, only = process.argv.slice(2);
+  // still open which ladder it is: read in six frames, and only names and sizes that agree count
+  const frames = async () => {
+    const page = await open(); await page.evaluate(() => localStorage.setItem(`${TOOL.id}:my-ladders`, JSON.stringify(['gr1k', 'neb1k']))); await page.click('#example'); await page.waitForSelector('#work:not([hidden])');
+    const got = await page.evaluate(() => {
+      const g = gel(), real = guessLadder, was = JSON.stringify(g), out = [], back = () => { Object.assign(g, JSON.parse(was)); delete g.strange; g.picked = false; g.others = ['neb1k']; for (const l of g.lanes) l.marks = []; g.auto = JSON.stringify(g.lanes); };
+      const tell = (f, before = () => {}) => { back(); before(); let n = 0; window.guessLadder = (k) => { real(k); f(k, n++); }; inFrames(g); const m = g.lanes.find((l) => l.ladder).marks; out.push([g.others.length, m.length > 5, m.some((p) => p.size === 500)]); };
+      const open = (k) => { k.others = ['neb1k']; }, marks = (k) => k.lanes.find((l) => l.ladder).marks;
+      tell(() => {}); tell((k, n) => { if (n > 1) open(k); }); tell((k, n) => { if (n) open(k); }); tell((k, n) => { if (n === 4) k.ladder = 'neb1k'; }); tell((k, n) => { if (n === 5) { open(k); k.strange = true; } });
+      tell((k, n) => { if (n === 3) marks(k).find((p) => p.size === 500).y += 0.05; }); tell((k, n) => { if (n === 3) { const l = k.lanes.find((q) => q.ladder), o = k.lanes.find((q) => !q.ladder); Object.assign(o, { ladder: true, marks: l.marks }); Object.assign(l, { ladder: false, marks: [] }); } }); tell((k, n) => { if (n === 3) for (const p of marks(k).slice(-3)) p.y += 0.02; }); tell((k, n) => { if (n < 3) open(k); }); tell(() => {}, () => { g.lanes[1].name = 'x'; }); tell(() => {}, () => { g.strange = true; });
+      localStorage.setItem(`${TOOL.id}:my-ladders`, JSON.stringify(['neb1k'])); tell(() => {}); window.guessLadder = real; return out;
+    });
+    const named = [0, true, true], asks = [1, false, false]; assert.deepEqual(got, [named, named, asks, asks, asks, [0, true, false], asks, asks, asks, asks, asks, asks]); await page.context().close();
+  };
+  const parts = { sizes, finder, lab, again, frames, crop, rows, tall, ruled, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -27,7 +27,7 @@ const DNA = [[1500], [620], [3400, 800], [5500, 1700], [], [2200, 700]];
       const page = await open(['neb100', 'neb1k']); await page.evaluate(invent, { rows: [['neb100', ...DNA.map((l) => l.filter((s) => s < 1600)), [1100], [480], [350], [900], [750], [300]], ['neb1k', ...DNA, [1100], [4500], [1200], [900], [7000], [2600]]] });
       const got = await page.evaluate(() => S.gels.map((g) => [g.ladder, certain(g), laddersOf(g).length])); assert.equal(got.length, 2);
       got.forEach(([key, sure], i) => assert.ok(!sure || key === ['neb100', 'neb1k'][i], `row ${i + 1} is called ${key} without a question`));
-      assert.ok(await page.evaluate(() => checks().some((c) => c.key === 'which')), 'the program asks'); await page.context().close();
+      assert.equal(await page.evaluate(() => checks().some((c) => c.key === 'which')), got.some(([, sure]) => !sure), 'the program asks if a row is not certain, and only then'); await page.context().close();
     },
     // No lane at all in the figure: the whole gel without names, not an error on the screen for the figure.
     hidden: async () => {
