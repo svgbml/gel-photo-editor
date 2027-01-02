@@ -308,9 +308,10 @@ function bandPart(g, l) {
 // keyBands: the sizes that must be among the two before the program dares to fill in the rest. Measured on real gels: with other bands of a 100 bp or 1 kb ladder too many sizes end up one band off.
 const brightOf = (g, l) => Ladders[ladderOf(g, l)]?.bright ?? [], keyBands = (bright) => (bright.over ? [bright.over, 1000] : bright.main ? [bright.main] : []);
 const enough = (marks, bright) => marks.length > 1 && keyBands(bright).every((v) => marks.some((m) => m.size === v));
+const outOfOrder = (l, y, size) => l.marks.some((m) => m.size && Math.abs(m.y - y) >= 0.004 && m.size !== size && (m.size > size) !== (m.y < y));
 function sizeBand(g, l, y, size) {
   const same = (m) => Math.abs(m.y - y) < 0.004, had = l.marks.filter((m) => m.size), rest = had.filter((m) => !same(m) && m.size !== size), bright = brightOf(g, l), keys = keyBands(bright), before = (a, b) => a.y - b.y;
-  if (size && rest.some((m) => (m.size > size) !== (m.y < y))) { say('sizeOrder'); lanePanel(g); return; }
+  if (size && outOfOrder(l, y, size)) { say('sizeOrder'); lanePanel(g); return; }
   const all = [...rest, ...(size ? [{ y, size }] : [])].sort(before); let more = [];
   if (size && had.length < 3 && !enough(had, bright) && enough(all, bright)) {
     const first = all.find((m) => m.size === keys[0]) ?? all[0], two = [first, all.find((m) => m.size === keys[1]) ?? all.findLast((m) => m !== first)];
@@ -319,12 +320,18 @@ function sizeBand(g, l, y, size) {
   if (message?.[0] === 'sizeOrder') say();
   change(() => { l.marks = [...all, ...more].sort(before); });
 }
+const LISTED = 16; // with more sizes than this the figures would make the panel longer than the gel: a list
 function sizePart(g, l) {
   const sizes = sizesOf(g, l), known = l.marks.filter((m) => m.size); if (sizes.length < 2 || g.others.length) return [];
   const bright = brightOf(g, l), keys = keyBands(bright), unit = (v) => `${show(g, v)} ${g.unit}`, first = keys[0] ?? (g.kind === 'protein' ? sizes[0] : bright.length === 1 ? bright[0] : 0), next = keys.find((v) => !known.some((m) => m.size === v)), top = Math.max(...known.map((m) => m.size)), out = [];
   if (bandPick !== null) {
-    const s = el('select', { id: 'bandIs' }, el('option', { value: '' }, t('noSize')), ...sizes.map((v) => el('option', { value: v }, unit(v)))); s.value = known.find((m) => Math.abs(m.y - bandPick) < 0.004)?.size ?? ''; s.onchange = () => sizeBand(g, l, bandPick, Number(s.value));
-    out.push(el('label', { className: 'sideField' }, el('span', {}, t('bandIs')), s));
+    const y = bandPick, has = known.find((m) => Math.abs(m.y - y) < 0.004)?.size ?? 0, asked = has ? 0 : !known.length ? first : known.length < 3 && !enough(known, bright) ? next : 0;
+    if (sizes.length > LISTED) { const s = el('select', { id: 'bandIs' }, el('option', { value: '' }, t('noSize')), ...sizes.map((v) => el('option', { value: v }, unit(v)))); s.value = has || ''; s.onchange = () => sizeBand(g, l, y, Number(s.value)); out.push(el('label', { className: 'sideField' }, el('span', {}, t('bandIs')), s)); }
+    else { // all sizes in sight, from large to small like the ladder itself: one click instead of opening a list
+      const pick = (v, text) => { const e = el('button', { type: 'button', value: v, className: v && v === asked ? 'asked' : '', onclick: () => { sizeBand(g, l, y, v); document.querySelector(`#bandIs [value="${v}"]`)?.focus({ preventScroll: true }); } }, text); e.setAttribute('aria-pressed', v === has); if (v) e.setAttribute('aria-label', unit(v)); if (v && outOfOrder(l, y, v)) e.setAttribute('aria-disabled', 'true'); return e; }; // a size in the wrong order stays in its place, and a click on it says why
+      const box = el('div', { id: 'bandIs' }, ...sizes.map((v) => pick(v, show(g, v))), pick(0, t('noSize'))); box.setAttribute('role', 'group'); box.setAttribute('aria-labelledby', 'bandIsName');
+      out.push(el('p', { id: 'bandIsName' }, `${t('bandIs')} (${g.unit})`), box);
+    }
   }
   if (!known.length) out.push(el('p', { role: 'status' }, `${t('sizeFirst')}${first ? ` ${t(g.kind === 'protein' ? 'sizeHigh' : 'sizeBright', { size: unit(first) })}` : ''}`));
   else if (known.length < 3 && !enough(known, bright)) out.push(el('p', { role: 'status' }, next ? t('sizeNext', { size: unit(next) }) : t(keys.length || g.kind === 'protein' ? 'sizeLast' : 'sizeSecond')));

@@ -154,15 +154,15 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       const was = await marks(k); await look((i) => change(() => { gel().lanes[i].marks = []; }), k); await page.locator('#strips .laneFoot').nth(k).click(); await says(first);
       for (const [size, then] of steps) {
         await press(k, was, size); if (size === 3000) await page.screenshot({ path: dir + 'table-click.png' });
-        if (size === 500 && k === 9) { await page.selectOption('#bandIs', '5000'); assert.match(await page.innerText('#status'), /hoger op de gel/); }
-        await page.selectOption('#bandIs', String(size)); assert.equal(await page.innerText('#status'), ''); if (size === 1000 || k === 9 && size === 500) await page.locator('#strips .laneFoot').nth(k ? 3 : 4).click().then(() => page.locator('#strips .laneFoot').nth(k).click()); await says(then);
+        if (size === 500 && k === 9) { assert.equal(await page.getAttribute('#bandIs [value="5000"]', 'aria-disabled'), 'true'); assert.equal(await page.getAttribute('#bandIs [value="500"]', 'aria-disabled'), null); await page.locator('#bandIs [value="5000"]').dispatchEvent('click'); assert.match(await page.innerText('#status'), /hoger op de gel/); }
+        await page.click(`#bandIs [value="${size}"]`); assert.equal(await page.innerText('#status'), ''); if (size === 1000 || k === 9 && size === 500) await page.locator('#strips .laneFoot').nth(k ? 3 : 4).click().then(() => page.locator('#strips .laneFoot').nth(k).click()); await says(then);
       }
       const now_ = await marks(k), want = was.filter((m) => k || m[0] <= 1000); assert.deepEqual(now_.map((m) => m[0]), want.map((m) => m[0]), 'the sizes'); now_.forEach(([size, y], i) => near(y, want[i][1], 0.003, `${size}`));
-      if (!k) { for (const size of [1200, 1517]) { await press(k, was, size); await page.selectOption('#bandIs', String(size)); } assert.deepEqual((await marks(k)).map((m) => m[0]), was.map((m) => m[0]), 'the largest by hand'); }
+      if (!k) { for (const size of [1200, 1517]) { await press(k, was, size); await page.click(`#bandIs [value="${size}"]`); } assert.deepEqual((await marks(k)).map((m) => m[0]), was.map((m) => m[0]), 'the largest by hand'); }
     }
     const all_ = await marks(0); await look((m) => change(() => { gel().lanes[0].marks = m.filter(([size]) => size <= 500).map(([size, y]) => ({ size, y })); }), all_); await page.locator('#strips .laneFoot').nth(3).click(); await page.locator('#strips .laneFoot').nth(0).click(); await says(/Boven 500 bp staan geen groottes/); // the large sizes were left out on purpose: clicking 1000 only adds 1000
-    await press(0, all_, 1000); await page.selectOption('#bandIs', '1000'); assert.deepEqual((await marks(0)).map((m) => m[0]), [1000, 500, 400, 300, 200, 100]); await look((m) => change(() => { gel().lanes[0].marks = m.map(([size, y]) => ({ size, y })); }), all_); await page.locator('#strips .laneFoot').nth(9).click();
-    await press(9, await marks(9), 2000); assert.equal(await page.inputValue('#bandIs'), '2000'); await page.screenshot({ path: dir + 'table-clicked.png' });
+    await press(0, all_, 1000); await page.click('#bandIs [value="1000"]'); assert.deepEqual((await marks(0)).map((m) => m[0]), [1000, 500, 400, 300, 200, 100]); await look((m) => change(() => { gel().lanes[0].marks = m.map(([size, y]) => ({ size, y })); }), all_); await page.locator('#strips .laneFoot').nth(9).click();
+    await press(9, await marks(9), 2000); assert.deepEqual(await page.locator('#bandIs [aria-pressed=true]').allInnerTexts(), ['2.000']); await page.screenshot({ path: dir + 'table-clicked.png' });
     await look(() => change(() => { gel().lanes[4].show = false; })); assert.match(await look(() => captionNow()), /laan 4/); await go('paper'); assert.deepEqual(await look(() => gel().lanes.filter((l) => l.show).map((l) => labelOf(gel(), l))), ['M1', '1', '2', '3', '5', '6', '7', '8', 'M2'], 'a lane that is left out keeps its number'); await page.screenshot({ path: dir + 'table-tall-figure.png' }); await page.context().close();
   };
   // the caption, sketching on the figure, and a check that comes back
@@ -180,6 +180,23 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       const unsure = () => page.evaluate(() => { const g = gel(), i = g.lanes.findIndex((l) => l.ladder); g.others = ['neb1k']; g.lanes[i].marks = []; render(); document.querySelectorAll('#strips .laneFoot')[i].click(); });
       assert.equal(await line.count(), 0, 'not beside a ladder with sizes'); await unsure(); assert.equal(await line.count(), 1, `the link at ${width}`); assert.deepEqual(await page.evaluate(faults), []); await page.screenshot({ path: `${dir}table-lab-${width}.png` });
       await line.click(); assert.ok(await page.isVisible('#myLadders')); assert.equal(await page.evaluate(() => step), 'bands'); await page.locator('#myLadders input[value=neb1k]').check(); await go('gel'); await unsure(); assert.equal(await line.count(), 0, 'gone once a ladder is ticked'); await page.context().close();
+    }
+  };
+  // the size of a clicked band: every size in sight, in the order of the ladder, for one click or the keyboard
+  const pick = async () => {
+    for (const [width, height, locale, colorScheme] of [[390, 844, 'nl-NL', 'light'], [1366, 768, 'en-GB', 'dark']]) {
+      const page = await open({ viewport: { width, height }, locale, colorScheme }), look = (f, a) => page.evaluate(f, a), go = help.go(page), phone = width < 700; await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); await go('gel');
+      const ladder = (key, custom = '') => look(([key, custom]) => { change(() => { const g = gel(), i = natural(g).findIndex((l) => l.ladder); Object.assign(g, { ladder: key, custom, others: [], picked: true }); lanePick = i; natural(g)[i].marks = []; bandPick = null; }); const g = gel(), l = natural(g)[lanePick], P = Calc.fine(lineOf(g, l)); chooseLane(g, lanePick, P[Math.floor(P.length / 2)].y); return sizesOf(g, l); }, [key, custom]);
+      for (const key of ['neb100', 'gr1kp', 'pp']) {
+        const sizes = await ladder(key), at = page.locator('#bandIs button'), box = await page.locator('#bandIs').boundingBox(), boxes = await at.evaluateAll((all) => all.map((e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height, e.scrollWidth > e.clientWidth]; }));
+        assert.deepEqual(await at.evaluateAll((all) => all.map((e) => Number(e.value))), [...sizes, 0], 'from large to small, then none'); assert.ok(boxes.every(([x, , w, h, cut]) => x >= 0 && x + w <= width && h >= (phone ? 44 : 32) && !cut), `${key} at ${width}: ${JSON.stringify(boxes)}`); assert.ok(boxes.every(([x, y], i) => !i || y > boxes[i - 1][1] || x > boxes[i - 1][0]), 'in reading order');
+        assert.equal(await look(() => document.documentElement.scrollWidth <= innerWidth), true, 'no scrolling sideways'); assert.deepEqual(await page.evaluate(faults), []); await page.screenshot({ path: `${dir}table-sizes-${key}-${width}.png`, fullPage: phone }); assert.ok(box.height <= (phone ? 6 * 44 : 5 * 32) + 1, `${key} stays small: ${box.height}`);
+      }
+      await ladder('neb100'); assert.deepEqual(await page.locator('#bandIs .asked').evaluateAll((all) => all.map((e) => e.value)), ['500'], 'the asked size, in its own place'); assert.match(await page.getAttribute('#bandIs [value="500"]', 'aria-label'), /500 bp/); assert.ok(await page.getByRole('group', { name: locale === 'nl-NL' ? 'Deze band is' : 'This band is' }).isVisible());
+      const mix = await look(() => { const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }), lum = (c) => { const [r, g, b] = rgb(c); return 0.2126 * r + 0.7152 * g + 0.0722 * b; }, e = document.querySelector('#bandIs button:not(.asked):not([aria-pressed=true])'), a = lum(getComputedStyle(e).color), b = lum(getComputedStyle(document.body).backgroundColor); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }); assert.ok(mix >= 4.5, `contrast ${mix}`);
+      const marks = () => look(() => natural(gel())[lanePick].marks.map((m) => m.size)); await page.locator('#bandIs [value="500"]').focus(); await page.keyboard.press('Enter'); assert.deepEqual(await marks(), [500]); assert.equal(await look(() => document.activeElement.value), '500', 'the focus stays'); assert.equal(await page.getAttribute('#bandIs [value="500"]', 'aria-pressed'), 'true');
+      await page.click('#undo'); assert.deepEqual(await marks(), [], 'undo'); await ladder('neb100'); await page.click('#bandIs [value="500"]'); await page.click('#bandIs [value="0"]'); assert.deepEqual(await marks(), [], 'none');
+      await ladder('neb1kp'); assert.equal(await look(() => $('bandIs').tagName), 'SELECT', '19 sizes: a list'); await page.selectOption('#bandIs', '700'); assert.deepEqual(await marks(), [700]); await page.context().close();
     }
   };
   // a gel that the program took for protein: one button in the question makes it agarose, and the next one names the ladder
@@ -220,7 +237,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     });
     const named = [0, true, true], asks = [1, false, false]; assert.deepEqual(got, [named, named, asks, asks, asks, [0, true, false], asks, asks, asks, asks, asks, asks]); await page.context().close();
   };
-  const parts = { sizes, finder, lab, agarose, again, frames, crop, rows, tall, ruled, paper }, only = process.argv.slice(2);
+  const parts = { sizes, finder, lab, agarose, pick, again, frames, crop, rows, tall, ruled, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });
