@@ -1326,7 +1326,7 @@ const K = {
   twins: [5, 0.75, 0.06, 0.06, 1.5, 0.45], // the same ladder twice in a lane: how many bands come back, which part of all, the empty space between the two, how weak a band may be against the strongest, and the limits for wide and like: bands at even distances come back by chance
   onward: 0.5, calm: [1.5, 0.02], noise: 16, // a lane beside the frame: the part of the usual strongest band it needs; how much more than between two lanes the empty part may change up to there; more bands than this is noise
   front: 0.35, // up to which part a peak low in a protein gel may go on between the lanes and still be a band
-  upside: 1.5, firm: { dna: 4.5, protein: 3 }, mine: 4, agree: 2, frames: [[0, 0.92], [0, 0.96], [0, 1.04], [0, 1.08], [-0.03, 1], [0.03, 1]], dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
+  upside: 1.5, firm: { dna: 4.5, protein: 3 }, mine: 4, dust: 0.25, extra: 2, foot: 0.96, spare: 0.05, tightly: [0.05, 0.15, 0.3, 0.3], pale: [10, 0.015, 0.06, 0.03], climb: 0.1, crowd: 0.015, plenty: 12, cap: 0.08, least: 5, faintest: 2.5, stands: 0.5, dim: 0.04, dimmed: 0.05, above: 2, far: 0.2, weak: 0.1, hollow: 0.33, ends: 0.9, lane: 2.5, half: 0.65, close: 0.5, second: 5, dnaToo: 1.5, differ: 2, own: 1.5, sparse: 0.185, // from which score a lane is a ladder, how strong its bands must be, and when two ladders are too close to choose
 };
 const Calc = {
   sort: (a) => Float64Array.from(a).sort(),
@@ -1384,6 +1384,7 @@ const Calc = {
     const g = (sx * dy2 - dx2 * sy) / d, k = (dx1 * sy - sx * dy1) / d;
     const a = x1 - x0 + g * x1, b = x3 - x0 + k * x3, e = y1 - y0 + g * y1, f = y3 - y0 + k * y3;
     const to = (u, v) => { const z = g * u + k * v + 1; return [(a * u + b * v + x0) / z, (e * u + f * v + y0) / z]; };
+    to.of = { a, b, c: x0, d: e, e: f, f: y0, g, k }; // for cut(), which does this for every pixel
     to.back = (x, y) => { // solves the same two equations for u and v
       const A = a - g * x, B = b - k * x, C = x - x0, D = e - g * y, E = f - k * y, F = y - y0, n = A * E - B * D;
       return [(C * E - B * F) / n, (A * F - C * D) / n];
@@ -1399,12 +1400,12 @@ const Calc = {
   // Cuts the frame out. most: the longest side of the result; pixels are averaged when it has to become smaller.
   cut(pic, quad, most = Infinity) {
     const [fw, fh] = Calc.frameSize(quad), k = Math.min(1, most / Math.max(fw, fh)), w = Math.max(1, Math.round(fw * k)), h = Math.max(1, Math.round(fh * k));
-    const { ch, data } = pic, to = Calc.project(quad), out = new Float32Array(w * h * ch), n = Math.min(4, Math.ceil(1 / k - 0.01)), X = pic.w - 1, Y = pic.h - 1;
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let s = 0; s < n * n; s++) {
-      const [px, py] = to((x + ((s % n) + 0.5) / n) / w, (y + (Math.floor(s / n) + 0.5) / n) / h);
-      const cx = Calc.clamp(px - 0.5, 0, X), cy = Calc.clamp(py - 0.5, 0, Y), ix = Math.min(X, Math.floor(cx + 1e-6)), iy = Math.min(Y, Math.floor(cy + 1e-6));
-      const u = Math.max(0, cx - ix), v = Math.max(0, cy - iy), a = (iy * pic.w + ix) * ch, right = ix < X ? ch : 0, down = iy < Y ? pic.w * ch : 0, o = (y * w + x) * ch;
-      for (let c = 0; c < ch; c++) out[o + c] += ((data[a + c] * (1 - u) + data[a + right + c] * u) * (1 - v) + (data[a + down + c] * (1 - u) + data[a + down + right + c] * u) * v) / (n * n);
+    const { ch, data } = pic, { a: A, b: B, c: C, d: D, e: E, f: F, g: G, k: K0 } = Calc.project(quad).of, out = new Float32Array(w * h * ch), n = Math.min(4, Math.ceil(1 / k - 0.01)), nn = n * n, X = pic.w - 1, Y = pic.h - 1, off = Array.from({ length: n }, (_, i) => (i + 0.5) / n), wide = pic.w * ch;
+    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += ch) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { // written out, because this runs millions of times
+      const U = (x + off[i]) / w, V = (y + off[j]) / h, z = G * U + K0 * V + 1, px = (A * U + B * V + C) / z - 0.5, py = (D * U + E * V + F) / z - 0.5;
+      const cx = px < 0 ? 0 : px > X ? X : px, cy = py < 0 ? 0 : py > Y ? Y : py, ix = Math.min(X, Math.floor(cx + 1e-6)), iy = Math.min(Y, Math.floor(cy + 1e-6));
+      const u = Math.max(0, cx - ix), v = Math.max(0, cy - iy), a = iy * wide + ix * ch, right = ix < X ? ch : 0, down = iy < Y ? wide : 0;
+      for (let c = 0; c < ch; c++) out[o + c] += ((data[a + c] * (1 - u) + data[a + right + c] * u) * (1 - v) + (data[a + down + c] * (1 - u) + data[a + down + right + c] * u) * v) / nn;
     }
     return { w, h, ch, data: out };
   },
@@ -2638,6 +2639,16 @@ const Wells = {
       out[q] += a * from[u - t] + b * from[u - gap] + c * from[u] + d * from[u + gap] + e * from[u + t] + f * from[z - t] + g * from[z - gap] + h * from[z] + i * from[z + gap] + j * from[z + t] + l * from[v - t] + m * from[v - gap] + n * from[v] + o * from[v + gap] + p * from[v + t];
     }
   },
+  add4([o0, o1, o2, o3], from, k, gap) { // the same for four filters over one picture: every point is read once instead of four times. k: their 60 numbers
+    const { W, H } = Wells, wide = W + 16, s = gap * wide, t = 2 * gap;
+    for (let y = 0, q = 0; y < H; y++) for (let x = 0, z = (y + 4) * wide + 8; x < W; x++, z++, q++) {
+      const u = z - s, v = z + s, a = from[u - t], b = from[u - gap], c = from[u], d = from[u + gap], e = from[u + t], f = from[z - t], g = from[z - gap], h = from[z], i = from[z + gap], j = from[z + t], l = from[v - t], m = from[v - gap], n = from[v], o = from[v + gap], p = from[v + t];
+      o0[q] += k[0] * a + k[1] * b + k[2] * c + k[3] * d + k[4] * e + k[5] * f + k[6] * g + k[7] * h + k[8] * i + k[9] * j + k[10] * l + k[11] * m + k[12] * n + k[13] * o + k[14] * p;
+      o1[q] += k[15] * a + k[16] * b + k[17] * c + k[18] * d + k[19] * e + k[20] * f + k[21] * g + k[22] * h + k[23] * i + k[24] * j + k[25] * l + k[26] * m + k[27] * n + k[28] * o + k[29] * p;
+      o2[q] += k[30] * a + k[31] * b + k[32] * c + k[33] * d + k[34] * e + k[35] * f + k[36] * g + k[37] * h + k[38] * i + k[39] * j + k[40] * l + k[41] * m + k[42] * n + k[43] * o + k[44] * p;
+      o3[q] += k[45] * a + k[46] * b + k[47] * c + k[48] * d + k[49] * e + k[50] * f + k[51] * g + k[52] * h + k[53] * i + k[54] * j + k[55] * l + k[56] * m + k[57] * n + k[58] * o + k[59] * p;
+    }
+  },
   net(image, { weights, scale, C = Wells.C } = Wells) {
     const { W, H, dilate } = Wells, raw = atob(weights);
     let at = 0, input = [Float32Array.from(image)];
@@ -2645,7 +2656,9 @@ const Wells = {
     dilate.forEach((gap, layer) => {
       const last = layer === dilate.length - 1, outs = Array.from({ length: last ? 1 : C }, () => new Float32Array(W * H));
       const rim = input.map((a) => { const r = new Float32Array((W + 16) * (H + 8)); for (let y = 0; y < H; y++) r.set(a.subarray(y * W, (y + 1) * W), (y + 4) * (W + 16) + 8); return r; });
-      for (const out of outs) for (const from of rim) Wells.add(out, from, Array.from({ length: 15 }, () => next(scale[layer][0])), gap);
+      const filters = outs.map(() => rim.map(() => Array.from({ length: 15 }, () => next(scale[layer][0])))), four = outs.length - outs.length % 4;
+      for (let i = 0; i < four; i += 4) rim.forEach((from, j) => Wells.add4(outs.slice(i, i + 4), from, Float64Array.from([0, 1, 2, 3].flatMap((r) => filters[i + r][j])), gap));
+      for (let i = four; i < outs.length; i++) rim.forEach((from, j) => Wells.add(outs[i], from, filters[i][j], gap));
       for (const out of outs) { const k = next(scale[layer][1]); for (let i = 0; i < out.length; i++) { out[i] += k; if (!last && out[i] < 0) out[i] = 0; } }
       input = outs;
     });
@@ -5859,7 +5872,7 @@ function ready(g) { // gives the message about it, or null if there was nothing 
     if (!g.tone.dark && clear || both || seen || sameLadder(...pair)) { settle(S.gels.find((k) => k.id === old.id)); rowsOfGel(gel()).forEach((k) => { maybeLadder(k); likelyFirst(k); }); return ['rowsFound']; }
     S.gels = gels; Object.assign(g, old); photos.delete(id); nextId = id; // not certain: the user decides
   }
-  maybeLadder(g); likelyFirst(g); inFrames(g);
+  maybeLadder(g); likelyFirst(g);
   return said;
 }
 
@@ -6899,28 +6912,6 @@ function lookAgain(g) {
   guessLadder(g);
   if (g.two && g.kind === was.kind && wellsOf(g).two) g.auto = JSON.stringify(g.lanes); // only now the wells clearly show a second row: then that is the question
   else if (g.kind !== was.kind || g.two || !certain(g) || g.ladder !== was.ladder || ahead < 1 || was.lanes.some((l, i) => l.ladder && !g.lanes[i].ladder)) Object.assign(g, was); else g.auto = JSON.stringify(g.lanes);
-}
-// The name is still open, but that can hang on where the frame happens to end. Read in six frames that end a little elsewhere: certain in at least two and nowhere another name, then the name is certain. A size that lies elsewhere in one of them, or shares its place with another size, stays empty.
-function inFrames(g) {
-  const own = ownLadders('dna'), { agree, frames, apart } = Calc.K;
-  if (g.tone.dark || g.picked || g.pair || g.two || g.upside || g.strange || g.kind !== 'dna' || !g.others.length || !own.includes(g.ladder) || !g.lanes.some((l) => l.ladder) || JSON.stringify(g.lanes) !== g.auto) return; // what the user changed stays
-  const at = Calc.project(g.quad), seen = [];
-  for (const [t, b] of frames) {
-    const k = structuredClone(g); moveFrame(k, [at(0, t), at(1, t), at(1, b), at(0, b)]); if (k.lanes.length !== g.lanes.length) continue;
-    guessLadder(k); if (k.strange) return;
-    if (k.kind !== 'dna' || k.two || !certain(k) || !k.lanes.some((l) => l.ladder && l.marks.length > 4)) continue;
-    if (k.ladder !== g.ladder) return;
-    const from = Calc.project(k.quad); seen.push(k.lanes.map((l) => ({ ...l, marks: l.marks.map((m) => ({ ...m, y: at.back(...from(l.x, m.y))[1] })) })));
-  }
-  if (seen.length < agree) return;
-  const lanes = g.lanes.map((l, i) => {
-    const all = seen.map((k) => k[i]), { ladder, key, name, ruled } = all[0]; if (!ladder || key && !own.includes(key) || all.some((k) => !k.ladder || k.key !== key)) return l;
-    const marks = all.flatMap((k) => k.marks), sizes = [...new Set(marks.map((m) => m.size))], ys = (s) => Calc.sort(marks.filter((m) => m.size === s).map((m) => m.y));
-    const good = sizes.filter((s) => { const y = ys(s); return y.length >= agree && y.at(-1) - y[0] < apart && marks.every((m) => m.size === s || Math.abs(m.y - Calc.at(y, 0.5)) >= apart / 2); });
-    return { ...l, ladder, key, name, marks: good.map((s) => ({ ...marks.find((m) => m.size === s), y: Calc.at(ys(s), 0.5) })).sort((a, b) => a.y - b.y), ...(ruled ? { ruled } : {}) };
-  });
-  if (lanes.some((l, i) => l === g.lanes[i] && l.ladder) || !lanes.some((l) => l.marks.length > 4)) return; // a ladder lane on which they do not agree: the question stays
-  g.lanes = lanes; g.others = []; toMiddle(g); g.auto = JSON.stringify(g.lanes);
 }
 // The crop can show the row of wells better than the first frame did. If it then has as many wells as a usual comb and the lanes do not, the wells count. A lane on a well stays as it is.
 function wholeComb(g) {
