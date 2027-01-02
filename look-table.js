@@ -182,6 +182,20 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
       await line.click(); assert.ok(await page.isVisible('#myLadders')); assert.equal(await page.evaluate(() => step), 'bands'); await page.locator('#myLadders input[value=neb1k]').check(); await go('gel'); await unsure(); assert.equal(await line.count(), 0, 'gone once a ladder is ticked'); await page.context().close();
     }
   };
+  // a gel that the program took for protein: one button in the question makes it agarose, and the next one names the ladder
+  const agarose = async () => {
+    for (const [width, height, locale] of [[390, 844, 'nl-NL'], [1366, 768, 'en-GB']]) {
+      const page = await open({ viewport: { width, height }, locale }), go = help.go(page), nl = locale === 'nl-NL', button = page.locator('#lanePanel .ask button', { hasText: nl ? 'Dit is een agarosegel' : 'This is an agarose gel' }); await page.click('#example'); await page.waitForSelector('#work:not([hidden])'); await go('gel');
+      const ask = (kind, chosen, mine) => page.evaluate(([kind, chosen, mine]) => { remember('my-ladders', mine); const g = gel(); setKind(g, kind); Object.assign(g, { chosen, picked: false, upside: false, ladder: kind === 'dna' ? 'gr1k' : 'pp', others: [kind === 'dna' ? 'neb1k' : 'pr'] }); const i = g.lanes.findIndex((l) => l.ladder); g.lanes[i].marks = []; render(); if (!document.querySelector('#lanePanel .ask')) document.querySelectorAll('#strips .laneFoot')[i].click(); }, [kind, chosen, mine]);
+      const now = () => page.evaluate(() => { const g = gel(); return [g.kind, g.unit, [g.ladder, ...g.others].join(), g.lanes.filter((l) => l.ladder).length, g.lanes.filter((l) => l.ladder && l.marks.length).length]; });
+      await ask('dna', false, []); assert.equal(await button.count(), 0, 'not for a DNA gel'); await ask('protein', true, []); assert.equal(await button.count(), 0, 'not after the own choice');
+      await ask('protein', false, ['neb1k', 'neb100', 'pp']); const was = await now(); assert.equal(await button.count(), 1); assert.deepEqual(await page.evaluate(faults), []); await page.screenshot({ path: `${dir}table-agarose-${width}.png` });
+      await button.click(); assert.deepEqual(await now(), ['dna', 'bp', 'neb1k,neb100', was[3], 0], 'the same lanes, no sizes, the ticked ladders'); assert.equal(await button.count(), 0);
+      await page.evaluate(() => $('undo').click()); assert.deepEqual(await now(), was, 'undo'); await button.click();
+      await page.locator('#lanePanel .ask button', { hasText: await page.evaluate(() => Ladders.neb100.name) }).click(); assert.deepEqual((await now()).slice(0, 3), ['dna', 'bp', 'neb100'], 'the second click names the ladder');
+      await ask('protein', false, []); await button.click(); assert.equal((await now())[2].split(',').length, 2, 'nothing ticked: still a question'); await page.context().close();
+    }
+  };
   // the ladder is looked at once more in the cropped frame, and only a sure answer that is the same as the suggestion counts
   const again = async () => {
     const page = await open(); await page.click('#example'); await page.waitForSelector('#work:not([hidden])');
@@ -206,7 +220,7 @@ const near = (a, b, far, say) => assert.ok(Math.abs(a - b) <= far, `${say}: ${a}
     });
     const named = [0, true, true], asks = [1, false, false]; assert.deepEqual(got, [named, named, asks, asks, asks, [0, true, false], asks, asks, asks, asks, asks, asks]); await page.context().close();
   };
-  const parts = { sizes, finder, lab, again, frames, crop, rows, tall, ruled, paper }, only = process.argv.slice(2);
+  const parts = { sizes, finder, lab, agarose, again, frames, crop, rows, tall, ruled, paper }, only = process.argv.slice(2);
   await Promise.all(Object.entries(parts).filter(([k]) => !only.length || only.includes(k)).map(([k, f]) => f().catch((e) => { problems.push(`${k}: ${e.message.slice(0, 3000)} ${e.stack.match(/look-table\.js:\d+/g)?.at(-1)}`); })));
   await browser.close(); if (problems.length) { console.log(problems.join('\n\n')); process.exit(1); } console.log('Everything works. Now look at the pictures in shots/.');
 })().catch((e) => { console.error(e); process.exit(1); });
