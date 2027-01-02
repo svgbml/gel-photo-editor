@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.39',      // the release gets the same number, with a v in front
+  version: '1.15.40',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -1397,9 +1397,9 @@ const Calc = {
     const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     return [Math.max(1, Math.round((d(q[0], q[1]) + d(q[3], q[2])) / 2)), Math.max(1, Math.round((d(q[0], q[3]) + d(q[1], q[2])) / 2))];
   },
-  // Cuts the frame out. most: the longest side of the result; pixels are averaged when it has to become smaller.
-  cut(pic, quad, most = Infinity) {
-    const [fw, fh] = Calc.frameSize(quad), k = Math.min(1, most / Math.max(fw, fh)), w = Math.max(1, Math.round(fw * k)), h = Math.max(1, Math.round(fh * k));
+  // Cuts the frame out. most: the longest side of the result; pixels are averaged when it has to become smaller. grow: how many times larger it may become.
+  cut(pic, quad, most = Infinity, grow = 1) {
+    const [fw, fh] = Calc.frameSize(quad), k = Math.min(grow, most / Math.max(fw, fh)), w = Math.max(1, Math.round(fw * k)), h = Math.max(1, Math.round(fh * k));
     const { ch, data } = pic, { a: A, b: B, c: C, d: D, e: E, f: F, g: G, k: K0 } = Calc.project(quad).of, out = new Float32Array(w * h * ch), n = Math.min(4, Math.ceil(1 / k - 0.01)), nn = n * n, X = pic.w - 1, Y = pic.h - 1, off = Array.from({ length: n }, (_, i) => (i + 0.5) / n), wide = pic.w * ch;
     for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o += ch) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { // written out, because this runs millions of times
       const U = (x + off[i]) / w, V = (y + off[j]) / h, z = G * U + K0 * V + 1, px = (A * U + B * V + C) / z - 0.5, py = (D * U + E * V + F) / z - 0.5;
@@ -6333,8 +6333,9 @@ function kept(key, make) {
   return v;
 }
 const viewOf = (g) => kept(`view ${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.turn} ${g.flip}`, () => Calc.turn(picOf(g), g.turn, g.flip));
-const flatKey = (g, most) => `${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.turn} ${g.flip} ${g.quad.flat().map((x) => x.toFixed(2))} ${most}`;
-const flatOf = (g, most = PREVIEW) => kept('flat ' + flatKey(g, most), () => Calc.cut(viewOf(g), g.quad, most));
+const growOf = (g, most) => { if (g.tone.dark || most !== PREVIEW) return 1; const v = viewOf(g); return Math.max(v.w, v.h) < PREVIEW ? 2 : 1; }; // in a small photo the thin bands of a DNA gel are only a few pixels high
+const flatKey = (g, most, grow = growOf(g, most)) => `${grow} ${srcKey(g)}${underOf(g) ? g.tone.dark : ''} ${g.turn} ${g.flip} ${g.quad.flat().map((x) => x.toFixed(2))} ${most}`;
+const flatOf = (g, most = PREVIEW, grow = growOf(g, most)) => kept('flat ' + flatKey(g, most, grow), () => Calc.cut(viewOf(g), g.quad, most, grow));
 const toneKey = ({ channel, flat, dark }) => `${channel} ${flat} ${dark}`;
 const baseOf = (g, most = PREVIEW) => kept(`base ${toneKey(g.tone)} ${flatKey(g, most)}`, () => Calc.base(flatOf(g, most), g.tone));
 const overOf = (g) => kept(`over ${toneKey(g.tone)} ${flatKey(g, PREVIEW)}`, () => Calc.overexposed(flatOf(g), g.tone, picOf(g).ends));
@@ -6346,12 +6347,12 @@ function toCanvas(canvas, rgba, w, h) { canvas.width = w; canvas.height = h; can
 function whole(g) { const v = viewOf(g); return [[0, 0], [v.w, 0], [v.w, v.h], [0, v.h]]; }
 function unframed(g) { const v = viewOf(g), [l, t, r, b] = Calc.inner(v) ?? [0, 0, v.w, v.h]; return [[l, t], [r, t], [r, b], [l, b]]; } // without a border of one colour around the photo
 function setTone(g, fresh) { // chooses the settings that suit the photo; the contrast follows as long as nobody has moved it
-  const flat = flatOf(g);
   if (fresh) {
+    const flat = flatOf(g, PREVIEW, 1); // as it is: growing depends on the answer
     const grey = Calc.plane(flat, 'grey'), is = (pic) => Calc.isDark(Calc.plane(pic, 'grey'), pic.w);
     g.tone.dark = is(flat);
     // Too much light: bands that end at white hardly rise above a bright gel, and then the dark between them counts as bands. The whole photo also shows how dark it is around the gel.
-    if (g.tone.dark && Calc.at(Calc.sample(grey), 0.98) >= 0.995 && !is(flatOf({ ...g, quad: unframed(g) }))) g.tone.dark = false;
+    if (g.tone.dark && Calc.at(Calc.sample(grey), 0.98) >= 0.995 && !is(flatOf({ ...g, quad: unframed(g) }, PREVIEW, 1))) g.tone.dark = false;
     g.tone.channel = Calc.bestChannel(flat, g.tone.dark);
   }
   if (!g.tone.auto) return;
