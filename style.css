@@ -121,6 +121,9 @@ body[data-step=gel] #panel, body[data-step=photo] #panel, body[data-step=paper] 
 /* the lane that is chosen */
 .laneTitle { display:flex; gap:9px; align-items:baseline; font-size:18px; font-weight:700; line-height:26px } .laneTitle span { white-space:nowrap } .laneTitle input { font-size:18px; font-weight:700; border-width:0 0 1px; border-radius:0; padding:0; min-height:26px; background:none }
 .bandList { list-style:none; margin:0; padding:0; border-top:1px solid var(--rule) } .bandList > li { border-bottom:1px solid var(--rule); min-height:33px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; column-gap:12px } .bandList > li > button:first-child { border:0; background:none; padding:0; flex:1; display:flex; justify-content:space-between; color:var(--ink); text-align:left } .bandList .more { flex-basis:100%; display:flex; gap:16px }
+#bandIs { display:grid; grid-template-columns:repeat(auto-fill,minmax(54px,1fr)); margin:0 0 6px } #bandIsName { margin:6px 0 0 }
+#bandIs button { border:0; background:none; padding:0; text-align:left; color:var(--dim); font-variant-numeric:tabular-nums } #bandIs button:last-child { grid-column-end:span 2 } #bandIs button:hover { color:var(--ink) }
+#bandIs .asked { font-weight:700; color:var(--ink) } #bandIs [aria-pressed=true] { color:var(--ink); text-decoration:underline; text-underline-offset:3px } #bandIs [aria-disabled=true] { opacity:.45 }
 .sideField { display:grid; grid-template-columns:1fr 132px; gap:8px; align-items:center }
 
 /* the figure on paper */

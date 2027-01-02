@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [look, look-assays, look-extras, look-finish, look-flow, look-gel, look-guide, look-handy, look-lessons, look-photos, look-study, look-table sizes, look-table finder lab agarose, look-table again crop, look-table rows tall, look-table ruled paper]
+        part: [look, look-assays, look-extras, look-finish, look-flow, look-gel, look-guide, look-handy, look-lessons, look-photos, look-study, look-table sizes, look-table finder lab agarose, look-table pick, look-table again crop, look-table rows tall, look-table ruled paper]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

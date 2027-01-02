@@ -1,4 +1,4 @@
-Geldoka 1.15.42
+Geldoka 1.15.43
 
-- Denkt het programma dat een agarosegel een SDS-PAGE-gel is, dan staat in de vraag over de ladder nu de knop Dit is een agarosegel. Daarna noemt de vraag de DNA-ladders, met de ladders die je hebt aangevinkt als eerste.
-- De knop verandert niets vanzelf en je kunt hem ongedaan maken. Bij een echte SDS-PAGE-gel kun je hem negeren.
+- Klik je op een band van de ladder, dan staan alle maten van die ladder nu direct in beeld in plaats van in een lijst. De maat die het programma vraagt is vet, maten die op die hoogte niet kunnen zijn gedimd. Dat scheelt één klik per band.
+- Een ladder met meer dan 16 maten, zoals NEB 1 kb Plus, houdt de lijst.
