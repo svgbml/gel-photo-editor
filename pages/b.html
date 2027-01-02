@@ -1314,7 +1314,7 @@ Ladders.neb100.bright.foot = 500;
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
   max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, flat: 1.01 / 255, turned: [2, 1, 1], evident: 0.5, apart: 0.012, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, bothRows: 7.5, bothOwn: 4, tall: 1.3, over: 1.25, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
-  sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
+  slid: 0.9, sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   along: [3, 7, 0.05, 0.03], // a ladder higher or lower than the known one: how well it must fit by itself, with how many bands, how far it may lie off, and how much that may differ per band
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
@@ -2420,6 +2420,13 @@ const Calc = {
   },
   // The large sizes lie close together, so with one missing the others are easily one band off. Then there are no sizes above the thickest band.
   allLarge(marks, { sizes, bright }) { const top = Math.max(...bright); return sizes.every((s) => s <= top || marks.some((m) => m.size === s)) ? marks : marks.filter((m) => m.size <= top); },
+  // One band of this ladder is by far the thickest. If it is not, and the lowest size has no band, all names lie some bands off. Then there are no sizes.
+  slid(marks, profile, sizes, bright) {
+    if (!bright.main || marks.some((m) => m.size === sizes.at(-1))) return marks;
+    const M = [...marks].sort((a, b) => a.y - b.y), at = M.findIndex((m) => m.size === bright.main), h = profile.length, y = (i) => M[i].y; if (at < 0 || M.length < 3) return marks;
+    const light = (i) => { const up = i ? (y(i - 1) + y(i)) / 2 : y(0) - (y(1) - y(0)) / 2, down = i < M.length - 1 ? (y(i) + y(i + 1)) / 2 : y(i) + (y(i) - y(i - 1)) / 2, part = profile.slice(Math.max(0, Math.round(up * h)), Math.round(down * h) + 1), low = Math.min(...part); return part.reduce((s, v) => s + v - low, 0); };
+    return Math.max(...[at - 2, at - 1, at + 1, at + 2].filter((i) => M[i]).map(light)) >= K.slid * light(at) ? [] : marks;
+  },
   // With the largest size and one more missing, the large sizes cannot be counted from either end. Then there are none above the foot: the smallest thick band. Unless the largest one left is a thick band itself.
   noCount(marks, { sizes, bright }) { const gone = sizes.filter((s) => s > bright.foot && marks.every((m) => m.size !== s)); return gone.length > 1 && gone.includes(sizes[0]) && !bright.includes(Math.max(...marks.map((m) => m.size ?? 0))) ? marks.filter((m) => !(m.size > bright.foot)) : marks; },
   // How many strong bands of a ladder lane have no size: between its marks, just above its largest size, and below its smallest one (not with a small one, where primers can lie).
@@ -6710,7 +6717,7 @@ function findLanes(g, count, later = false) { // later: without the ladder, beca
 // Two rows of one gel nearly always hold the same ladder. Where a row leaves it open, the scores of both are added. Only a ladder that the user ticked can win that way: added scores alone name a wrong one too easily.
 // sure: the ladder of each row that was certain before the rows were compared.
 function bothRows(pair, sure = []) {
-  const mine = ownLadders('dna'), of = laddersFor('dna'); if (!mine.length || pair.every((k) => certain(k) && laddersOf(k).length)) return;
+  const mine = ownLadders('dna'), of = laddersFor('dna'); if (!mine.length || pair.some((k) => k.strange) || pair.every((k) => certain(k) && laddersOf(k).length)) return;
   const best = pair.map((k) => { // per ladder the lane that fits it best, from the lanes that look like a ladder already
     const marked = k.lanes.filter((l) => l.ladder), peaks = (marked.length ? marked : k.lanes).map((l) => [l, Calc.fine(profileOf(k, l), Calc.K.least)]).filter(([, P]) => P.length > 4);
     return Object.fromEntries(Object.keys(of).map((key) => [key, peaks.map(([l, P]) => ({ l, score: Calc.fit(P, of[key].sizes, of[key].bright, Calc.CURVE.dna).score })).sort((p, q) => q.score - p.score)[0] ?? { score: 0 }]));
@@ -6744,7 +6751,7 @@ function splitRows(g) {
     if (a.ladder === b.ladder) { // the same in both: then judge them together
       const which = (of) => Calc.which(of.flatMap((k) => k.lanes.filter((l) => l.ladder).map((l) => lineOf(k, l))), laddersFor('dna'), Calc.CURVE.dna), r = which(pair), each = pair.map((k) => which([k]));
       if (each.some((q) => q.speck && !firm('dna', q))) for (const k of pair) { k.others = k.others.length ? k.others : [r.next]; for (const l of k.lanes) l.marks = []; } // it does not fit one of the two, so the other may be chance
-      else if (r.key === a.ladder && !r.others.length && firm('dna', r)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
+      else if (r.key === a.ladder && !r.others.length && firm('dna', r) && !pair.some((k) => k.strange)) for (const k of pair) if (!certain(k)) { k.others = []; findLadder(k); }
     } else if (certain(a) || certain(b)) { // one of the two may well be wrong: the user chooses
       [a.others, b.others] = [[...new Set([...a.others, b.ladder])], [...new Set([...b.others, a.ladder])]];
       for (const k of pair) for (const l of k.lanes) l.marks = [];
@@ -6800,6 +6807,7 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
   if (rightWay) g.upside = false;
   else if (!g.picked && (r.kind === 'protein' && r.key || g.tone.dark && kinds.includes('protein'))) { const back = near ?? (none ? seen(over) : null), o = none && !back ? { score: 0 } : fit(only(over, back), ['protein'])[0]; g.upside = o.score - Math.max(r.score, blue && !none ? fit(only(profiles), ['dna'])[0].score : 0) >= Calc.K.upside; /* the gel must fit badly this way up, by any ladder */ surelyOver = g.upside && o.sure; }
   for (const l of g.lanes) { l.ladder = false; l.key = ''; l.marks = []; delete l.ruled; }
+  delete g.strange;
   g.others = r.others;
   const twice = g.tone.dark && !g.single && !g.chosen && !g.picked && w.sure && w.clear ? w.two : 0; // a clear second row of wells: a protein gel has only one
   g.two = twice || (!g.single && kinds.includes('dna') && !(r.key && r.kind === 'protein') ? secondRow(g) : 0); // a protein gel has one row
@@ -6846,7 +6854,7 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
     }
   }
   if (r.kind === 'dna' && g.tone.dark && kinds.length > 1 && !g.others.length && !(wins && ownLadders('dna').includes(r.key))) g.others = [r.next]; // dark bands: a sample on a protein gel can fit a DNA ladder well, so the user confirms it
-  if (r.kind === 'dna' && !g.picked && !g.others.length && r.marks.some((m, i) => m && Calc.beyond(m, Calc.fine(profiles[i]), sizesOf({ ...g, ladder: r.key, others: [] }, { key: r.keys[i] === r.key ? '' : r.keys[i] })) > 1)) g.others = [r.next]; // strong bands without a size: another brand
+  if (r.kind === 'dna' && !g.picked && !g.others.length && r.marks.some((m, i) => m && Calc.beyond(m, Calc.fine(profiles[i]), sizesOf({ ...g, ladder: r.key, others: [] }, { key: r.keys[i] === r.key ? '' : r.keys[i] })) > 1)) { g.others = [r.next]; g.strange = true; } // strong bands without a size: another brand, and then nothing below may make it certain again
   if (r.kind !== g.kind) setKind(g, r.kind);
   g.ladder = r.key;
   const strict = r.kind === 'dna' && g.tone.dark && !g.picked && certain(g); // dark bands: a name from the clearest lane may not take along a lane that fits badly itself
@@ -6864,7 +6872,7 @@ const smallEnd = (g, again = false) => { // again: the marks are in the middle o
 // Still open which ladder it is, often because of one the lab does not have. If the user ticked several, only those compete: a fair fit that leads clearly then counts.
 function amongMine(g) {
   const mine = Object.fromEntries(Object.entries(laddersFor('dna')).filter(([, l]) => l.own).map(([k, l]) => [k, { ...l, only: false }]));
-  if (!g.others.length || g.upside || g.two || g.picked || g.tone.dark || g.kind !== 'dna' || Object.keys(mine).length < 2 || JSON.stringify(g.lanes) !== g.auto || rowsOfGel(g).length > 1) return; // what the user changed stays; with two rows one row can contradict the other
+  if (!g.others.length || g.strange || g.upside || g.two || g.picked || g.tone.dark || g.kind !== 'dna' || Object.keys(mine).length < 2 || JSON.stringify(g.lanes) !== g.auto || rowsOfGel(g).length > 1) return; // what the user changed stays; with two rows one row can contradict the other
   const lanes = g.lanes.map((l) => profileOf(g, l)), q = Calc.which(lanes, mine, Calc.CURVE.dna, true);
   if (!q.key || q.others.length || q.speck || q.score < Calc.K.mine || q.ahead < 2 || g.lanes.some((l, i) => l.ladder && !q.marks[i])) return; // a ladder lane that does not fit in: the question stays
   const any = laddersFor('dna'); if (Calc.which(lanes, any, Calc.CURVE.dna, true).score > q.score + Calc.K.own || Calc.which(lanes.map((p) => p.slice().reverse()), any, Calc.CURVE.dna, true).score > q.score) return; // one that is not ticked fits far better, or the gel lies upside down
@@ -6914,7 +6922,7 @@ function findLadder(g, only = null) {
   toMiddle(g, only);
 }
 const flatTops = (g, only = null) => { // overexposed bands, and large sizes that are one band off
-  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.noCount(Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright), { sizes, bright }); }
+  for (const l of g.lanes) if (g.kind === 'dna' && l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), sizes = sizesOf(g, l), bright = Ladders[ladderOf(g, l)]?.bright ?? []; l.marks = Calc.noCount(Calc.slid(Calc.flat(Calc.upper(l.marks, Calc.fine(P, Calc.K.faintest), sizes, bright), P, sizes, bright), P, sizes, bright), { sizes, bright }); }
 };
 function shift(g, by) { // moves the values along the bands that were found
   for (const l of g.lanes) if (l.ladder) { const sizes = sizesOf(g, l); l.marks.sort((a, b) => a.y - b.y); l.marks = l.marks.map((m) => { const i = sizes.indexOf(m.size), s = i < 0 ? undefined : sizes[i + by]; return s ? { y: m.y, size: s } : { y: m.y }; }); }
