@@ -1275,3 +1275,9 @@ test('a mark does not move to the dip between its band and the next one without 
   assert.equal(mid(two, [0.5005], [0.5005, 0.5155]), 0.5005); assert.equal(mid(two, [0.5155], [0.5005, 0.5155]), 0.5155);
   assert.ok(mid(lane(0.49), [0.5005], [0.5005, 0.5155]) > 0.504, 'hardly a dip: the two edges of one band');
 });
+test('a protein ladder that the user ticked is suggested before one that is not ticked', () => {
+  const body = read('app.js').match(/^function likelyFirst[\s\S]*?^}/m)[0], run = (ladder, others, mine, more) => { const g = { kind: 'protein', tone: { dark: true }, lanes: [{ ladder: true, marks: [] }], ladder, others, ...more }; new Function('Ladders', 'Order', 'recall', 'ownLadders', 'profileOf', 'g', body + ' likelyFirst(g);')(Ladders, { keys: ['neb100', 'neb1k'] }, () => mine, () => mine, () => [], g); return [g.ladder, ...g.others]; };
+  assert.deepEqual(run('prplus', ['pr', 'pp'], ['neb100', 'pp']), ['pp', 'prplus', 'pr'], 'still a question');
+  assert.deepEqual(run('prplus', ['pp'], ['neb100']), ['prplus', 'pp'], 'no protein ladder ticked'); assert.deepEqual(run('prplus', ['pp'], ['pp', 'prplus']), ['prplus', 'pp'], 'both ticked: the fit decides');
+  assert.deepEqual(run('prplus', [], ['pp']), ['prplus'], 'a certain name stays'); assert.deepEqual(run('prplus', ['pp'], ['pp'], { picked: true }), ['prplus', 'pp'], 'what the user chose stays');
+});

@@ -1,4 +1,4 @@
-Geldoka 1.15.40
+Geldoka 1.15.41
 
-- Raken twee ladderbanden elkaar, dan schuift het merkteken niet meer in de ruimte ertussen. Dit kwam voor bij 200 en 100 bp en bij de kleinste banden van Precision Plus. Kijk bij oudere gels na of de merktekens op de banden staan, want de maten van je monsters hangen daarvan af.
-- Bij ongeveer 3% van de ladders die het programma zeker noemt, is nog minstens één maat fout, meestal de bovenste of onderste. Controleer die maten altijd zelf.
+- Twijfelt het programma tussen eiwitladders, dan staat de ladder die je bij Mijn ladders hebt aangevinkt nu als eerste in de vraag. Het blijft een vraag: er komen pas maten als je de ladder bevestigt.
+- Heb je nog geen eiwitladder aangevinkt, dan verandert er niets.
