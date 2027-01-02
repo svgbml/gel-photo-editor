@@ -597,7 +597,7 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
   flatTops(g);
   toMiddle(g);
 }
-const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) Calc.amid(lineOf(g, l), l.marks.map((m) => m.y)).forEach((y, i) => { l.marks[i] = { ...l.marks[i], y }; }); };
+const toMiddle = (g, only = null) => { for (const l of g.lanes) if (l.ladder && l.marks.length && (!only || l === only)) { const P = lineOf(g, l), at = l.marks.map((m) => m.y), thick = Ladders[ladderOf(g, l)]?.bright ?? [], own = Calc.amid(P, at, Calc.fine(P).map((p) => p.y)), all = Calc.amid(P, at); l.marks = l.marks.map((m, i) => ({ ...m, y: (thick.includes(m.size) ? all : own)[i] })); } }; // a thick band often splits in two
 const smallEnd = (g, again = false) => { // again: the marks are in the middle of their bands by now, and this needs the peaks they came from
   for (const l of g.lanes) if (l.ladder && l.marks.length && ladderOf(g, l) === 'pp') { const P = Calc.fine(profileOf(g, l), Calc.K.faintest), top = (y) => P.filter((p) => Math.abs(p.y - y) < 0.015).reduce((p, q) => (p && p.rise >= q.rise ? p : q), null)?.y ?? y; const own = l.marks; l.marks = Calc.lower(again ? own.map((m) => ({ ...m, y: top(m.y) })) : own, P).map((m) => (m.size > 37 ? own.find((k) => k.size === m.size) : m)); } // above 37 nothing moves: there two bands can lie within one reach of top()
 };
