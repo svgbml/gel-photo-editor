@@ -321,14 +321,14 @@ function sizeBand(g, l, y, size) {
 }
 function sizePart(g, l) {
   const sizes = sizesOf(g, l), known = l.marks.filter((m) => m.size); if (sizes.length < 2 || g.others.length) return [];
-  const bright = brightOf(g, l), keys = keyBands(bright), unit = (v) => `${show(g, v)} ${g.unit}`, first = keys[0] ?? (g.kind === 'protein' ? sizes[0] : bright.length === 1 ? bright[0] : 0), next = keys.find((v) => !known.some((m) => m.size === v)), top = bright.over && sizes.some((v) => v > 1000 && !known.some((m) => m.size === v)), out = [];
+  const bright = brightOf(g, l), keys = keyBands(bright), unit = (v) => `${show(g, v)} ${g.unit}`, first = keys[0] ?? (g.kind === 'protein' ? sizes[0] : bright.length === 1 ? bright[0] : 0), next = keys.find((v) => !known.some((m) => m.size === v)), top = Math.max(...known.map((m) => m.size)), out = [];
   if (bandPick !== null) {
     const s = el('select', { id: 'bandIs' }, el('option', { value: '' }, t('noSize')), ...sizes.map((v) => el('option', { value: v }, unit(v)))); s.value = known.find((m) => Math.abs(m.y - bandPick) < 0.004)?.size ?? ''; s.onchange = () => sizeBand(g, l, bandPick, Number(s.value));
     out.push(el('label', { className: 'sideField' }, el('span', {}, t('bandIs')), s));
   }
   if (!known.length) out.push(el('p', { role: 'status' }, `${t('sizeFirst')}${first ? ` ${t(g.kind === 'protein' ? 'sizeHigh' : 'sizeBright', { size: unit(first) })}` : ''}`));
-  else if (!enough(known, bright)) out.push(el('p', { role: 'status' }, next ? t('sizeNext', { size: unit(next) }) : t(keys.length || g.kind === 'protein' ? 'sizeLast' : 'sizeSecond')));
-  else if (bandPick === null) out.push(el('p', { className: 'dim' }, `${t('sizeClick')}${top ? ` ${t('sizeTop', { size: unit(1000) })}` : ''}`));
+  else if (known.length < 3 && !enough(known, bright)) out.push(el('p', { role: 'status' }, next ? t('sizeNext', { size: unit(next) }) : t(keys.length || g.kind === 'protein' ? 'sizeLast' : 'sizeSecond')));
+  else if (bandPick === null) out.push(el('p', { className: 'dim' }, `${t('sizeClick')}${top < sizes[0] ? ` ${t('sizeTop', { size: unit(top) })}` : ''}`));
   return out;
 }
 function ladderPart(g, l, of) {
