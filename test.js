@@ -1258,3 +1258,13 @@ test('strong bands of a ladder lane that have no size are counted: another brand
   assert.equal(Calc.beyond(marks, at([0.8], [0.9]), [...sizes.slice(0, -1), 100].map((s, i) => (i === 9 ? 100 : s))), 0, 'below a small size primers can lie');
   assert.equal(Calc.beyond(marks.slice(0, 4), at([0.7], [0.8]), sizes), 0, 'four marks are too few');
 });
+test('a second ladder in the final frame: only one the lab has, and not with a strong band left without a size', () => {
+  const src = read('app.js'), more = src.match(/^function moreLadders[\s\S]*?^}/m)[0], second = src.match(/^function secondLadder.*$/m)[0], dna = { a: { sizes: [9], bright: [] }, b: { sizes: [8], bright: [] } };
+  const run = ({ own = ['a', 'b'], left = 0, changed = false } = {}) => {
+    const lane = (x, ladder) => ({ x, name: '', show: true, ladder, key: '', marks: ladder ? [1, 2, 3, 4, 5] : [] }), g = { kind: 'dna', tone: { dark: false }, ladder: 'a', lanes: [lane(0.2, false), lane(0.5, true), lane(0.8, false)] }; g.auto = changed ? '' : JSON.stringify(g.lanes);
+    const calc = { K: Calc.K, profile: () => [], fine: (p) => p, beside: (_, p) => (p.fits ? { key: 'b' } : null), along: () => null, finish: () => [{ size: 8, y: 0.4 }], allLarge: (m) => m, beyond: () => left };
+    new Function('certain', 'profileOf', 'laddersFor', 'ownLadders', 'ladderOf', 'baseOf', 'clearHalf', 'toMiddle', 'Calc', `${more}\n${second}; return secondLadder`)(() => true, (_, l) => Object.assign([], { fits: l.x === 0.8 }), () => dna, () => own, () => 'a', () => ({}), () => [0, 1], () => {}, calc)(g);
+    assert.equal(g.auto === JSON.stringify(g.lanes), !changed); return g.lanes.map((l) => (l.ladder ? l.key || 'a' : ''));
+  };
+  assert.deepEqual(run(), ['', 'a', 'b']); assert.deepEqual(run({ own: ['a'] }), ['', 'a', ''], 'not a ladder of the lab'); assert.deepEqual(run({ left: 1 }), ['', 'a', ''], 'a strong band without a size'); assert.deepEqual(run({ changed: true }), ['', 'a', ''], 'the user changed something');
+});
