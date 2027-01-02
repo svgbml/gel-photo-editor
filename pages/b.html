@@ -6962,6 +6962,11 @@ function maybeLadder(g) {
 }
 // The program asks which ladder it is, and the user ticked these two: then the one that the lane looks like most goes first, also if it was not offered yet. The question and the other answers stay.
 function likelyFirst(g) {
+  if (g.kind === 'protein' && !g.picked && g.others.length) { // a protein ladder the user ticked goes before one that is not ticked
+    const mine = recall('my-ladders', []).filter((k) => Ladders[k]?.kind === 'protein'), key = mine.includes(g.ladder) ? null : g.others.find((k) => mine.includes(k));
+    if (key) { g.others = [g.ladder, ...g.others.filter((k) => k !== key)]; g.ladder = key; }
+    return;
+  }
   const all = [g.ladder, ...g.others], own = ownLadders('dna'), lanes = g.lanes.filter((l) => l.ladder);
   if (g.kind !== 'dna' || g.tone.dark || g.picked || g.two || g.upside || !g.others.length || !lanes.length || lanes.some((l) => l.key || l.marks.length) || !Order.keys.every((k) => own.includes(k))) return;
   const key = Order.first(lanes.map((l) => profileOf(g, l)));
