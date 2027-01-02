@@ -1242,3 +1242,9 @@ test('the largest size and one more are missing: no sizes above the foot of the 
   assert.equal(named('neb100', 1517, 1200, 900).length, 9, 'the largest one left is a thick band: that one is sure'); assert.equal(named('neb100', 1517, 1200, 1000).length, 5);
   assert.equal(named('gr1kp', 20000, 10000).length, 13, 'another ladder: as before');
 });
+test('a 1 kb ladder without its lowest size and without a thick 3000 band lies some bands off: no sizes', () => {
+  const h = 1000, { sizes, bright } = Ladders.neb1k, at = (i) => 0.1 + i * 0.08, made = (thick) => { const v = new Float32Array(h); sizes.forEach((s, i) => { for (let y = 0; y < h; y++) v[y] += (s === thick ? 0.9 : 0.3) * Math.exp(-(((y / h - at(i)) / 0.008) ** 2)); }); return v; };
+  const marks = sizes.map((size, i) => ({ size, y: at(i) })), short = marks.slice(0, -1);
+  assert.deepEqual(Calc.slid(short, made(5000), sizes, bright), [], 'another band is the thick one');
+  assert.equal(Calc.slid(short, made(3000), sizes, bright), short); assert.equal(Calc.slid(marks, made(5000), sizes, bright), marks, 'the lowest size is there'); assert.equal(Calc.slid(short, made(5000), sizes, Ladders.neb100.bright), short, 'only for the ladder with one thick band');
+});
