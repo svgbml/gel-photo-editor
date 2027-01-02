@@ -727,7 +727,7 @@ dialog form.row { justify-content:flex-end; text-align:left }
 // Everything that differs per tool and is needed in more than one place.
 const TOOL = {
   id: 'gel-photo-editor',          // name of the repository; also the prefix for everything stored in the browser
-  version: '1.15.41',      // the release gets the same number, with a v in front
+  version: '1.15.42',      // the release gets the same number, with a v in front
   file: 'Gel-Photo-Editor.html',      // the finished program in dist/
   connect: [],  // addresses the tool gets data from; if empty, the browser blocks all internet once a file is open
 };
@@ -6841,11 +6841,11 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
     rows.forEach((yes, i) => { if (yes) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); });
     return;
   }
-  if (!r.key && near) { // a ladder by its looks, but none of the list fits well enough
-    const P = profiles.filter((_, i) => near[i]).map((p) => Calc.fine(p)), of = laddersFor('protein'), worth = Object.keys(of).map((k) => [k, P.reduce((t, p) => t + Calc.fit(p, of[k].sizes, of[k].bright, Calc.CURVE.protein).score, of[k].own ? Calc.K.own : 0)]).sort((p, q) => q[1] - p[1]);
-    if (g.kind !== 'protein') setKind(g, 'protein'); g.ladder = worth[0][0]; g.others = [worth[1][0]]; near.forEach((yes, i) => { if (yes) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); });
-    return;
-  }
+  const byLooks = (kind) => { // a ladder by its looks, but none of the list fits well enough
+    const P = profiles.filter((_, i) => near[i]).map((p) => Calc.fine(p)), of = laddersFor(kind), worth = Object.keys(of).map((k) => [k, P.reduce((t, p) => t + Calc.fit(p, of[k].sizes, of[k].bright, Calc.CURVE[kind]).score, of[k].own ? (kind === 'dna' ? 1e6 : Calc.K.own) : 0)]).sort((p, q) => q[1] - p[1]); // DNA: first the ladders the user ticked
+    if (g.kind !== kind) setKind(g, kind); g.ladder = worth[0][0]; g.others = [worth[1][0]]; near.forEach((yes, i) => { if (yes) Object.assign(g.lanes[i], { ladder: true, name: 'M' }); });
+  }, agarose = high && near && !g.upside && ownLadders('dna').length; // a high gel of a user with DNA ladders: only a protein ladder that is certain makes it a protein gel
+  if (!r.key && near) return byLooks(agarose ? 'dna' : 'protein');
   if (none && high && ownLadders('dna').length && g.kind !== 'dna') setKind(g, 'dna'); // the user works with DNA ladders
   if (none) return; // no lane looks like a ladder: a sample that fits one by chance is no ladder either
   if ((!r.key || r.kind === 'dna' && (r.others.length || !firm('dna', r))) && !half && !g.tone.dark && !g.two && !g.picked && g.lanes.length > 1 && kinds.includes('dna')) { // a ruler in an outer lane spoils the fit: once more without that half, and then only a firm fit with a ladder the lab has
@@ -6874,6 +6874,7 @@ function readLadder(g, other, half) { // other: lanes that were possible too; ha
       if (solo.key && !solo.speck && solo.score >= Calc.K.firm.protein - 1 && sure(solo.marks) && solo.score > Calc.which(only(over), mine, Calc.CURVE.protein).score) { Object.assign(r, solo); g.others = []; }
     }
   }
+  if (agarose && r.kind === 'protein' && g.others.length) return byLooks('dna');
   if (r.kind === 'dna' && g.tone.dark && kinds.length > 1 && !g.others.length && !(wins && ownLadders('dna').includes(r.key))) g.others = [r.next]; // dark bands: a sample on a protein gel can fit a DNA ladder well, so the user confirms it
   if (r.kind === 'dna' && !g.picked && !g.others.length && r.marks.some((m, i) => m && Calc.beyond(m, Calc.fine(profiles[i]), sizesOf({ ...g, ladder: r.key, others: [] }, { key: r.keys[i] === r.key ? '' : r.keys[i] })) > 1)) { g.others = [r.next]; g.strange = true; } // strong bands without a size: another brand, and then nothing below may make it certain again
   if (r.kind !== g.kind) setKind(g, r.kind);
