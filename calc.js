@@ -7,7 +7,7 @@
 const CURVE = { dna: [850, 0.8], protein: [30, 1.4, 0.9, 0.2, 2, 0.03, 10, 0.5] };
 const K = {
   max: 24, step: 1.5, eps: 0.015, rim: 0.25, p: 4, in: 0.5, area: 2, beside: 1, gap: 0.5, around: 2, small: 0.1, brink: 0.02, flat: 1.01 / 255, turned: [2, 1, 1], evident: 0.5, apart: 0.012, whole: 0.8, soft: 4, narrow: 0.23, narrowish: 0.5, sameShade: 0.08, clearRow: 1.2, bothRows: 7.5, bothOwn: 4, tall: 1.3, over: 1.25, worthMore: 2, goesOn: 0.1, blue: [0.1, 0.3], // the gel in the photo: largest tilt, step, faintest edge, what an edge of the photo, a line inside and the area count for, how different it is around a gel, how small a gel can be, how close to the side of the photo a line is only the photo's own dark rim, from which part of the photo a frame is looked at again and how far that picture is softened, under which part of the width a frame is very narrow, or narrow, up to which step the shade beside it is the same, from which mean score the lanes in the whole photo are clear and how much more than the lanes in the frame they must be worth, over which part of the width bands may go on beside it, and from which difference between the red and the blue that bands take away they are Coomassie
-  inner: 0.25, slid: 0.9, sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
+  inner: 0.25, slid: 0.9, notch: 0.065, sure: 0.5, seen: 0.4, doubt: 0.68, few: 0.5, from: 1.35, to: 1.85, side: 0.2, cut: 0.45, rungs: 4, bulk: 0.7, split: 0.3, snug: 0.2, share: 0.04, part2: 0.02, none: 0.2, clear: 0.75, any: 0.06, top: 0.16, lead: 0.05, idle: 0.35, through: 0.12, twin: 0.4, thin: 0.5, touch: 2, ruler: 0.15, tight: 0.93, cutoff: 0.25, near: 0.6, hush: 0.18, speck: 0.35, ten: [0.084, 0.112], uneven: [0.75, 1.35], ahead: 0.05, ragged: 0.13, aside: 0.04, edge: 1, fill: 0.05, fund: 1.4, min: 0.1, part: 0.03, // the wells: how regular they must be (seen: when they are in view), and from which strength a lane is loaded
   h: 0.8, k: 0.65, kmin: 0.25, kmax: 1.6, tol: 0.01, close2: 0.01, miss: 0.8, end: 0.8, low: 0.8, bright: 0.8, plain: 0.25, faint: 0.3, off: 0.6, odd: 1.25, out: 0.35, pk: 2.2, pc: 1.9, // the ladder: length, largest distance, and what missing, extra and bright bands and an unusual curve count for
   along: [3, 7, 0.05, 0.03], // a ladder higher or lower than the known one: how well it must fit by itself, with how many bands, how far it may lie off, and how much that may differ per band
   again: 0.2, nextTo: 0.2, across: 0.2, loud: 0.3, // two rows of wells: how clearly the wells must come back, overall and in each quarter of the width, and from which part of the strongest lane a lane beside the wells counts against them
@@ -862,8 +862,8 @@ const Calc = {
       return b - a < h * most && !have.some((q) => q.y * h >= a - near && q.y * h <= b + near) && Calc.stands(base, dark, x, gap, p) && Calc.across(base, dark, xs, x, p.y) < within;
     });
   },
-  // A strong band is thicker than the piece of lane that fine() looks at, so there it sees the edge. This puts every place in the middle of its band, at half its height. Bands that touch stay where they are. Returns the new places, in the same order.
-  amid(profile, places) {
+  // A strong band is thicker than the piece of lane that fine() looks at, so there it sees the edge. This puts every place in the middle of its band, at half its height. Bands that touch stay where they are. others: the bands of this lane, also those without a mark. Returns the new places, in the same order.
+  amid(profile, places, others = []) {
     const h = profile.length, far = Math.round(h * 0.06), up = (y) => { let i = Calc.clamp(Math.round(y * h - 0.5), 0, h - 1); for (let k = h * 0.01; k > 0; k--) i = profile[i - 1] > profile[i] ? i - 1 : profile[i + 1] > profile[i] ? i + 1 : i; return i; };
     const band = (y) => {
       const i = up(y), top = profile[i], foot = (way) => { let low = top; for (let j = i; j >= 0 && j < h && Math.abs(j - i) < far && profile[j] <= top + 0.02; j += way) low = Math.min(low, profile[j]); return low; }, half = (top + Math.max(foot(-1), foot(1))) / 2;
@@ -871,6 +871,8 @@ const Calc = {
       return a > 0 && b < h - 1 ? [a / h, (b + 1) / h] : [y, y];
     };
     const all = places.map(band), free = places.map((y, i) => y > all[i][0] && y < all[i][1] && all.every(([a, b], k) => k === i || (places[k] <= all[i][0] || places[k] >= all[i][1]) && (b <= all[i][0] || a >= all[i][1]))); // no other band in it
+    const range = others.length ? Calc.at(Calc.sort([...profile]), 1) - Calc.at(Calc.sort([...profile]), 0) : 0, dip = (y, o) => { const i = up(y), j = up(o); return Math.min(profile[i], profile[j]) - Math.min(...profile.slice(Math.min(i, j), Math.max(i, j) + 1)) >= range * K.notch; };
+    places.forEach((y, i) => { if (free[i] && others.some((o) => o > all[i][0] && o < all[i][1] && Math.abs(o - y) > 0.01 && dip(y, o))) free[i] = false; });
     return places.map((y, i) => (free[i] ? (all[i][0] + all[i][1]) / 2 : y));
   },
   // How much of a peak at height y goes on between the lanes, on the side where it is least: about 0 for a band, about 1 for the dye front or a line over the gel.

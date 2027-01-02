@@ -1268,3 +1268,10 @@ test('a second ladder in the final frame: only one the lab has, and not with a s
   };
   assert.deepEqual(run(), ['', 'a', 'b']); assert.deepEqual(run({ own: ['a'] }), ['', 'a', ''], 'not a ladder of the lab'); assert.deepEqual(run({ left: 1 }), ['', 'a', ''], 'a strong band without a size'); assert.deepEqual(run({ changed: true }), ['', 'a', ''], 'the user changed something');
 });
+test('a mark does not move to the dip between its band and the next one without a mark', () => {
+  const lane = (low) => Float64Array.from({ length: 1000 }, (_, i) => { const y = (i + 0.5) / 1000, hill = (m, high) => high * Math.exp(-(((y - m) / 0.006) ** 2)); return 0.1 + Math.max(hill(0.5, 0.5), hill(0.515, 0.51), y > 0.5 && y < 0.515 ? low : 0) + hill(0.2, 0.8); });
+  const two = lane(0.3), mid = (...a) => Calc.amid(...a)[0];
+  assert.ok(mid(two, [0.5005]) > 0.504, 'not told of the other band');
+  assert.equal(mid(two, [0.5005], [0.5005, 0.5155]), 0.5005); assert.equal(mid(two, [0.5155], [0.5005, 0.5155]), 0.5155);
+  assert.ok(mid(lane(0.49), [0.5005], [0.5005, 0.5155]) > 0.504, 'hardly a dip: the two edges of one band');
+});
