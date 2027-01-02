@@ -2225,12 +2225,12 @@ const Calc = {
     const most = Math.min(m, left[0]) + bright.length * 1.5 * K.bright - crowd * m * Math.max(0, n - plenty);
     const strong = Calc.at(order, 1 - 10 / n), anchor = [...P.keys()].filter((i) => P[i].rise >= strong); // the ten strongest
     let best = none;
-    const mid = middle || Math.sqrt(sizes[0] * sizes[m - 1]), place = new Float64Array(m);
+    const mid = middle || Math.sqrt(sizes[0] * sizes[m - 1]), place = new Float64Array(m), { kmin, kmax } = K;
     for (let c = mid / 3; c < mid * 3.1; c *= 1.25) {
       const u = sizes.map((s) => 1 / (1 + (s / c) ** slope)), curve = middle ? K.pc * Math.log(c / middle) ** 2 : 0;
-      for (const i of anchor) for (const j of anchor) if (j > i + 1) for (let a = 0; a < m - 2; a++) for (let b = a + 2; b < m; b++) {
-        const k = (P[j].y - P[i].y) / (u[b] - u[a]), top = P[i].y - k * u[a];
-        if (k < K.kmin || k > K.kmax || top < -0.1) continue;
+      for (const i of anchor) for (const j of anchor) if (j > i + 1) for (let a = 0, y = P[i].y, d = P[j].y - y; a < m - 2; a++) for (let b = a + 2, ua = u[a]; b < m; b++) {
+        const k = d / (u[b] - ua), top = y - k * ua;
+        if (k < kmin || k > kmax || top < -0.1) continue;
         const cost = curve + K.pk * Math.log(k / usualRun) ** 2;
         if (most - cost <= best.score) continue;
         for (let q = 0; q < m; q++) place[q] = top + k * u[q];
@@ -2301,18 +2301,18 @@ const Calc = {
     return list;
   },
   match(P, place, weight, sizes, bright, low, crowd = K.crowd, plenty = K.plenty, far = K.tol, least = -Infinity, left = null) { // null if it cannot get above least
-    const m = place.length, n = P.length, at = [], idx = [];
-    const lost = crowd * m * Math.max(0, n - plenty), spare = bright.length * 1.5 * K.bright - lost, cheap = Math.min(K.miss, K.end, low); // with many bands in a lane, some fit by chance
+    const m = place.length, n = P.length, at = [], idx = [], ys = P.ys ??= Float64Array.from(P, (p) => p.y), { miss, end, out, faint, off } = K; // this runs up to a million times per photo
+    const lost = crowd * m * Math.max(0, n - plenty), spare = bright.length * 1.5 * K.bright - lost, cheap = Math.min(miss, end, low); // with many bands in a lane, some fit by chance
     let score = 0, z = 0, owed = 0, passed = 0;
     for (let q = 0; q < m; q++) {
       if (left && score - owed * cheap - passed + Math.min(m - q, left[z]) + spare <= least) return null; // even if all the others fit perfectly
-      const y = place[q], gap = Math.min(q ? y - place[q - 1] : 1, q < m - 1 ? place[q + 1] - y : 1), allow = Calc.clamp(gap * 0.35, 0.003, far);
+      const y = place[q], gap = Math.min(q ? y - place[q - 1] : 1, q < m - 1 ? place[q + 1] - y : 1), allow = Math.max(0.003, Math.min(far, gap * 0.35));
       let k = -1;
-      while (z < n && P[z].y < y - allow) passed += weight[z++] * K.out;
-      for (let e = z; e < n && P[e].y <= y + allow; e++) if (k < 0 || Math.abs(P[e].y - y) < Math.abs(P[k].y - y)) k = e;
+      while (z < n && ys[z] < y - allow) passed += weight[z++] * out;
+      for (let e = z; e < n && ys[e] <= y + allow; e++) if (k < 0 || Math.abs(ys[e] - y) < Math.abs(ys[k] - y)) k = e;
       if (k < 0) { if (y < 1) owed += gap < 0.007 ? 0.3 : 1; continue; }
-      score -= owed * (idx.length ? K.miss : K.end); owed = 0; // a band missing in the middle counts more than at an end
-      score += (K.faint + (1 - K.faint) * weight[k]) * (1 - K.off * (Math.abs(P[k].y - y) / allow) ** 2);
+      score -= owed * (idx.length ? miss : end); owed = 0; // a band missing in the middle counts more than at an end
+      score += (faint + (1 - faint) * weight[k]) * (1 - off * (Math.abs(ys[k] - y) / allow) ** 2);
       at.push(q); idx.push(k); z = k + 1;
     }
     score -= owed * low; // below the last band found: ran off the gel or into the front
